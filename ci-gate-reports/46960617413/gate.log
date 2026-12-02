@@ -1,0 +1,177 @@
+▸ base=main
+open-code-review v1.14.3 (f6379f71) linux/amd64
+built at: 2026-11-24T08:10:10Z
+https://github.com/alibaba/open-code-review
+▸ 判定脚本来自 origin/main
+▸ provider=deepseek model=deepseek-reasoner（key 由环境变量注入）
+▸ mode=review --from origin/main
+[ocr] 15 file(s) changed, reviewing 8 in /home/runner/work/stock-data-foundation/stock-data-foundation
+[ocr] Skipping .github/pull_request_template.md — filtered by path/extension rules
+[ocr] Skipping CHANGELOG.md — filtered by path/extension rules
+[ocr] Skipping LEDGER.md — filtered by path/extension rules
+[ocr] Skipping README.md — filtered by path/extension rules
+[ocr] Skipping START-HERE.md — filtered by path/extension rules
+[ocr] Skipping docs/design-v4.md — filtered by path/extension rules
+[ocr] Skipping docs/wbs.md — filtered by path/extension rules
+[ocr] Filtered 7 file(s) by include/exclude rules
+[ocr] estimated cost: ~8 file(s), est. 197K input + 42K output ≈ 239K total tokens (rough; agent tool-use inflates this — actual reported after run)
+[ocr] token budget: 1.6M (dispatch stops once exceeded)
+[ocr] Skipping plan phase for group "contracts/market/field_contract.yaml,contracts/market/schema.sql,migrations/.schema_history" (3 file(s), max 6 lines, total 10 lines)
+[ocr]   ▶ code_search search_text=schema_history
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=field_contract
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read file_path=scripts/selfcheck.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=docs/design-v4.md start_line=190 end_line=240
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=migrate
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search search_text=schema_version file_patterns=[scripts/ tests/ migrations/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=docs/design-v4.md start_line=540 end_line=585
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read file_path=docs/wbs.md start_line=70 end_line=115
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=migrations/.schema_history
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ code_search search_text=field_contract
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=schema_history
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=docs/design-v4.md start_line=180 end_line=240
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/selfcheck.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=ext_allowed_keys
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=primary_key
+[ocr]   ✔ code_search (4ms)
+[ocr] Plan completed for group "scripts/selfcheck.py,tests/run_core.sh"
+[ocr]   ▶ file_find query_name=migrate
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_find query_name=migrations
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_find query_name=README
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_find query_name=START-HERE
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_find query_name=pull_request_template
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=.gitignore
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=LEDGER
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_find query_name=CHANGELOG
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_find query_name=run_core
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=contracts/market/field_contract.yaml
+[ocr]   ✔ file_read (2ms)
+[ocr] Round 2/2 added no new findings for group "contracts/market/field_contract.yaml,contracts/market/schema.sql,migrations/.schema_history"; stopping early
+[ocr]   ▶ file_find query_name=tests/
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search search_text=run_core
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read file_path=.github/workflows/code-review.yml
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=quality-gate
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search search_text=selfcheck
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read file_path=scripts/quality-gate.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] Plan completed for group ".github/workflows/code-review.yml,.gitignore,CODEOWNERS"
+[ocr]   ▶ file_find query_name=quality-gate
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search search_text=quality-gate.sh
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read file_path=.github/workflows/code-review.yml start_line=1 end_line=200
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read file_path=scripts/quality-gate.sh start_line=1 end_line=60
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=.github/workflows/code-review.yml start_line=200 end_line=412
+[ocr]   ✔ file_read (4ms)
+[ocr]   ▶ code_search search_text=quality-gate.sh side=old file_patterns=[scripts/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=verdict file_patterns=[scripts/quality-gate.sh]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=.gitignore
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=README.md
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_find query_name=.github/
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=contracts/market/field_contract.yaml
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=START-HERE.md
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_find query_name=LEDGER.md
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_find query_name=CHANGELOG.md
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=contracts/market/schema.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=228 file_path=scripts/quality-gate.sh start_line=60
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=.github/workflows/code-review.yml
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=quality-gate
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_find query_name=scripts/
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=scripts/quality-gate.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=tests/
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search search_text=run_core|selfcheck use_perl_regexp=true
+[ocr]   ✔ code_search (6ms)
+[ocr]   ▶ file_find query_name=pkg/
+[ocr]   ✔ file_find (3ms)
+[ocr]   ▶ code_search search_text=ocr-report.json
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_find query_name=package.json
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_find query_name=requirements.txt
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read start_line=1 end_line=81 file_path=scripts/selfcheck.py
+[ocr]   ✔ file_read (2ms)
+[ocr] Round 2/2 added no new findings for group "scripts/selfcheck.py,tests/run_core.sh"; stopping early
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (2ms)
+[ocr]   ▶ code_search search_text=quality-gate
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_find query_name=quality-gate
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=scripts/quality-gate.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=.github/workflows/code-review.yml start_line=100 end_line=200
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/selfcheck.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=.github/workflows/code-review.yml start_line=1 end_line=100
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=.github/workflows/code-review.yml start_line=200 end_line=412
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (1ms)
+[ocr] No tool calls parsed for .github/workflows/code-review.yml,.gitignore,CODEOWNERS, retrying...
+[ocr] Results written to ocr-report.json
+────────────────────────────────────────────────────────
+status=complete  files_reviewed=8  comments=18
+severity: high=1, low=10, medium=7
+tokens=954310  elapsed=5m38s
+
+✗ 存在 1 条 fail 级别发现（阈值 critical,high），门禁拦截：
+   [high/security] .github/workflows/code-review.yml:123  `exec > >(tee gate.log)` is an **asynchronous** process substitution: the shell never waits for `tee` to finish, so bytes still sitting in the pipe buffer when the gate script retu
+verdict=blocked
+coverage=8
+blocked=1
+────────────────────────────────────────────────────────
+门禁结论：exit 1
