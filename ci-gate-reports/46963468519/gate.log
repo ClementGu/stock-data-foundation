@@ -1,0 +1,135 @@
+▸ base=main
+open-code-review v1.14.3 (f6379f71) linux/amd64
+built at: 2026-11-24T08:10:10Z
+https://github.com/alibaba/open-code-review
+▸ 判定脚本来自 origin/main
+▸ provider=deepseek model=deepseek-reasoner（key 由环境变量注入）
+▸ mode=review --from origin/main
+[ocr] 15 file(s) changed, reviewing 8 in /home/runner/work/stock-data-foundation/stock-data-foundation
+[ocr] Skipping .github/pull_request_template.md — filtered by path/extension rules
+[ocr] Skipping CHANGELOG.md — filtered by path/extension rules
+[ocr] Skipping LEDGER.md — filtered by path/extension rules
+[ocr] Skipping README.md — filtered by path/extension rules
+[ocr] Skipping START-HERE.md — filtered by path/extension rules
+[ocr] Skipping docs/design-v4.md — filtered by path/extension rules
+[ocr] Skipping docs/wbs.md — filtered by path/extension rules
+[ocr] Filtered 7 file(s) by include/exclude rules
+[ocr] estimated cost: ~8 file(s), est. 198K input + 42K output ≈ 240K total tokens (rough; agent tool-use inflates this — actual reported after run)
+[ocr] token budget: 1.6M (dispatch stops once exceeded)
+[ocr] Skipping plan phase for group "contracts/market/field_contract.yaml,contracts/market/schema.sql,migrations/.schema_history" (3 file(s), max 6 lines, total 10 lines)
+[ocr]   ▶ code_search search_text=schema_history
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=field_contract
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=scripts/selfcheck.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=docs/design-v4.md start_line=540 end_line=600
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=migrate.py
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search search_text=.schema_history
+[ocr]   ✔ code_search (3ms)
+[ocr] Plan completed for group "scripts/selfcheck.py,tests/run_core.sh"
+[ocr]   ▶ file_find query_name=START-HERE.md
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_find query_name=pull_request_template
+[ocr]   ✔ file_find (1ms)
+[ocr]   ▶ file_find query_name=run_core.sh
+[ocr]   ✔ file_find (1ms)
+[ocr]   ▶ file_read_diff
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ code_search search_text=run_core
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=selfcheck
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_find query_name=README.md
+[ocr]   ✔ file_find (1ms)
+[ocr]   ▶ file_find query_name=LEDGER.md
+[ocr]   ✔ file_find (1ms)
+[ocr]   ▶ file_find query_name=quality-gate.sh
+[ocr]   ✔ file_find (1ms)
+[ocr]   ▶ code_search file_patterns=[scripts/quality-gate.sh] use_perl_regexp=true search_text=run_core|selfcheck|exit 2|RC=
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (1ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ code_search search_text=field_contract
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=schema_history
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=scripts/selfcheck.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read start_line=180 end_line=240 file_path=docs/design-v4.md
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=schema\.sql use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=migrate.py
+[ocr]   ✔ code_search (2ms)
+[ocr] Round 2/2 added no new findings for group "contracts/market/field_contract.yaml,contracts/market/schema.sql,migrations/.schema_history"; stopping early
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (2ms)
+[ocr]   ▶ file_read file_path=.gitignore
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=contracts/market/field_contract.yaml
+[ocr]   ✔ file_read (1ms)
+[ocr]   ▶ file_find query_name=START-HERE
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_find query_name=tests/
+[ocr]   ✔ file_find (1ms)
+[ocr]   ▶ file_read file_path=START-HERE.md
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=contracts/market/schema.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=.github/workflows/code-review.yml start_line=1 end_line=80
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=pull_request_template
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_find query_name=LEDGER
+[ocr]   ✔ file_find (1ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] Plan completed for group ".github/workflows/code-review.yml,.gitignore,CODEOWNERS"
+[ocr]   ▶ file_read end_line=240 file_path=.github/workflows/code-review.yml start_line=1
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=quality-gate
+[ocr]   ✔ file_find (1ms)
+[ocr]   ▶ file_read file_path=.github/workflows/code-review.yml start_line=240 end_line=416
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read start_line=1 end_line=120 file_path=scripts/quality-gate.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/quality-gate.sh start_line=118 end_line=228
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=timeout-minutes|concurrency file_patterns=[.github/workflows/code-review.yml] use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (1ms)
+[ocr]   ▶ file_find query_name=quality-gate
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_find query_name=scripts/
+[ocr]   ✔ file_find (1ms)
+[ocr]   ▶ file_read file_path=scripts/quality-gate.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/selfcheck.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=.github/workflows/code-review.yml start_line=55 end_line=140
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=.github/workflows/code-review.yml start_line=140 end_line=260
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=416 file_path=.github/workflows/code-review.yml start_line=260
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] Results written to ocr-report.json
+────────────────────────────────────────────────────────
+status=complete  files_reviewed=8  comments=15
+severity: critical=1, low=6, medium=8
+tokens=701109  elapsed=5m29s
+
+✗ 存在 1 条 fail 级别发现（阈值 critical,high），门禁拦截：
+   [critical/bug] .github/workflows/code-review.yml:171  `exec > gate.log 2>&1`（第 125 行）把 fd1 和 fd2 都重定向到了 gate.log，所以这里的 `>&2` 并不是 Actions 日志，而是 gate.log 本身。`cat` 从偏移 0 读、shell 又以同一个 open file description 的写偏移往同一文件追加，读多少就长多少，`read()` 永远
+verdict=blocked
+coverage=8
+blocked=1
+────────────────────────────────────────────────────────
+门禁结论：exit 1
