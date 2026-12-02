@@ -64,7 +64,19 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/ocr"
           cd "$RUNNER_TEMP/ocr"
-          npm install --no-save --no-audit --no-fund @alibaba-group/open-code-review@1.14.3
+          # 安装日志留痕：失败时也要能在回写包里看到原因（本步无 secret）
+          set -o pipefail
+          # 安装带重试：npm 在本 runner 上偶发失败，重试比换源稳
+          ok=0
+          for i in 1 2 3; do
+            if npm install --no-save --no-audit --no-fund @alibaba-group/open-code-review@1.14.3 2>&1 | tee -a "$RUNNER_TEMP/install.log"; then
+              ok=1; break
+            fi
+            echo "::warning::npm install 第 $i 次失败，5 秒后重试"
+            [ "$i" -lt 3 ] && sleep 5
+          done
+          [ "$ok" = 1 ] || { echo "::error::npm install 三次均失败"; exit 1; }
+          ./node_modules/.bin/ocr --version 2>&1 | tee -a "$RUNNER_TEMP/install.log" || { echo "::error::ocr 装上了但跑不起来"; exit 1; }
           ./node_modules/.bin/ocr --version
 
       - name: 确认门禁具备运行条件
@@ -108,7 +120,10 @@ jobs:
         continue-on-error: true
         run: |
           # 从第一行起就留痕：CI 上任何提前失败都必须能在 gate.log 里看到原因。
-          exec > >(tee gate.log) 2>&1
+          # 同步重定向而不是 `exec > >(tee ...)`：进程替换异步，脚本返回时 tee 可能没写完（ocr 实测）。
+          # 关键：先把真实 stdout/stderr 存到 fd3/fd4，再重定向；否则结尾 cat 会把日志写回自己（ocr critical）。
+          exec 3>&1
+          exec > gate.log 2>&1
           # 不开 set -x：这份日志会 commit 进 ci-gate-reports 分支，GH 的日志密钥屏蔽对已提交文件无效（ocr 第 9 跑 high/security）。
           BASE="${GITHUB_BASE_REF:-}"
           if [ -z "$BASE" ]; then BASE="${INPUT_BASE}"; fi
@@ -153,6 +168,8 @@ jobs:
           set -e
           # 把真实退出码也写进 output：判定层 emit 只给 verdict/coverage/blocked，不给 exit。
           echo "gate_exit=${RC}" >> "$GITHUB_OUTPUT"
+          # 同步回显到 Actions 日志：写 fd3（真实 stdout），不是 fd2——fd2 已指向 gate.log
+          { cat gate.log 2>/dev/null || true; } 1>&3
           exit "${RC}"
 
       - name: 把问题标到具体代码行
@@ -200,6 +217,7 @@ jobs:
           mkdir -p bundle
           # 诊断留痕：门禁日志 + 关键环境（secrets 已被 GH 自动 mask），方便事后不用 gh 也能查因。
           cp gate.log bundle/gate.log 2>/dev/null || echo "(no gate.log)" > bundle/gate.log
+          cp "$RUNNER_TEMP/install.log" bundle/install.log 2>/dev/null || echo "(no install.log)" > bundle/install.log
           cp diag-env.log bundle/diag-env.log 2>/dev/null || true
           { echo "event=${GITHUB_EVENT_NAME}"; echo "base_ref=${GITHUB_BASE_REF}"; echo "head_sha=${GITHUB_SHA}"; echo "ocr_bin=$(command -v ocr || echo MISSING)"; echo "report_exists=$([ -f "${OCR_OUTPUT:-ocr-report.json}" ] && echo yes || echo no)"; } > bundle/diag.txt
           python3 - <<'PY'
@@ -304,11 +322,14 @@ jobs:
       # 千问 §1 L19：绿/红由 verdict 决定，不由脚本裸 outcome 决定；verdict 缺失按 error 处理。
       - name: 门禁不通过则阻断合并
         if: always()
+        env:
+          V: ${{ steps.gate.outputs.verdict }}
+          E: ${{ steps.gate.outputs.gate_exit }}
         run: |
           # r4-workbuddy C3：只看 verdict 会被「emit pass + exit≠0」骗成绿灯，必须与真实退出码交叉验证。
-          V="${{ steps.gate.outputs.verdict }}"
           # ocr 实测（第 7 跑）：这里原来写 outputs.exit，但该 step 只写 gate_exit，取值恒为空。
-          E="${{ steps.gate.outputs.gate_exit }}"
+          V="${V:-}"
+          E="${E:-}"
           case "${V}" in
             pass|na)
               if [ "${E}" = "0" ]; then echo "▸ 门禁放行：verdict=${V} exit=0"; exit 0; fi
@@ -361,6 +382,7 @@ jobs:
           mkdir -p "${DEST}" ci-gate-reports
           cp ../bundle/report.json "${DEST}/report.json"
           cp ../bundle/meta.txt    "${DEST}/meta.txt"
+          cp ../bundle/install.log "${DEST}/install.log" 2>/dev/null || true
           cp ../bundle/gate.log    "${DEST}/gate.log" 2>/dev/null || true
           cp ../bundle/diag-env.log "${DEST}/diag-env.log" 2>/dev/null || true
           cp ../bundle/diag.txt    "${DEST}/diag.txt" 2>/dev/null || true
