@@ -1,0 +1,11 @@
+# 目录所有权分工（详见 START-HERE.md 与 docs/wbs.md §一）
+#
+#   contracts/  与  migrations/  → 千问（契约与迁移，唯一作者）
+#   scripts/                     → 豆包（开发实现）
+#   tests/                       → workbuddy（代码审查）
+#   .github/  与  docs/          → openclaw（主持 / 门禁 / 文档）
+#
+# 各 agent 的 GitHub 账号尚未确定，暂以主人账号兜底；
+# 账号确定后，把上面注释对应行替换为具体 @账号 规则。
+
+* @ClementGu
