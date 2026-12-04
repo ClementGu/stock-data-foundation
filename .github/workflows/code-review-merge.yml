@@ -44,14 +44,9 @@ jobs:
           EVENT_PATH: ${{ github.event_path }}
         run: |
           set -euo pipefail
-          PRS=$(python3 - "$EVENT_PATH" <<'PY'
-import json, sys
-d = json.load(open(sys.argv[1]))
-wr = d.get("workflow_run") or {}
-nums = [pr.get("number") for pr in (wr.get("pull_requests") or []) if pr.get("number")]
-print(" ".join(str(n) for n in nums))
-PY
-)
+          # 这里不能写 heredoc：run: | 是字面块标量，heredoc 正文顶格会把块提前截断，
+          # 整份 workflow 直接不是合法 YAML（ocr 第 14 跑据此判 critical，属实）。改用单行 -c。
+          PRS=$(python3 -c 'import json,os;d=json.load(open(os.environ["EVENT_PATH"]));print(" ".join(str(p["number"]) for p in ((d.get("workflow_run") or {}).get("pull_requests") or []) if p.get("number")))')
           if [ -z "${PRS// /}" ]; then
             echo "▸ 本次运行的 head 上没有关联 PR（可能是 workflow_dispatch 或已删分支），跳过"
             exit 0
