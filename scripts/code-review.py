@@ -328,6 +328,7 @@ def main(argv=None):
             why = "mergeable_state=%s" % state
         print("▸ 已 APPROVE；%s，不在本 job 里合（本 job 占据一个 check，此刻必不合）" % why)
         print("▸ 交由 follow-up workflow「CodeReview 合并收尾」处理：它跑在默认分支，不受这个自锁影响")
+        print("  （该 workflow 同样读 AUTO_MERGE：置 0 则两处都不合）")
         return 0
 
     st, mg = api.call("PUT", "/repos/%s/pulls/%d/merge" % (repo, a.pr),

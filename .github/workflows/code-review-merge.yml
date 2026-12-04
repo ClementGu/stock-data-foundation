@@ -43,8 +43,15 @@ jobs:
           BOT_LOGIN: SillyGirl-bot
           MERGE_METHOD: squash
           EVENT_PATH: ${{ github.event_path }}
+          # 开关必须一处生效两处：本 workflow 与 code-review.py 都读同一个变量，
+          # 否则「把 AUTO_MERGE 关掉」只关了评审 job 那一侧，收尾这一侧照合不误。
+          AUTO_MERGE: ${{ vars.CODEREVIEW_AUTO_MERGE || '0' }}
         run: |
           set -euo pipefail
+          if [ "${AUTO_MERGE}" != "1" ]; then
+            echo "▸ AUTO_MERGE=${AUTO_MERGE}（非 1），收尾不合；要自动合并请把仓库变量 CODEREVIEW_AUTO_MERGE 置 1"
+            exit 0
+          fi
           # 这里不能写 heredoc：run: | 是字面块标量，heredoc 正文顶格会把块提前截断，
           # 整份 workflow 直接不是合法 YAML（ocr 第 14 跑据此判 critical，属实）。改用单行 -c。
           PRS=$(python3 -c 'import json,os;d=json.load(open(os.environ["EVENT_PATH"]));print(" ".join(str(p["number"]) for p in ((d.get("workflow_run") or {}).get("pull_requests") or []) if p.get("number")))')
