@@ -1,0 +1,11 @@
+# 数据与运行产物（不入库）
+*.db
+*.db-wal
+*.db-shm
+pkg/
+inbox/
+outbox/
+*.ndjson.zst
+__pycache__/
+.env
+.DS_Store

@@ -94,9 +94,27 @@ else
 fi
 OCR_RC=$?
 
+# ---------- 3.5 取豁免文件（必须来自 base，不能是 PR 自己写的） ----------
+# ocr 实测（第 12 跑）：豁免文件若从工作区读，任何 PR 都能加一条
+# {"path":"*","severity":"critical","contains":""} 把拦自己的发现全部豁免掉。
+# 判据脚本本身已经取自 base（workflow 里 git show），豁免名单必须同源，否则等于留后门。
+WAIVER_SRC=""
+if [ -n "${GITHUB_BASE_REF:-}" ]; then
+  if git show "origin/${GITHUB_BASE_REF}:ocr-waivers.json" > "${TMPDIR:-/tmp}/ocr-waivers.base.json" 2>/dev/null; then
+    WAIVER_SRC="${TMPDIR:-/tmp}/ocr-waivers.base.json"
+    echo "▸ 豁免名单取自 origin/${GITHUB_BASE_REF}（PR 改不动它）"
+  fi
+fi
+if [ -z "$WAIVER_SRC" ] && [ -f ocr-waivers.json ]; then
+  WAIVER_SRC="$PWD/ocr-waivers.json"
+  echo "⚠ base 分支上还没有 ocr-waivers.json，本次退回用工作区版本（自举期一次性，合入后即失效）"
+fi
+export OCR_WAIVERS="${WAIVER_SRC:-/nonexistent/ocr-waivers.json}"
+
 # ---------- 4. 判定 ----------
 python3 - "$OUT" "$FAIL_SEVS" "$OCR_RC" <<'PYCODE'
-import json, os, sys
+import fnmatch, json, os, sys
+from datetime import date
 
 out_path, fail_sevs, ocr_rc = sys.argv[1], sys.argv[2], int(sys.argv[3])
 sevs = {s.strip().lower() for s in fail_sevs.split(",") if s.strip()}
@@ -133,6 +151,73 @@ for c in comments:
     s = (c.get("severity") or "unknown").lower()
     counts[s] = counts.get(s, 0) + 1
 blocking = [c for c in comments if (c.get("severity") or "").lower() in sevs]
+
+# ── 豁免（accepted risk）：只认「写了理由 + 写了到期日」的条目，其余照拦。
+# 为什么必须有这个：0 人工流水线里，模型的一条误判就是硬墙，没有书面豁免就只能改代码去迎合模型。
+# 匹配口径 = 路径 glob + 严级 + 正文片段（三者全中才算），避免一条豁免顺手放过同文件别的问题。
+WAIVER_FILE = os.environ.get("OCR_WAIVERS") or os.path.join(
+    os.environ.get("GITHUB_WORKSPACE") or os.getcwd(), "ocr-waivers.json")
+
+
+def _load_waivers():
+    if not os.path.exists(WAIVER_FILE):
+        return []
+    try:
+        raw = json.load(open(WAIVER_FILE, encoding="utf-8"))   # 理由里是中文，不能靠 locale
+    except Exception as e:
+        print(f"⚠ 豁免文件读不动（{e}）—— 本跑按「零豁免」处理")
+        return []
+    return raw if isinstance(raw, list) else []
+
+
+def _waiver_for(c, waivers, today):
+    path = (c.get("path") or "")
+    sev = (c.get("severity") or "").lower()
+    body = (c.get("content") or "").lower()
+    for w in waivers:
+        if not isinstance(w, dict):
+            continue
+        if not (w.get("reason") or "").strip():
+            continue          # 没写理由 = 不算豁免
+        try:
+            exp = date.fromisoformat(str(w.get("expires") or ""))
+        except Exception:
+            continue          # 没写到期日 = 不算豁免
+        if exp < today:
+            continue          # 过期 = 不算豁免
+        if (w.get("severity") or "").lower() != sev:
+            continue
+        pat = (w.get("path") or "").strip()
+        if pat in ("", "*", "**", "*/**"):     # 通配到底 = 想放行整个仓库，不认
+            continue
+        if not fnmatch.fnmatch(path, pat):
+            continue
+        needle = (w.get("contains") or "").strip().lower()
+        if needle:
+            if needle not in body:
+                continue
+        else:
+            # 没写片段 = 整文件豁免，必须显式声明 scope，且绝不能用来放 critical
+            if (w.get("scope") or "").lower() != "file":
+                continue
+            if sev == "critical":
+                continue
+        return w
+    return None
+
+
+_waivers = _load_waivers()
+_waived, _kept = [], []
+for _c in blocking:
+    _w = _waiver_for(_c, _waivers, date.today())
+    (_waived if _w else _kept).append((_c, _w))
+if _waived:
+    print("")
+    print(f"○ 豁免 {len(_waived)} 条（已在 ocr-waivers.json 书面登记）：")
+    for _c, _w in _waived:
+        print(f"   [{_c.get('severity')}] {_c.get('path')}:{_c.get('start_line')}  "
+              f"理由：{_w.get('reason')}  到期：{_w.get('expires')}")
+blocking = [c for c, _ in _kept]
 
 print("─" * 56)
 print(f"status={status}  files_reviewed={files_reviewed}  comments={len(comments)}")
