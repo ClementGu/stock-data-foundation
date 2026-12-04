@@ -12,6 +12,8 @@ if [ "$rc" = "0" ]; then
   python3 tests/ocr-waiver-test.py || { echo "FAILED: tests/ocr-waiver-test.py"; exit 1; }
   # 评审脚本的回归（假 GitHub + 假 LLM，进程内起服务，秒级）
   python3 tests/code-review-test.py || { echo "FAILED: tests/code-review-test.py"; exit 1; }
+  # workflow 必须是合法 YAML：块标量被顶格行截断时 GitHub 直接不注册，且不报警
+  python3 tests/workflow-yaml-test.py || { echo "FAILED: tests/workflow-yaml-test.py"; exit 1; }
 fi
 
 case "$rc" in
