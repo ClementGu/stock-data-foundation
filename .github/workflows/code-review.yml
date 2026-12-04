@@ -350,12 +350,25 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      # A 方案（08-交接）：评论走 REST，需要 PR 写权限。fork PR 的 token 恒为只读，
+      # 拿不到时评论步只告警不判红——门禁结论以 job「ocr 质量门禁」为准。
+      pull-requests: write
     steps:
       - name: 下载回写包
         uses: actions/download-artifact@v4
         with:
           name: gate-report-bundle
           path: bundle
+
+      - name: 下载评审明细（可能不存在，缺了不判红）
+        # 门禁在「装 ocr / 前置检查」阶段就失败时不会有这个 artifact。缺了照样要发评论，
+        # 由评论步在正文里说明「没有明细」，绝不能让评论步把 job 弄崩。
+        if: ${{ always() && github.event_name == 'pull_request' }}
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: ocr-report
+          path: ocr
 
       - name: 写 ci-gate-reports 分支并推送
         env:
@@ -417,3 +430,245 @@ jobs:
           done
           echo "::error::回写失败（3 次重试后仍冲突）；门禁结论以 job「ocr 质量门禁」为准，不受本 job 影响"
           exit 1
+
+      # ── A 方案（08-交接）：把评审结果写回 PR 对话区 ──────────────────────
+      # 幂等：正文带 <!-- ocr-gate --> 标记，先 GET 找旧评论，命中就 PATCH 覆盖，没有才 POST。
+      # 只在 pull_request 事件执行（workflow_dispatch 没有 PR 号）。
+      # 权限不足（fork PR 的 token 恒为只读 / 仓库没开 pull-requests: write）只告警不判红：
+      # 门禁结论以 job「ocr 质量门禁」为准，评论是旁路，不能因为发不出评论改变合并判定。
+      # 硬约束沿用本 job：只读 artifact 文本 + 调 REST API，不 checkout、不执行任何来自 PR 的脚本。
+      - name: 把评审结果写回 PR 对话区
+        if: ${{ always() && github.event_name == 'pull_request' }}
+        env:
+          GH_TOKEN:   ${{ github.token }}
+          REPO:       ${{ github.repository }}
+          PR:         ${{ github.event.pull_request.number }}
+          RUN_ID:     ${{ github.run_id }}
+          SERVER:     ${{ github.server_url }}
+          CHECK_NAME: ocr 质量门禁
+          BUNDLE_DIR: bundle
+          OCR_DIR:    ocr
+        run: |
+          python3 - <<'PY'
+          # -*- coding: utf-8 -*-
+          """把 ocr 门禁结论写成一条幂等的 PR 评论（不依赖 gh，只用 urllib）。"""
+          import json
+          import os
+          import sys
+          import time
+          import urllib.error
+          import urllib.request
+
+          E = os.environ
+          MARKER = "<!-- ocr-gate -->"
+          MAX_BODY = 65000          # GitHub 硬上限 65536，留余量
+          HARD = ("critical", "high")
+          MAX_LIST = 25             # 单档最多列 25 条，避免正文爆掉
+
+          def env(k, d=""):
+              return (E.get(k) or d).strip()
+
+          def load_json(path):
+              try:
+                  with open(path, encoding="utf-8") as f:
+                      return json.load(f)
+              except Exception:
+                  return {}
+
+          token = env("GH_TOKEN")
+          repo = env("REPO")
+          pr = env("PR")
+          check = env("CHECK_NAME", "ocr 质量门禁")
+
+          if not pr.isdigit():
+              print("▸ 没有 PR 号（非 pull_request 触发），跳过 PR 评论")
+              sys.exit(0)
+          if not repo or "/" not in repo or not token:
+              print("::warning::缺少 REPO/GH_TOKEN，跳过 PR 评论")
+              sys.exit(0)
+
+          server = env("SERVER", "https://github.com").rstrip("/")
+          API = "https://api.github.com" if server.endswith("github.com") else server + "/api/v3"
+
+          def call(method, path, payload=None):
+              """返回 (status, json)。401/403 直接抛 HTTPError 给上层判「没权限」。"""
+              data = json.dumps(payload).encode("utf-8") if payload is not None else None
+              headers = {
+                  "Authorization": "Bearer " + token,
+                  "Accept": "application/vnd.github+json",
+                  "X-GitHub-Api-Version": "2022-11-28",
+                  "User-Agent": "ocr-gate-comment",
+              }
+              if data is not None:
+                  headers["Content-Type"] = "application/json"
+              code, body = 0, ""
+              for attempt in (1, 2, 3):
+                  req = urllib.request.Request(API + path, data=data, method=method, headers=headers)
+                  try:
+                      with urllib.request.urlopen(req, timeout=30) as r:
+                          raw = r.read().decode("utf-8") or "null"
+                          try:
+                              return r.status, json.loads(raw)
+                          except Exception:
+                              return r.status, {"raw": raw[:400]}
+                  except urllib.error.HTTPError as e:
+                      if e.code in (401, 403):
+                          raise
+                      try:
+                          body = e.read().decode("utf-8", "replace")[:400]
+                      except Exception:
+                          body = ""
+                      code = e.code
+                      if e.code == 429 or 500 <= e.code < 600:
+                          time.sleep(2 * attempt)
+                          continue
+                      return code, {"message": body}
+                  except Exception as e:                      # 网络抖动 / 超时
+                      code, body = 0, str(e)[:400]
+                      time.sleep(2 * attempt)
+              return code, {"message": body}
+
+          report = load_json(os.path.join(env("BUNDLE_DIR", "bundle"), "report.json"))
+          if not report:
+              print("::warning::没有 bundle/report.json，跳过 PR 评论（门禁结论见 job 日志）")
+              sys.exit(0)
+          ocr = load_json(os.path.join(env("OCR_DIR", "ocr"), "ocr-report.json"))
+          comments = ocr.get("comments") or []
+          findings = report.get("findings") or {}
+
+          def one_line(s, limit=400):
+              return " ".join(str(s or "").split())[:limit]
+
+          hard = [c for c in comments if str(c.get("severity") or "").lower() in HARD]
+          soft = [c for c in comments if str(c.get("severity") or "").lower() not in HARD]
+          hard_cnt = int(findings.get("critical") or 0) + int(findings.get("high") or 0)
+          soft_cnt = int(findings.get("medium") or 0) + int(findings.get("low") or 0)
+
+          verdict = str(report.get("verdict") or "error")
+          title = {
+              "pass":     "代码门禁：通过 ✅",
+              "blocked":  "代码门禁：未通过 ❌",
+              "degraded": "代码门禁：未审完 ⚠️",
+              "na":       "代码门禁：无可审文件 ⚪",
+          }.get(verdict, "代码门禁：门禁异常 ❌")
+
+          run_id = str(report.get("run_id") or env("RUN_ID") or "")
+          run_url = "%s/%s/actions/runs/%s" % (server, repo, run_id)
+          sha7 = (str(report.get("sha") or "") or "-")[:7]
+
+          L = [MARKER, "## " + title, ""]
+          L.append("> 本评论由 `%s` 自动生成并维护：**同一个 PR 后续每次重跑都会覆盖更新这一条**，"
+                   "不会新增重复评论。" % check)
+          L.append("")
+          L.append("| 项 | 值 |")
+          L.append("| --- | --- |")
+          L.append("| 结论 | `%s`（exit %s） |" % (verdict, report.get("exit", "-")))
+          L.append("| 必须修复 | **%d** 条（critical/high） |" % hard_cnt)
+          L.append("| 提示级 | %d 条（medium/low，不阻断） |" % soft_cnt)
+          L.append("| 审阅覆盖 | %s / %s 个可审文件 |"
+                   % (report.get("coverage", 0), report.get("reviewable", 0)))
+          L.append("| 提交 | `%s` |" % sha7)
+          L.append("| 运行 | [%s](%s) |" % (run_id or "run", run_url))
+          L.append("")
+
+          if hard:
+              L.append("### 必须修复（%d 条，critical/high）" % len(hard))
+              L.append("")
+              for i, c in enumerate(hard[:MAX_LIST], 1):
+                  L.append("%d. `%s:%s` **[%s/%s]** %s" % (
+                      i, c.get("path") or "?", c.get("start_line") or "?",
+                      c.get("severity") or "?", c.get("category") or "-",
+                      one_line(c.get("content"))))
+              L.append("")
+              if len(hard) > MAX_LIST:
+                  L.append("… 另有 %d 条未列出，见本次 run 的 `ocr-report` artifact。"
+                           % (len(hard) - MAX_LIST))
+                  L.append("")
+          elif hard_cnt > 0:
+              L.append("### 必须修复（%d 条）" % hard_cnt)
+              L.append("")
+              L.append("明细 artifact 没拿到（门禁在评审前就失败了），逐条问题请看 `gate.log` 与 run 日志。")
+              L.append("")
+
+          if soft:
+              L.append("<details><summary>提示级 %d 条（不阻断合并，点开查看）</summary>" % len(soft))
+              L.append("")
+              for c in soft[:MAX_LIST]:
+                  L.append("- `%s:%s` [%s/%s] %s" % (
+                      c.get("path") or "?", c.get("start_line") or "?",
+                      c.get("severity") or "?", c.get("category") or "-",
+                      one_line(c.get("content"), 240)))
+              if len(soft) > MAX_LIST:
+                  L.append("- … 另有 %d 条，见 `ocr-report` artifact" % (len(soft) - MAX_LIST))
+              L.append("")
+              L.append("</details>")
+              L.append("")
+
+          hint = {
+              "blocked":  "修掉上面的问题再 push，本评论会自动更新；全部修复后 check 才会变绿、Merge 按钮才可用。",
+              "pass":     "没有 critical/high 发现，check 已放行。注意口径：**过了门禁不等于代码合格**，该类工具以召回换精度。",
+              "degraded": "评审没跑完（token 预算截断）——这一档**既不是通过也不是失败**，门禁保持红色。"
+                          "缩小 diff 或调高 `OCR_MAX_TOKENS` 后重跑。",
+              "na":       "本次改动没有可审文件（纯文档/配置），按预期豁免。**这不叫通过**，只是没东西可审。",
+              "error":    "评审没跑成（provider 报错 / 超时 / 判定层拿不到报告），按 fail-closed 判红。详见 run 日志与 `gate.log`。",
+          }.get(verdict)
+          if hint:
+              L.append(hint)
+              L.append("")
+
+          L.append("---")
+          L.append("<sub>`%s` · run [%s](%s)｜门禁能拦、能绿、能留证据；但拦住的是工具报出来的问题，漏报是常态。</sub>"
+                   % (check, run_id or "-", run_url))
+
+          body = "\n".join(L)
+          if len(body) > MAX_BODY:
+              body = body[:MAX_BODY - 80] + "\n\n…（正文过长已截断，完整明细见本次 run 的 artifact）\n"
+
+          try:
+              found = None
+              page = 1
+              while page <= 10 and found is None:
+                  st, arr = call("GET", "/repos/%s/issues/%s/comments?per_page=100&page=%d"
+                                        % (repo, pr, page))
+                  if st != 200 or not isinstance(arr, list):
+                      print("::error::读取 PR 评论失败 HTTP %s：%s" % (st, arr))
+                      sys.exit(1)
+                  for c in arr:
+                      login = ((c.get("user") or {}).get("login") or "")
+                      if MARKER in (c.get("body") or "") and login.endswith("[bot]"):
+                          found = c
+                          break
+                  if len(arr) < 100:
+                      break
+                  page += 1
+
+              if found:
+                  st, res = call("PATCH", "/repos/%s/issues/comments/%s" % (repo, found.get("id")),
+                                 {"body": body})
+                  action = "更新"
+              else:
+                  st, res = call("POST", "/repos/%s/issues/%s/comments" % (repo, pr),
+                                 {"body": body})
+                  action = "新建"
+
+              if st in (200, 201):
+                  print("▸ 已%s PR #%s 门禁评论：%s"
+                        % (action, pr, (res or {}).get("html_url") or "(无 html_url)"))
+                  print("::notice::PR 评论已%s：%s" % (action, title))
+              else:
+                  print("::error::写 PR 评论失败 HTTP %s：%s" % (st, res))
+                  sys.exit(1)
+          except urllib.error.HTTPError as e:
+              detail = ""
+              try:
+                  detail = e.read().decode("utf-8", "replace")[:300]
+              except Exception:
+                  pass
+              if e.code in (401, 403):
+                  print("::warning::没有 PR 评论写权限（fork PR 的 token 恒为只读，或仓库 Actions 未开放 "
+                        "pull-requests: write）——已跳过评论；门禁结论不受影响，仍以 job「%s」为准。" % check)
+                  print("::warning::HTTP %s %s" % (e.code, detail))
+                  sys.exit(0)
+              print("::error::写 PR 评论失败 HTTP %s：%s" % (e.code, detail))
+              sys.exit(1)
+          PY
