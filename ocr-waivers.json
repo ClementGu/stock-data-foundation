@@ -1,0 +1,10 @@
+[
+  {
+    "path": "scripts/code-review.py",
+    "severity": "high",
+    "contains": "single non-human identity",
+    "reason": "既定方案即 required approvals=1 / 0 人工：由 SillyGirl-bot 评审并 approve 是有意为之，不是缺陷。pr-feedback.py 的旧口径（不自动 approve）已作废。",
+    "owner": "ClementGu",
+    "expires": "2027-06-30"
+  }
+]
