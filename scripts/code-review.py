@@ -275,6 +275,10 @@ def main(argv=None):
 
     if a.dry_run:
         print("▸ dry-run：将提交 %s，行内 %d 条，正文 %d 条" % (event, len(inline), len(loose)))
+        for c in inline:
+            print("  [行内] %s:%s %s" % (c["path"], c["line"], c["body"]))
+        for line in loose:
+            print("  [正文] %s" % line)
         print(body)
         return 0
 
