@@ -1,0 +1,102 @@
+▸ base=main
+open-code-review v1.14.3 (f6379f71) linux/amd64
+built at: 2026-11-24T08:10:10Z
+https://github.com/alibaba/open-code-review
+▸ 判定脚本来自 origin/main
+▸ provider=deepseek model=deepseek-reasoner（key 由环境变量注入）
+▸ mode=review --from origin/main
+[ocr] 4 file(s) changed, reviewing 4 in /home/runner/work/stock-data-foundation/stock-data-foundation
+[ocr] estimated cost: ~4 file(s), est. 102K input + 21K output ≈ 123K total tokens (rough; agent tool-use inflates this — actual reported after run)
+[ocr] token budget: 1.6M (dispatch stops once exceeded)
+[ocr] Plan completed for group "scripts/code-review.py,tests/code-review-test.py"
+[ocr]   ▶ code_search side=new search_text=time\.(time|sleep|monotonic) use_perl_regexp=true file_patterns=[scripts/code-review.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=scripts/code-review.py start_line=280 end_line=360
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read_diff
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ code_search search_text=MERGE_WAIT|MERGE_INTERVAL use_perl_regexp=true side=new
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=tests/code-review-test.py start_line=130 end_line=185
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=^name: use_perl_regexp=true file_patterns=[.github/workflows/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=graphql file_patterns=[tests/code-review-test.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read end_line=70 file_path=tests/code-review-test.py start_line=1
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/code-review-test.py start_line=186 end_line=288
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/code-review.py start_line=1 end_line=45
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ file_read end_line=355 file_path=scripts/code-review.py start_line=250
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/merge-approved.py
+[ocr]   ✔ file_read (2ms)
+[ocr] Plan completed for group ".github/workflows/code-review-merge.yml,scripts/merge-approved.py"
+[ocr]   ▶ file_read file_path=.github/workflows/code-review-merge.yml
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/code-review.py start_line=1 end_line=80
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=.github/workflows/code-review-merge.yml
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=open-code-review file_patterns=[.github/workflows/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=tests/code-review-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=time\.|MERGE_WAIT|MERGE_INTERVAL use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=SillyGirl
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read file_path=scripts/merge-approved.py start_line=60 end_line=143
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=login file_patterns=[scripts/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read end_line=120 file_path=scripts/code-review.py start_line=1
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read_diff path_array=[scripts/code-review.py tests/code-review-test.py]
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ file_read file_path=scripts/code-review.py start_line=180 end_line=250
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search file_patterns=[scripts/code-review.py] search_text=time
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search file_patterns=[.github/workflows/code-review.yml] search_text=^name: use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ file_find query_name=.github/workflows
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=scripts/merge-approved.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=.github/workflows/code-review.yml
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ code_search search_text=head_sha
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=workflow_run
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read_diff path_array=[scripts/code-review.py tests/code-review-test.py]
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ file_read file_path=.github/workflows/code-review.yml start_line=500 end_line=715
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read start_line=180 end_line=240 file_path=scripts/code-review.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] Results written to ocr-report.json
+▸ 豁免名单取自 origin/main（PR 改不动它）
+────────────────────────────────────────────────────────
+status=complete  files_reviewed=4  comments=9
+severity: critical=1, low=4, medium=4
+tokens=559238  elapsed=2m12s
+
+✗ 存在 1 条 fail 级别发现（阈值 critical,high），门禁拦截：
+   [critical/bug] .github/workflows/code-review-merge.yml:47  The heredoc body and its `PY` terminator are at column 0, while the block scalar `run: |` starts at 10 spaces. A literal block scalar's indentation is fixed by its first non-empty 
+verdict=blocked
+coverage=4
+blocked=1
+────────────────────────────────────────────────────────
+门禁结论：exit 1
