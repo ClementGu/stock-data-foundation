@@ -28,6 +28,7 @@ import json
 import os
 import re
 import sys
+import time
 import urllib.error
 import urllib.request
 
@@ -309,17 +310,28 @@ def main(argv=None):
         print("▸ PR #%d 通过，已 APPROVE，未合并（AUTO_MERGE=1 才合）" % a.pr)
         return 0
 
-    st, cur = api.call("GET", "/repos/%s/pulls/%d" % (repo, a.pr))
-    if st != 200:
-        print("::error::合并前重读 PR 失败 HTTP %s" % st)
-        return 1
+    # approve 落下之后，GitHub 要几秒才把 mergeable_state 从 blocked 翻成 clean；
+    # 只读一次就下结论 = 开了自动合并却几乎永远不合。这里轮询等到干净或到点。
+    wait = int(env("MERGE_WAIT", "90"))
+    interval = int(env("MERGE_INTERVAL", "5"))
+    deadline = time.time() + wait
+    state, cur = None, {}
+    while True:
+        st, cur = api.call("GET", "/repos/%s/pulls/%d" % (repo, a.pr))
+        if st != 200:
+            print("::error::合并前重读 PR 失败 HTTP %s" % st)
+            return 1
+        state = None if cur.get("mergeable") is None else cur.get("mergeable_state")
+        if state == "clean" or state in ("dirty", "behind") or time.time() >= deadline:
+            break
+        time.sleep(interval)
+
     if cur.get("mergeable") is None:
-        print("▸ 已 APPROVE；GitHub 还在算 mergeable（null），本次不合并，重跑即会合")
+        print("▸ 已 APPROVE；等了 %ss GitHub 仍未算出 mergeable（null），本次不合并，重跑即会合" % wait)
         return 0
-    state = cur.get("mergeable_state")
     if state != "clean":
-        print("▸ 已 APPROVE；mergeable_state=%s，暂不合并"
-              "（blocked=缺必需检查/必需 approve，dirty=有冲突，behind=落后 base）" % state)
+        print("▸ 已 APPROVE；等 %ss 后仍是 mergeable_state=%s，暂不合并"
+              "（blocked=缺必需检查/必需 approve，dirty=有冲突，behind=落后 base，unstable=非必需检查红）" % (wait, state))
         return 0
 
     st, mg = api.call("PUT", "/repos/%s/pulls/%d/merge" % (repo, a.pr),
