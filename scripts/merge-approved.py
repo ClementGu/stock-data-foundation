@@ -18,6 +18,8 @@
 
 环境变量：GH_TOKEN（SillyGirl-bot PAT）、REPO、BOT_LOGIN（默认 SillyGirl-bot）、
           MERGE_METHOD（默认 squash）、API_BASE
+由 .github/workflows/code-review-merge.yml 在门禁 workflow 成功后调用，受 AUTO_MERGE 约束。
+
 用法：python3 scripts/merge-approved.py --pr 12 [--dry-run]
 """
 import argparse
