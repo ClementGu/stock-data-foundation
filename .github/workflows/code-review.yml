@@ -672,3 +672,46 @@ jobs:
               print("::error::写 PR 评论失败 HTTP %s：%s" % (e.code, detail))
               sys.exit(1)
           PY
+
+  # ─────────────────────────────────────────────────────────────
+  # job 3：OCR 通过后派发 CodeReview（串行顺序由 needs 保证）
+  # CodeReview 由 WorkBuddy 控制 SillyGirl-bot 完成，通过后由 SillyGirl-bot 自己发 APPROVE。
+  # 本 job 只敲门：门禁绿了才告诉它可以审了。不代审、不代批、不持写权限。
+  # 安全：脚本只从 base 取，不执行 PR 里的代码；fork PR 拿不到 secret，且门禁红时本 job 不会跑。
+  # ─────────────────────────────────────────────────────────────
+  codereview-dispatch:
+    name: 派发 CodeReview
+    needs: ['ocr-gate']
+    # 严格串行：门禁没过就完全不启动评审，不留逃生通道。
+    if: ${{ github.event_name == 'pull_request' && needs['ocr-gate'].result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: 取 base 分支（脚本只从 base 取，不用 PR 里的）
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: 派发
+        env:
+          WORKBUDDY_REVIEW_WEBHOOK: ${{ secrets.WORKBUDDY_REVIEW_WEBHOOK }}
+          WORKBUDDY_REVIEW_TOKEN: ${{ secrets.WORKBUDDY_REVIEW_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          BASE: ${{ github.event.pull_request.base.ref }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          RUN_ID: ${{ github.run_id }}
+          SERVER: ${{ github.server_url }}
+          VERDICT: ${{ needs['ocr-gate'].outputs.verdict }}
+        run: |
+          # 脚本还没合进 base 时（就是这个 PR 本身）跳过，不判红：
+          # 链路尚未生效，报红只会让第一个 PR 永远过不去。
+          if [ ! -f scripts/codereview-dispatch.py ]; then
+            echo "::notice::base 上还没有 scripts/codereview-dispatch.py（链路尚未合入），跳过派发"
+            exit 0
+          fi
+          python3 scripts/codereview-dispatch.py
