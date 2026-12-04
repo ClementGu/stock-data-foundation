@@ -16,10 +16,8 @@
   BLOCK_SEVERITIES  默认 critical,high
   MERGE_METHOD      默认 squash
   AUTO_MERGE        1 = 通过就合并
-  MERGE_WAIT        合并前最多等多少秒让 mergeable_state 变 clean（默认 90）
-  MERGE_INTERVAL    轮询间隔秒数（默认 5）
-                    注意：本 job 自身也是一个 check，跑着的时候 PR 恒为 unstable，
-                    所以原地合不上时改为调用 GraphQL 开启 auto-merge，由 GitHub 收尾。
+                    本 job 自身占一个 check，跑着的时候 PR 恒不 clean，
+                    所以「合不上」的 PR 由 workflow_run 触发的 code-review-merge.yml 收尾。
   API_BASE          默认 https://api.github.com（测试时指向 mock）
 
 用法：
@@ -32,7 +30,6 @@ import json
 import os
 import re
 import sys
-import time
 import urllib.error
 import urllib.request
 
@@ -314,49 +311,23 @@ def main(argv=None):
         print("▸ PR #%d 通过，已 APPROVE，未合并（AUTO_MERGE=1 才合）" % a.pr)
         return 0
 
-    # approve 落下之后，GitHub 要几秒才把 mergeable_state 从 blocked 翻成 clean；
-    # 只读一次就下结论 = 开了自动合并却几乎永远不合。这里轮询等到干净或到点。
-    wait = int(env("MERGE_WAIT", "90"))
-    interval = int(env("MERGE_INTERVAL", "5"))
-    deadline = time.time() + wait
-    state, cur = None, {}
-    while True:
-        st, cur = api.call("GET", "/repos/%s/pulls/%d" % (repo, a.pr))
-        if st != 200:
-            print("::error::合并前重读 PR 失败 HTTP %s" % st)
-            return 1
-        state = None if cur.get("mergeable") is None else cur.get("mergeable_state")
-        if state == "clean" or state in ("dirty", "behind") or time.time() >= deadline:
-            break
-        time.sleep(interval)
-
-    if state in ("dirty", "behind"):
-        print("▸ 已 APPROVE；mergeable_state=%s，不试合并（冲突 / 落后 base 不会自己变好）" % state)
-        return 0
+    # 本 job 自身就是一个 status check：它跑着的时候 PR 恒为 unstable / blocked，
+    # 此时 PUT /merge 被拒、GraphQL 开 auto-merge 也被拒（实测 "in unstable status"）；
+    # 等它结束变 clean 时本 job 已经结束。所以只做「现在就能合」这一种情况，
+    # 其余一律交给 workflow_run 触发的 .github/workflows/code-review-merge.yml 收尾。
+    st, cur = api.call("GET", "/repos/%s/pulls/%d" % (repo, a.pr))
+    if st != 200:
+        print("::error::合并前重读 PR 失败 HTTP %s" % st)
+        return 1
+    state = None if cur.get("mergeable") is None else cur.get("mergeable_state")
 
     if state != "clean":
-        # 关键：本 job 自身就是一个 status check，它跑着的时候 PR 永远是 unstable / blocked，
-        # 站在原地合永远合不上。所以交给 GitHub 的 auto-merge：等所有 check 结束，它自己合。
         if cur.get("mergeable") is None:
-            print("▸ 已 APPROVE；GitHub 未算出 mergeable（null），改走自动合并")
+            why = "mergeable 还没算出来（null）"
         else:
-            print("▸ 已 APPROVE；mergeable_state=%s（本 job 没结束就会一直这样），改走自动合并" % state)
-        node = cur.get("node_id") or ""
-        if not node:
-            print("::warning::拿不到 PR node_id，开不了自动合并；重跑或手动合 #%d" % a.pr)
-            return 0
-        st2, res = api.call("POST", "/graphql", {
-            "query": "mutation($id:ID!,$m:PullRequestMergeMethod!)"
-                     "{enablePullRequestAutoMerge(input:{pullRequestId:$id,mergeMethod:$m})"
-                     "{pullRequest{number merged}}}",
-            "variables": {"id": node, "m": merge_method.upper()},
-        }, timeout=30)
-        errs = res.get("errors") if isinstance(res, dict) else None
-        if st2 == 200 and not errs:
-            print("▸ 已开启自动合并：check 全绿后 GitHub 自动 %s 合并 #%d" % (merge_method, a.pr))
-            return 0
-        print("::warning::自动合并开不了（HTTP %s）：%s。仓库 Settings 要勾 Allow auto-merge；"
-              "否则只能手动合。" % (st2, str(errs or res)[:200]))
+            why = "mergeable_state=%s" % state
+        print("▸ 已 APPROVE；%s，不在本 job 里合（本 job 占据一个 check，此刻必不合）" % why)
+        print("▸ 交由 follow-up workflow「CodeReview 合并收尾」处理：它跑在默认分支，不受这个自锁影响")
         return 0
 
     st, mg = api.call("PUT", "/repos/%s/pulls/%d/merge" % (repo, a.pr),
@@ -376,6 +347,7 @@ def main(argv=None):
         return 1
 
     print("▸ 已合并 #%d（%s，sha %s）" % (a.pr, merge_method, head_sha[:7]))
+    return 0
     return 0
 
 

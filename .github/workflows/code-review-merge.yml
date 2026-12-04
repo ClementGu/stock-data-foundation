@@ -1,0 +1,62 @@
+name: CodeReview 合并收尾
+
+# 为什么不放在门禁 workflow 里当第 4 个 job：
+#   评审 job 自己就是一个 status check。它跑着的时候 PR 的 mergeable_state 恒为 unstable，
+#   PUT /merge 被拒（"not mergeable"）、GraphQL enablePullRequestAutoMerge 也被拒
+#   （"Pull request is in unstable status"）；等它跑完变 clean 时 job 已结束，没人合 —— 死锁。
+#   workflow_run 触发的 workflow 跑在默认分支上下文，它的 check 不挂在 PR 的 head 上，
+#   因此能在这个时间点干净地合并。
+#
+# 只做一件事：拿门禁 workflow 的 head_sha 对应的 PR，交给 merge-approved.py 逐条判定后合并。
+# 判定不全满足就只打日志，绝不猜着合。
+
+on:
+  workflow_run:
+    workflows: ["代码质量门禁（open-code-review）"]
+    types: [completed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codereview-merge-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+
+jobs:
+  merge:
+    # 门禁整体成功才收尾；失败/取消都不合
+    if: github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: 取默认分支（脚本只认 main 上的版本，不用 PR 里的）
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 1
+
+      - name: 合并 bot 已批准的 PR
+        env:
+          GH_TOKEN: ${{ secrets.SILLYGIRL_BOT_TOKEN }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          BOT_LOGIN: SillyGirl-bot
+          MERGE_METHOD: squash
+          EVENT_PATH: ${{ github.event_path }}
+        run: |
+          set -euo pipefail
+          PRS=$(python3 - "$EVENT_PATH" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1]))
+wr = d.get("workflow_run") or {}
+nums = [pr.get("number") for pr in (wr.get("pull_requests") or []) if pr.get("number")]
+print(" ".join(str(n) for n in nums))
+PY
+)
+          if [ -z "${PRS// /}" ]; then
+            echo "▸ 本次运行的 head 上没有关联 PR（可能是 workflow_dispatch 或已删分支），跳过"
+            exit 0
+          fi
+          echo "▸ 待收尾 PR：$PRS（head_sha=${HEAD_SHA:0:7}）"
+          for n in $PRS; do
+            python3 scripts/merge-approved.py --pr "$n" --sha "$HEAD_SHA"
+          done

@@ -232,18 +232,15 @@ rc, out = run({"AUTO_MERGE": "1"})
 check("6 冲突不合", st.merges == [], st.merges)
 check("6 指出 dirty", "dirty" in out, out)
 
-# 6b 本 job 自己在跑 → unstable：改开 auto-merge
+# 6b 本 job 自己在跑 → unstable：不在本 job 里合，交给 follow-up workflow
 reset()
 st.mode = "pass"
 st.mergeable_state = "unstable"
 rc, out = run({"AUTO_MERGE": "1"})
 check("6b unstable 不硬合", st.merges == [], st.merges)
-check("6b 开了自动合并", len(st.graphql) == 1, st.graphql)
-check("6b 变的 query 对", st.graphql and "enablePullRequestAutoMerge" in st.graphql[0].get("query", ""),
-      st.graphql)
-check("6b 合并方式大写 SQUASH",
-      st.graphql and st.graphql[0].get("variables", {}).get("m") == "SQUASH", st.graphql)
-check("6b 报已开启", "已开启自动合并" in out, out)
+check("6b 不调 GraphQL（那条路会被 GitHub 拒）", st.graphql == [], st.graphql)
+check("6b 指出交给 follow-up", "follow-up" in out, out)
+check("6b 说清原因", "unstable" in out, out)
 
 # 7 422 降级
 reset()
