@@ -1,0 +1,290 @@
+▸ base=main
+open-code-review v1.14.3 (f6379f71) linux/amd64
+built at: 2026-11-24T08:10:10Z
+https://github.com/alibaba/open-code-review
+▸ 判定脚本来自 origin/main
+▸ provider=deepseek model=deepseek-reasoner（key 由环境变量注入）
+▸ mode=review --from origin/main
+[ocr] 22 file(s) changed, reviewing 15 in /home/runner/work/stock-data-foundation/stock-data-foundation
+[ocr] Skipping .github/pull_request_template.md — filtered by path/extension rules
+[ocr] Skipping CHANGELOG.md — filtered by path/extension rules
+[ocr] Skipping LEDGER.md — filtered by path/extension rules
+[ocr] Skipping README.md — filtered by path/extension rules
+[ocr] Skipping START-HERE.md — filtered by path/extension rules
+[ocr] Skipping docs/design-v4.md — filtered by path/extension rules
+[ocr] Skipping docs/wbs.md — filtered by path/extension rules
+[ocr] Filtered 7 file(s) by include/exclude rules
+[ocr] estimated cost: ~15 file(s), est. 516K input + 80K output ≈ 595K total tokens (rough; agent tool-use inflates this — actual reported after run)
+[ocr] token budget: 1.6M (dispatch stops once exceeded)
+[ocr] Skipping plan phase for group "contracts/market/field_contract.yaml,contracts/market/schema.sql,migrations/.schema_history" (3 file(s), max 24 lines, total 44 lines)
+[ocr] Skipping plan phase for group ".gitignore,CODEOWNERS" (2 file(s), max 11 lines, total 22 lines)
+[ocr]   ▶ file_find query_name=pkg
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search search_text=pkg/
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=scripts/selfcheck.py start_line=20 end_line=90
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=docs/wbs.md start_line=60 end_line=110
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=daily_kline
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_find query_name=migrate.py
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search search_text=schema_history
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search use_perl_regexp=true search_text=migrate\.py|migrate
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=.github/workflows/code-review.yml start_line=1 end_line=140
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/quality-gate.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/selfcheck.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=docs/design-v4.md start_line=60 end_line=240
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=ocr-report.json|gate.log|diag-env.log use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=CODEOWNERS|code owner|代码所有者 use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr] Plan completed for group "ocr-waivers.json,tests/ocr-waiver-test.py"
+[ocr]   ▶ file_read_diff path_array=[scripts/quality-gate.sh]
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ code_search search_text=owner file_patterns=[scripts/quality-gate.sh]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=.gitignore
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ code_search search_text=non-human
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=tests/ocr-waiver-test.py start_line=1 end_line=60
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=identity
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=human
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read start_line=1 end_line=100 file_path=docs/wbs.md
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read_diff
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ file_read_diff
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ file_read file_path=scripts/quality-gate.sh start_line=90 end_line=240
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read_diff
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ code_search search_text=pkg/
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read_diff path_array=[scripts/quality-gate.sh]
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ code_search search_text=field_contract|schema.sql|schema_history use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=journal_mode|WAL|sqlite use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=gate.log|ocr-report.json|diag-env.log|node_modules file_patterns=[docs/ START-HERE.md *.md]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=tests/ocr-waiver-test.py start_line=66 end_line=108
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=CHANGELOG.md
+[ocr]   ✔ file_read (2ms)
+[ocr] Plan completed for group "scripts/quality-gate.sh,scripts/selfcheck.py,tests/run_core.sh"
+[ocr]   ▶ code_search use_perl_regexp=true search_text=\.db\b file_patterns=[tests/ contracts/ migrations/ scripts/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_find query_name=.db
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=ocr-waivers.json
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/quality-gate.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ file_read file_path=.gitignore
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=START-HERE.md
+[ocr]   ✔ file_find (1ms)
+[ocr]   ▶ file_find query_name=README
+[ocr]   ✔ file_find (1ms)
+[ocr]   ▶ file_find query_name=pull_request_template
+[ocr]   ✔ file_find (1ms)
+[ocr]   ▶ file_find query_name=docs/
+[ocr]   ✔ file_find (1ms)
+[ocr]   ▶ file_find query_name=LEDGER.md
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_find query_name=CHANGELOG
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=tests/ocr-waiver-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=pytest|unittest
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=scripts/quality-gate.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/ocr-waiver-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr] Plan completed for group "scripts/pr-feedback.py,tests/pr-feedback-test.py"
+[ocr] Round 2/2 added no new findings for group ".gitignore,CODEOWNERS"; stopping early
+[ocr]   ▶ code_search search_text=/opt|/root|/Users|/home use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=contracts/market/field_contract.yaml
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=single non-human identity
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=scripts/selfcheck.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=ocr-waiver-test
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_find query_name=migrate
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search search_text=schema_history
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=docs/design-v4.md start_line=520 end_line=600
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/selfcheck.py start_line=1 end_line=120
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=run_core|selfcheck|quality-gate file_patterns=[.github/workflows/code-review.yml] use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=tests/ file_patterns=[*.yml *.sh *.py *.md]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search use_perl_regexp=true file_patterns=[docs/] search_text=amount_cents|daily_kline \(
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=field_contract
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ code_search file_patterns=[.github/workflows/code-review.yml] search_text=test
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search file_patterns=[.github/workflows/code-review.yml] search_text=tests/
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read end_line=244 file_path=scripts/selfcheck.py start_line=150
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=230 file_path=docs/design-v4.md start_line=85
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=run_core
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=docs/wbs.md start_line=40 end_line=110
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/code-review.py start_line=230 end_line=300
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=owner file_patterns=[scripts/ *.md CODEOWNERS]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=.github/workflows/code-review.yml
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ code_search search_text=REQUEST_CHANGES
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=GH_TOKEN
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=.github/workflows/code-review.yml start_line=500 end_line=715
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=pr-feedback.py
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ code_search search_text=SILLYGIRL_BOT_TOKEN
+[ocr]   ✔ code_search (2ms)
+[ocr] Plan completed for group ".github/workflows/code-review.yml,scripts/code-review.py,tests/code-review-test.py"
+[ocr]   ▶ code_search search_text=run:  file_patterns=[.github/workflows/code-review.yml]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_find query_name=selfcheck
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search search_text=contains
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ code_search search_text=python3 file_patterns=[.github/workflows/code-review.yml]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=scripts/code-review.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=\.schema_history|schema_hash use_perl_regexp=true file_patterns=[scripts/ tests/ .github/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=docs/wbs.md start_line=15 end_line=95
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=.github/pull_request_template.md
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=.gitignore
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=migrations/.schema_history
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ code_search search_text=selfcheck|run_core|quality-gate file_patterns=[.github/workflows/code-review.yml] use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=.github/workflows/code-review.yml start_line=660 end_line=714
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/quality-gate.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=ocr-waivers.json
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ file_read file_path=.github/workflows/code-review.yml start_line=28 end_line=180
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=contracts/market/field_contract.yaml
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=.gitignore
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=.github/pull_request_template.md
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=docs/design-v4.md start_line=505 end_line=540
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=docs/
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search search_text=START-HERE file_patterns=[*.md]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search file_patterns=[.github/workflows/code-review.yml] use_perl_regexp=true search_text=concurrency|timeout-minutes
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=BLOCK_SEVERITIES use_perl_regexp=false
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ code_search search_text=GITHUB_OUTPUT file_patterns=[scripts/quality-gate.sh]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ code_search search_text=index.line
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=.github/workflows/code-review.yml start_line=1 end_line=120
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/quality-gate.sh start_line=1 end_line=180
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=120 file_path=.github/workflows/code-review.yml start_line=1
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=/home/|/Users/|/opt/|/root/ use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_find query_name=migrations/
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search search_text=run_core.sh
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read end_line=285 file_path=scripts/quality-gate.sh start_line=180
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=400 file_path=.github/workflows/code-review.yml start_line=120
+[ocr]   ✔ file_read (2ms)
+[ocr] Token budget exceeded (used 1633643 > budget 1600000) for .github/workflows/code-review.yml,scripts/code-review.py,tests/code-review-test.py.
+[ocr]   ▶ file_find query_name=LEDGER.md
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search search_text=selfcheck file_patterns=[.github/workflows/code-review.yml]
+[ocr]   ✔ code_search (2ms)
+[ocr] Token budget exceeded (used 1653273 > budget 1600000) for scripts/quality-gate.sh,scripts/selfcheck.py,tests/run_core.sh.
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] Token budget exceeded (used 1692057 > budget 1600000) for ocr-waivers.json,tests/ocr-waiver-test.py.
+[ocr]   ▶ file_read file_path=ocr-waivers.json
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ code_search search_text=endswith("[bot]")
+[ocr]   ✔ code_search (3ms)
+[ocr] Token budget exceeded (used 1740360 > budget 1600000) for scripts/pr-feedback.py,tests/pr-feedback-test.py.
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (1ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] Results written to ocr-report.json
+────────────────────────────────────────────────────────
+status=partial  files_reviewed=15  comments=23
+severity: high=1, low=12, medium=10
+tokens=1949153  elapsed=2m38s
+
+✗ 存在 1 条 fail 级别发现（阈值 critical,high），门禁拦截：
+   [high/security] ocr-waivers.json:3  The gate resolves its waiver list from `GITHUB_WORKSPACE/ocr-waivers.json` (see `WAIVER_FILE` in `scripts/quality-gate.sh`), and in CI `GITHUB_WORKSPACE` is the checkout of the PR 
+verdict=blocked
+coverage=15
+blocked=1
+────────────────────────────────────────────────────────
+门禁结论：exit 1
