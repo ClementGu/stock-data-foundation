@@ -674,15 +674,16 @@ jobs:
           PY
 
   # ─────────────────────────────────────────────────────────────
-  # job 3：OCR 通过后派发 CodeReview（串行顺序由 needs 保证）
-  # CodeReview 由 WorkBuddy 控制 SillyGirl-bot 完成，通过后由 SillyGirl-bot 自己发 APPROVE。
-  # 本 job 只敲门：门禁绿了才告诉它可以审了。不代审、不代批、不持写权限。
-  # 安全：脚本只从 base 取，不执行 PR 里的代码；fork PR 拿不到 secret，且门禁红时本 job 不会跑。
+  # job 3：CodeReview（串行在门禁之后；用 SillyGirl-bot 自己的身份审、批、合）
+  # 为什么必须用 bot 的 PAT：required approvals 只认「有写权限的账号」投的 review，
+  # GITHUB_TOKEN 投的 approve 一律不计。而且 review / approve / merge 必须同一身份，
+  # 跨身份的 changes requested 会把自己那条 approve 挡在外面。
+  # 安全：脚本只从 base 取；本 job 的 github.token 只读，写操作全靠 bot PAT。
   # ─────────────────────────────────────────────────────────────
-  codereview-dispatch:
-    name: 派发 CodeReview
+  codereview:
+    name: CodeReview 评审
     needs: ['ocr-gate']
-    # 严格串行：门禁没过就完全不启动评审，不留逃生通道。
+    # 严格串行：门禁没过就完全不评审，不留逃生通道。
     if: ${{ github.event_name == 'pull_request' && needs['ocr-gate'].result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
@@ -695,23 +696,19 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
-      - name: 派发
+      - name: 评审并写回
         env:
-          WORKBUDDY_REVIEW_WEBHOOK: ${{ secrets.WORKBUDDY_REVIEW_WEBHOOK }}
-          WORKBUDDY_REVIEW_TOKEN: ${{ secrets.WORKBUDDY_REVIEW_TOKEN }}
+          GH_TOKEN: ${{ secrets.SILLYGIRL_BOT_TOKEN }}
           REPO: ${{ github.repository }}
-          PR: ${{ github.event.pull_request.number }}
-          SHA: ${{ github.event.pull_request.head.sha }}
-          BASE: ${{ github.event.pull_request.base.ref }}
-          AUTHOR: ${{ github.event.pull_request.user.login }}
-          RUN_ID: ${{ github.run_id }}
-          SERVER: ${{ github.server_url }}
-          VERDICT: ${{ needs['ocr-gate'].outputs.verdict }}
+          LLM_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          LLM_BASE: ${{ vars.LLM_BASE || 'https://api.deepseek.com' }}
+          MODEL: ${{ vars.CODEREVIEW_MODEL || 'deepseek-chat' }}
+          AUTO_MERGE: ${{ vars.CODEREVIEW_AUTO_MERGE || '0' }}
+          BLOCK_SEVERITIES: critical,high
         run: |
-          # 脚本还没合进 base 时（就是这个 PR 本身）跳过，不判红：
-          # 链路尚未生效，报红只会让第一个 PR 永远过不去。
-          if [ ! -f scripts/codereview-dispatch.py ]; then
-            echo "::notice::base 上还没有 scripts/codereview-dispatch.py（链路尚未合入），跳过派发"
+          # 脚本还没合进 base 时（就是这个 PR 本身）跳过，不判红。
+          if [ ! -f scripts/code-review.py ]; then
+            echo "::notice::base 上还没有 scripts/code-review.py（链路尚未合入），跳过评审"
             exit 0
           fi
-          python3 scripts/codereview-dispatch.py
+          python3 scripts/code-review.py --pr "${{ github.event.pull_request.number }}"
