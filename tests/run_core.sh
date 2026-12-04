@@ -10,6 +10,8 @@ rc=$?
 # 门禁豁免的自测单独跑：它要抽出 quality-gate.sh 里的判定块，和 selfcheck 的职责不重合。
 if [ "$rc" = "0" ]; then
   python3 tests/ocr-waiver-test.py || { echo "FAILED: tests/ocr-waiver-test.py"; exit 1; }
+  # 评审脚本的回归（假 GitHub + 假 LLM，进程内起服务，秒级）
+  python3 tests/code-review-test.py || { echo "FAILED: tests/code-review-test.py"; exit 1; }
 fi
 
 case "$rc" in
