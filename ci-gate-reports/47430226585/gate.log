@@ -1,0 +1,185 @@
+▸ base=main
+open-code-review v1.14.3 (f6379f71) linux/amd64
+built at: 2026-11-24T08:10:10Z
+https://github.com/alibaba/open-code-review
+▸ 判定脚本来自 origin/main
+▸ provider=deepseek model=deepseek-reasoner（key 由环境变量注入）
+▸ mode=review --from origin/main
+[ocr] 19 file(s) changed, reviewing 12 in /home/runner/work/stock-data-foundation/stock-data-foundation
+[ocr] Skipping .github/pull_request_template.md — filtered by path/extension rules
+[ocr] Skipping CHANGELOG.md — filtered by path/extension rules
+[ocr] Skipping LEDGER.md — filtered by path/extension rules
+[ocr] Skipping README.md — filtered by path/extension rules
+[ocr] Skipping START-HERE.md — filtered by path/extension rules
+[ocr] Skipping docs/design-v4.md — filtered by path/extension rules
+[ocr] Skipping docs/wbs.md — filtered by path/extension rules
+[ocr] Filtered 7 file(s) by include/exclude rules
+[ocr] estimated cost: ~12 file(s), est. 444K input + 64K output ≈ 507K total tokens (rough; agent tool-use inflates this — actual reported after run)
+[ocr] token budget: 1.6M (dispatch stops once exceeded)
+[ocr] Skipping plan phase for group "contracts/market/field_contract.yaml,contracts/market/schema.sql,migrations/.schema_history" (3 file(s), max 24 lines, total 44 lines)
+[ocr] Skipping plan phase for group ".gitignore,CODEOWNERS" (2 file(s), max 11 lines, total 22 lines)
+[ocr]   ▶ file_read file_path=CODEOWNERS
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=.gitignore
+[ocr]   ✔ file_read (1ms)
+[ocr]   ▶ file_read_diff
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ code_search search_text=outbox|inbox|pkg/|\.env use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_find query_name=migrate
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search search_text=schema.sql
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=scripts/selfcheck.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=daily_kline
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=docs/design-v4.md start_line=60 end_line=240
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=gate\.log|bundle/|ci-gate-reports|findings|tmp use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=field_contract
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=schema_history
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ code_search use_perl_regexp=true search_text=open\(|write_text|Path\(|OUTPUT|out_path file_patterns=[scripts/*.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read end_line=120 file_path=.github/workflows/code-review.yml start_line=1
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/selfcheck.py start_line=40 end_line=180
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=restatement_view|ext_allowed_keys|immutable use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read end_line=95 file_path=docs/wbs.md start_line=20
+[ocr]   ✔ file_read (1ms)
+[ocr]   ▶ code_search use_perl_regexp=true search_text=\.json|\.log|\.md|artifact|report file_patterns=[scripts/code-review.py scripts/pr-feedback.py]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=scripts/code-review.py start_line=1 end_line=60
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search use_perl_regexp=true search_text=OCR_OUTPUT|diag-env|ocr-report|qual file_patterns=[.github/workflows/code-review.yml]
+[ocr]   ✔ code_search (3ms)
+[ocr] Round 1/2 added no new findings for group "contracts/market/field_contract.yaml,contracts/market/schema.sql,migrations/.schema_history"; stopping early
+[ocr]   ▶ code_search use_perl_regexp=true search_text=journal_mode|WAL|db-journal
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read file_path=contracts/market/schema.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=inbox/|outbox/ file_patterns=[*.md *.py *.sh *.yml :(exclude).gitignore] use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=\.sqlite|kline\.db|market\.db|data/ use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=docs/wbs.md start_line=60 end_line=110
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=59 file_path=docs/wbs.md start_line=1
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=outbox
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_find query_name=inbox
+[ocr]   ✔ file_find (1ms)
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/pr-feedback.py start_line=30 end_line=70
+[ocr]   ✔ file_read (2ms)
+[ocr] Round 2/2 added no new findings for group ".gitignore,CODEOWNERS"; stopping early
+[ocr] Plan completed for group ".github/workflows/code-review.yml,scripts/code-review.py,scripts/pr-feedback.py,scripts/selfcheck.py,tests/code-review-test.py,tests/pr-feedback-test.py,tests/run_core.sh"
+[ocr]   ▶ file_read file_path=scripts/code-review.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=.github/workflows/code-review.yml start_line=1 end_line=120
+[ocr]   ✔ file_read (1ms)
+[ocr]   ▶ file_read start_line=120 end_line=380 file_path=.github/workflows/code-review.yml
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=.github/workflows/code-review.yml start_line=560 end_line=715
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=CODEOWNERS
+[ocr]   ✔ file_read (1ms)
+[ocr]   ▶ code_search use_perl_regexp=true search_text=timeout-minutes|concurrency|cancel-in-progress file_patterns=[.github/workflows/code-review.yml]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=endswith("[bot]")
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=V_BLOCKED|outputs.blocked file_patterns=[.github/workflows/code-review.yml] use_perl_regexp=true
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=scripts/pr-feedback.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/selfcheck.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=.github/workflows/code-review.yml start_line=380 end_line=560
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (1ms)
+[ocr]   ▶ code_search search_text=quality-gate.sh
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_find query_name=quality-gate
+[ocr]   ✔ file_find (1ms)
+[ocr]   ▶ code_search search_text=GITHUB_OUTPUT|verdict|coverage|blocked file_patterns=[scripts/quality-gate.sh] use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (1ms)
+[ocr]   ▶ file_read file_path=contracts/market/field_contract.yaml
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=.gitignore
+[ocr]   ✔ file_read (1ms)
+[ocr]   ▶ file_find query_name=quality-gate.sh
+[ocr]   ✔ file_find (1ms)
+[ocr]   ▶ file_find query_name=docs/
+[ocr]   ✔ file_find (1ms)
+[ocr]   ▶ file_find query_name=START-HERE.md
+[ocr]   ✔ file_find (1ms)
+[ocr]   ▶ file_find query_name=pull_request_template
+[ocr]   ✔ file_find (1ms)
+[ocr]   ▶ file_find query_name=README.md
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_find query_name=LEDGER.md
+[ocr]   ✔ file_find (1ms)
+[ocr]   ▶ file_find query_name=CHANGELOG.md
+[ocr]   ✔ file_find (1ms)
+[ocr]   ▶ file_find query_name=CODEOWNERS
+[ocr]   ✔ file_find (1ms)
+[ocr]   ▶ file_read file_path=scripts/quality-gate.sh
+[ocr]   ✔ file_read (1ms)
+[ocr]   ▶ file_read file_path=CODEOWNERS
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=docs/design-v4.md start_line=1 end_line=5
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=.github/pull_request_template.md start_line=1 end_line=5
+[ocr]   ✔ file_read (1ms)
+[ocr]   ▶ file_read file_path=contracts/market/schema.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=migrations/.schema_history
+[ocr]   ✔ file_read (1ms)
+[ocr]   ▶ code_search search_text=/home
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=/opt
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ code_search search_text=/Users
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ code_search search_text=/root
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ code_search search_text=code-review-test.py
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=pr-feedback-test.py
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ code_search search_text=run_core.sh
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ code_search search_text=pr-feedback.py
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] Token budget exceeded (used 1623805 > budget 1600000) for .github/workflows/code-review.yml,scripts/code-review.py,scripts/pr-feedback.py,scripts/selfcheck.py,tests/code-review-test.py,tests/pr-feedback-test.py,tests/run_core.sh.
+[ocr] Results written to ocr-report.json
+────────────────────────────────────────────────────────
+status=complete  files_reviewed=12  comments=15
+severity: high=1, low=5, medium=9
+tokens=1772964  elapsed=8m19s
+
+✗ 存在 1 条 fail 级别发现（阈值 critical,high），门禁拦截：
+   [high/security] scripts/code-review.py:264  The bot (SillyGirl-bot PAT, which has write access) posts an `APPROVE` review on every passing PR. Unless branch protection separately requires a human/Code-Owners review (see CODE
+verdict=blocked
+coverage=12
+blocked=1
+────────────────────────────────────────────────────────
+门禁结论：exit 1
