@@ -1,0 +1,134 @@
+▸ base=main
+open-code-review v1.14.3 (f6379f71) linux/amd64
+built at: 2026-11-24T08:10:10Z
+https://github.com/alibaba/open-code-review
+▸ 判定脚本来自 origin/main
+▸ provider=deepseek model=deepseek-reasoner（key 由环境变量注入）
+▸ mode=review --from origin/main
+[ocr] 5 file(s) changed, reviewing 5 in /home/runner/work/stock-data-foundation/stock-data-foundation
+[ocr] estimated cost: ~5 file(s), est. 126K input + 26K output ≈ 152K total tokens (rough; agent tool-use inflates this — actual reported after run)
+[ocr] token budget: 1.6M (dispatch stops once exceeded)
+[ocr] Plan completed for group "scripts/code-review.py,tests/code-review-test.py"
+[ocr]   ▶ code_search search_text=time\. file_patterns=[scripts/code-review.py] use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read end_line=60 file_path=scripts/code-review.py start_line=1
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/code-review.py start_line=270 end_line=356
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read_diff
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ file_find query_name=.github/workflows
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search search_text=^name: file_patterns=[.github/workflows/] use_perl_regexp=true
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=tests/code-review-test.py start_line=1 end_line=120
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=260 file_path=tests/code-review-test.py start_line=200
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search file_patterns=[tests/code-review-test.py] search_text=graphql
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read end_line=200 file_path=tests/code-review-test.py start_line=120
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ file_read file_path=scripts/code-review.py start_line=1 end_line=120
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/code-review.py start_line=230 end_line=360
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=120 file_path=tests/code-review-test.py start_line=1
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/code-review-test.py start_line=180 end_line=300
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/code-review.py start_line=170 end_line=232
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/code-review-test.py start_line=120 end_line=180
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=MERGE_WAIT|MERGE_INTERVAL use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=time\. file_patterns=[scripts/code-review.py] use_perl_regexp=true
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=scripts/merge-approved.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=.github/workflows/code-review-merge.yml
+[ocr]   ✔ file_read (2ms)
+[ocr] Plan completed for group ".github/workflows/code-review-merge.yml,scripts/merge-approved.py,tests/workflow-yaml-test.py"
+[ocr]   ▶ code_search file_patterns=[.github/workflows/] search_text=name:
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search file_patterns=[scripts/code-review.py] search_text=reviews
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=scripts/code-review.py start_line=240 end_line=320
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read start_line=660 end_line=760 file_path=.github/workflows/code-review.yml
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=login file_patterns=[scripts/code-review.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=SillyGirl-bot
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read start_line=1 end_line=60 file_path=.github/workflows/code-review.yml
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=.github/workflows/
+[ocr]   ✔ file_find (1ms)
+[ocr]   ▶ file_read file_path=scripts/code-review.py start_line=305 end_line=356
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=235 file_path=scripts/code-review.py start_line=180
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=workflow-yaml-test
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search file_patterns=[.github/ *.md Makefile *.yml *.toml *.cfg] search_text=tests/
+[ocr]   ✔ code_search (3ms)
+[ocr] Round 2/2 added no new findings for group "scripts/code-review.py,tests/code-review-test.py"; stopping early
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search file_patterns=[scripts/selfcheck.py] search_text=tests
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=merge-approved
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read end_line=120 file_path=scripts/selfcheck.py start_line=1
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=tests/
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search search_text=workflow_run
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read_diff path_array=[tests/code-review-test.py scripts/code-review.py]
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ file_read file_path=scripts/selfcheck.py start_line=120 end_line=244
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=SillyGirl
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] No tool calls parsed for .github/workflows/code-review-merge.yml,scripts/merge-approved.py,tests/workflow-yaml-test.py, retrying...
+[ocr]   ▶ file_read file_path=scripts/merge-approved.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/workflow-yaml-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search file_patterns=[.github/workflows/*] use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_find query_name=.github/workflows/
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=.github/workflows/code-review.yml
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=APPROVE|/user|SillyGirl file_patterns=[scripts/code-review.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=scripts/code-review.py start_line=150 end_line=330
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=715 file_path=.github/workflows/code-review.yml start_line=500
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/code-review.py start_line=330 end_line=356
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] Results written to ocr-report.json
+▸ 豁免名单取自 origin/main（PR 改不动它）
+────────────────────────────────────────────────────────
+status=complete  files_reviewed=5  comments=8
+severity: high=1, low=3, medium=4
+tokens=865607  elapsed=3m31s
+
+✗ 存在 1 条 fail 级别发现（阈值 critical,high），门禁拦截：
+   [high/bug] scripts/merge-approved.py:115  `mergeable_state` 被当成同步可得的值，但 GitHub 是异步计算合并性的：刚跑完门禁时首次 `GET /pulls/{n}` 往往返回 `mergeable: null` / `mergeable_state: "unknown"`（有时也还残留 `unstable`）。这里直接判 `!= "clean"` 就 `return 0`，而本
+verdict=blocked
+coverage=5
+blocked=1
+────────────────────────────────────────────────────────
+门禁结论：exit 1
