@@ -1,0 +1,62 @@
+▸ base=main
+open-code-review v1.14.3 (f6379f71) linux/amd64
+built at: 2026-11-24T08:10:10Z
+https://github.com/alibaba/open-code-review
+▸ 判定脚本来自 origin/main
+▸ provider=deepseek model=deepseek-reasoner（key 由环境变量注入）
+▸ mode=review --from origin/main
+[ocr] 2 file(s) changed, reviewing 2 in /home/runner/work/stock-data-foundation/stock-data-foundation
+[ocr] estimated cost: ~2 file(s), est. 44K input + 11K output ≈ 55K total tokens (rough; agent tool-use inflates this — actual reported after run)
+[ocr] token budget: 1.6M (dispatch stops once exceeded)
+[ocr] Skipping LLM grouping for 2 file(s), 51 changed line(s) — reviewing as one group
+[ocr] Skipping plan phase for group "scripts/code-review.py,tests/code-review-test.py" (2 file(s), max 31 lines, total 51 lines)
+[ocr]   ▶ file_read end_line=420 file_path=scripts/code-review.py start_line=240
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/code-review-test.py start_line=1 end_line=260
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/code-review.py start_line=1 end_line=240
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/code-review-test.py start_line=255 end_line=291
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=code-review
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_find query_name=workflows
+[ocr]   ✔ file_find (1ms)
+[ocr]   ▶ file_read file_path=.github/workflows/code-review.yml start_line=660 end_line=760
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ file_read file_path=scripts/code-review.py start_line=1 end_line=120
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/code-review.py start_line=200 end_line=400
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/code-review-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/code-review.py start_line=160 end_line=200
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=code-review.py
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_find query_name=code-review
+[ocr]   ✔ file_find (1ms)
+[ocr]   ▶ file_read file_path=.github/workflows/code-review.yml start_line=1 end_line=120
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=715 file_path=.github/workflows/code-review.yml start_line=620
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] No tool calls parsed for scripts/code-review.py,tests/code-review-test.py, retrying...
+[ocr] Results written to ocr-report.json
+▸ 豁免名单取自 origin/main（PR 改不动它）
+────────────────────────────────────────────────────────
+status=complete  files_reviewed=2  comments=4
+severity: low=2, medium=2
+tokens=365508  elapsed=2m22s
+
+✓ 通过：2 个文件审过，critical,high 级别 0 条。
+  注意口径：这只说明「ocr 没报严重问题」，不等于代码合格——
+  官方承认其大 PR 召回低于通用 agent，是拿召回换精度。
+verdict=pass
+coverage=2
+blocked=0
+────────────────────────────────────────────────────────
+门禁结论：exit 0
