@@ -15,6 +15,8 @@ on:
     workflows: ["代码质量门禁（open-code-review）"]
     types: [completed]
 
+# permissions 只约束 GITHUB_TOKEN；本 job 的合并动作走 secrets.SILLYGIRL_BOT_TOKEN（PAT），
+# 权限由那个账号在仓库里的角色决定（SillyGirl-bot 是 Write）。所以这里保持只读、不放大。
 permissions:
   contents: read
 
@@ -47,7 +49,11 @@ jobs:
           # 整份 workflow 直接不是合法 YAML（ocr 第 14 跑据此判 critical，属实）。改用单行 -c。
           PRS=$(python3 -c 'import json,os;d=json.load(open(os.environ["EVENT_PATH"]));print(" ".join(str(p["number"]) for p in ((d.get("workflow_run") or {}).get("pull_requests") or []) if p.get("number")))')
           if [ -z "${PRS// /}" ]; then
-            echo "▸ 本次运行的 head 上没有关联 PR（可能是 workflow_dispatch 或已删分支），跳过"
+            echo "▸ 本次运行的 head 上没有关联 PR，按 head sha 反查一次"
+            PRS=$(python3 -c 'import json,os,urllib.request as u;d=json.load(open(os.environ["EVENT_PATH"]));sha=(d.get("workflow_run") or {}).get("head_sha","");r=u.Request("https://api.github.com/repos/%s/commits/%s/pulls"%(os.environ["REPO"],sha),headers={"Authorization":"Bearer "+os.environ["GH_TOKEN"],"Accept":"application/vnd.github+json"});print(" ".join(str(p["number"]) for p in json.load(u.urlopen(r)) if p.get("state")=="open"))')
+          fi
+          if [ -z "${PRS// /}" ]; then
+            echo "▸ 仍然找不到关联 PR（fork PR 的 pull_requests 恒为空，属已知上游限制），跳过"
             exit 0
           fi
           echo "▸ 待收尾 PR：$PRS"

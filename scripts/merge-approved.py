@@ -93,10 +93,21 @@ def main():
               % (a.pr, head[:7], a.sha[:7]))
         return 0
 
-    st, revs = api.call("GET", "/repos/%s/pulls/%d/reviews?per_page=100" % (repo, a.pr))
-    if st != 200:
-        print("::error::读 reviews 失败 HTTP %s" % st)
-        return 1
+    # 翻页取全量：只看第一页时，最近的 APPROVED / CHANGES_REQUESTED 可能落在后面页，
+    # 会被误判成「没审过」或漏掉 blocker（评审 comments 指出过）。
+    revs, page = [], 1
+    while page <= 10:
+        st, batch = api.call("GET", "/repos/%s/pulls/%d/reviews?per_page=100&page=%d"
+                             % (repo, a.pr, page))
+        if st != 200:
+            print("::error::读 reviews 失败 HTTP %s" % st)
+            return 1
+        batch = batch or []
+        revs.extend(batch)
+        if len(batch) < 100:
+            break
+        page += 1
+
     last, last_sha = {}, {}
     for r in revs or []:
         who = ((r.get("user") or {}).get("login") or "")
@@ -116,7 +127,11 @@ def main():
     # 审批是否针对当前 head：workflow_run 的 head_sha 在 pull_request 事件下到底指向
     # merge ref 还是分支 head 有过争议，所以不依赖它 —— 直接看 approve 钉在哪个 commit 上。
     appr_sha = last_sha.get(bot) or ""
-    if appr_sha and appr_sha != head:
+    if not appr_sha:
+        # fail-closed：拿不到 approve 钉在哪个 commit，就无法证明它针对当前 head
+        print("▸ #%d 的 APPROVED 没有 commit_id，无法确认针对当前 head，不合" % a.pr)
+        return 0
+    if appr_sha != head:
         print("▸ #%d 的 APPROVED 钉在 %s，当前 head 是 %s（审批已过期），不合"
               % (a.pr, appr_sha[:7], head[:7]))
         return 0
