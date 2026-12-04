@@ -16,6 +16,8 @@
   BLOCK_SEVERITIES  默认 critical,high
   MERGE_METHOD      默认 squash
   AUTO_MERGE        1 = 通过就合并
+  MERGE_WAIT        合并前最多等多少秒让 mergeable_state 变 clean（默认 90）
+  MERGE_INTERVAL    轮询间隔秒数（默认 5）
   API_BASE          默认 https://api.github.com（测试时指向 mock）
 
 用法：
