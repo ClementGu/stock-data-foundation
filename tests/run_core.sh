@@ -7,6 +7,11 @@ cd "$(dirname "$0")/.." || { echo "FAILED: 无法进入仓库根目录" >&2; exi
 python3 scripts/selfcheck.py
 rc=$?
 
+# 门禁豁免的自测单独跑：它要抽出 quality-gate.sh 里的判定块，和 selfcheck 的职责不重合。
+if [ "$rc" = "0" ]; then
+  python3 tests/ocr-waiver-test.py || { echo "FAILED: tests/ocr-waiver-test.py"; exit 1; }
+fi
+
 case "$rc" in
   0) echo "ALL PASS"; exit 0 ;;
   1) echo "FAILED"; exit 1 ;;
