@@ -1,0 +1,48 @@
+▸ base=main
+open-code-review v1.14.3 (f6379f71) linux/amd64
+built at: 2026-11-24T08:10:10Z
+https://github.com/alibaba/open-code-review
+▸ 判定脚本来自 origin/main
+▸ provider=deepseek model=deepseek-reasoner（key 由环境变量注入）
+▸ mode=review --from origin/main
+[ocr] 2 file(s) changed, reviewing 2 in /home/runner/work/stock-data-foundation/stock-data-foundation
+[ocr] estimated cost: ~2 file(s), est. 40K input + 11K output ≈ 51K total tokens (rough; agent tool-use inflates this — actual reported after run)
+[ocr] token budget: 1.6M (dispatch stops once exceeded)
+[ocr] Skipping LLM grouping for 2 file(s), 33 changed line(s) — reviewing as one group
+[ocr] Skipping plan phase for group "scripts/code-review.py,tests/code-review-test.py" (2 file(s), max 28 lines, total 33 lines)
+[ocr]   ▶ file_read file_path=scripts/code-review.py start_line=1 end_line=120
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=400 file_path=scripts/code-review.py start_line=240
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/code-review-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ file_read start_line=250 end_line=380 file_path=scripts/code-review.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=def env( file_patterns=[scripts/code-review.py]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=tests/code-review-test.py start_line=100 end_line=320
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=120 file_path=scripts/code-review.py start_line=1
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=MERGE_METHOD
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=tests/code-review-test.py start_line=1 end_line=100
+[ocr]   ✔ file_read (2ms)
+[ocr] Round 2/2 added no new findings for group "scripts/code-review.py,tests/code-review-test.py"; stopping early
+[ocr] Results written to ocr-report.json
+▸ 豁免名单取自 origin/main（PR 改不动它）
+────────────────────────────────────────────────────────
+status=complete  files_reviewed=2  comments=3
+severity: low=3
+tokens=135617  elapsed=54s
+
+✓ 通过：2 个文件审过，critical,high 级别 0 条。
+  注意口径：这只说明「ocr 没报严重问题」，不等于代码合格——
+  官方承认其大 PR 召回低于通用 agent，是拿召回换精度。
+verdict=pass
+coverage=2
+blocked=0
+────────────────────────────────────────────────────────
+门禁结论：exit 0
