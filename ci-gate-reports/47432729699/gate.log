@@ -1,0 +1,318 @@
+▸ base=main
+open-code-review v1.14.3 (f6379f71) linux/amd64
+built at: 2026-11-24T08:10:10Z
+https://github.com/alibaba/open-code-review
+▸ 判定脚本来自 origin/main
+▸ provider=deepseek model=deepseek-reasoner（key 由环境变量注入）
+▸ mode=review --from origin/main
+[ocr] 22 file(s) changed, reviewing 15 in /home/runner/work/stock-data-foundation/stock-data-foundation
+[ocr] Skipping .github/pull_request_template.md — filtered by path/extension rules
+[ocr] Skipping CHANGELOG.md — filtered by path/extension rules
+[ocr] Skipping LEDGER.md — filtered by path/extension rules
+[ocr] Skipping README.md — filtered by path/extension rules
+[ocr] Skipping START-HERE.md — filtered by path/extension rules
+[ocr] Skipping docs/design-v4.md — filtered by path/extension rules
+[ocr] Skipping docs/wbs.md — filtered by path/extension rules
+[ocr] Filtered 7 file(s) by include/exclude rules
+[ocr] estimated cost: ~15 file(s), est. 522K input + 80K output ≈ 601K total tokens (rough; agent tool-use inflates this — actual reported after run)
+[ocr] token budget: 1.6M (dispatch stops once exceeded)
+[ocr] Skipping plan phase for group ".gitignore,CODEOWNERS" (2 file(s), max 11 lines, total 22 lines)
+[ocr] Skipping plan phase for group "contracts/market/field_contract.yaml,contracts/market/schema.sql,migrations/.schema_history" (3 file(s), max 24 lines, total 44 lines)
+[ocr]   ▶ file_find query_name=pkg
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search search_text=CODEOWNERS
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=scripts/selfcheck.py
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read file_path=docs/wbs.md start_line=60 end_line=130
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=field_contract
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=schema_history
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=scripts/selfcheck.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=migrate.py
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_find query_name=migrations/
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search search_text=amount_cents
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ code_search search_text=gitignore
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search use_perl_regexp=true search_text=code_owner|require_code_owner|CODEOWNERS
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=docs/design-v4.md start_line=85 end_line=230
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ code_search search_text=git status|untracked|--porcelain use_perl_regexp=true
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=ci-gate-reports
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=journal_mode
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search use_perl_regexp=true search_text=\.db-wal|\.db-shm|db-journal
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=open\(|write_text|Path\( use_perl_regexp=true file_patterns=[scripts/code-review.py scripts/pr-feedback.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=inbox
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=outbox
+[ocr]   ✔ code_search (3ms)
+[ocr] Plan completed for group "ocr-waivers.json,tests/ocr-waiver-test.py"
+[ocr]   ▶ file_read file_path=tests/ocr-waiver-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/quality-gate.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=\.env use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read_diff path_array=[tests/run_core.sh scripts/quality-gate.sh]
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ code_search search_text=git add|git commit|git checkout|git clean use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=ocr-waivers
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=waiver
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=scripts/selfcheck.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=ocr-waiver-test|run_core|tests/ use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=test file_patterns=[.github/workflows/code-review.yml]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ file_find query_name=pkg/
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search search_text=pkg/
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=scripts/selfcheck.py start_line=20 end_line=80
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read end_line=130 file_path=scripts/selfcheck.py start_line=78
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=.gitignore
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=migrate
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ file_find query_name=migrations/
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search search_text=schema_history
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=scripts/selfcheck.py
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read end_line=600 file_path=docs/design-v4.md start_line=520
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search file_patterns=[.github/workflows/code-review.yml] use_perl_regexp=true search_text=ARTIFACT|artifact|workdir|OUT_DIR|paths:
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=.gitignore
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=ci-gate-reports
+[ocr]   ✔ code_search (4ms)
+[ocr] Plan completed for group "scripts/code-review.py,scripts/pr-feedback.py,tests/code-review-test.py,tests/pr-feedback-test.py"
+[ocr]   ▶ file_read_diff path_array=[scripts/quality-gate.sh]
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ code_search search_text=OCR_WAIVERS
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=ndjson
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read_diff path_array=[.github/workflows/code-review.yml]
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ file_read file_path=scripts/pr-feedback.py start_line=55 end_line=110
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read start_line=1 end_line=260 file_path=scripts/quality-gate.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=pr-feedback
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=endswith\("\[bot\]"\) use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=scripts/quality-gate.sh start_line=258 end_line=313
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=migrations/.schema_history
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=field_contract|schema.sql use_perl_regexp=true file_patterns=[scripts/ tests/ .github/ *.md]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=venv
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=noqa|pragma: no cover file_patterns=[scripts/*.py tests/*.py] use_perl_regexp=true
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=scripts/pr-feedback.py start_line=145 end_line=240
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read end_line=355 file_path=scripts/pr-feedback.py start_line=240
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read start_line=185 end_line=260 file_path=docs/design-v4.md
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read start_line=195 end_line=300 file_path=scripts/code-review.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=130 file_path=scripts/code-review.py start_line=85
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search file_patterns=[scripts/ tests/ .github/workflows/] use_perl_regexp=true search_text=inbox|outbox
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read_diff path_array=[tests/run_core.sh]
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ code_search search_text=field_contract|daily_kline|schema_history use_perl_regexp=true file_patterns=[tests/ scripts/ .github/]
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=ocr-waiver-test
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=ocr-waivers.json
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ file_read file_path=scripts/selfcheck.py
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ code_search file_patterns=[.github/workflows/code-review.yml] search_text=test.py
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=tests/ file_patterns=[.github/workflows/code-review.yml]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=run_core|selfcheck|quality-gate file_patterns=[.github/workflows/*.yml] use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr] Plan phase failed for group ".github/workflows/code-review.yml,scripts/quality-gate.sh,scripts/selfcheck.py,tests/run_core.sh": plan request: error reading response body: read tcp 10.1.0.148:38072->3.173.21.63:443: read: connection reset by peer (continuing without plan)
+[ocr] Subtask error for group "Code review & PR feedback automation with tests": LLM completion error: error reading response body: read tcp 10.1.0.148:38072->3.173.21.63:443: read: connection reset by peer
+[ocr] Round 2 failed for group "contracts/market/field_contract.yaml,contracts/market/schema.sql,migrations/.schema_history": LLM completion error: error reading response body: read tcp 10.1.0.148:38072->3.173.21.63:443: read: connection reset by peer (keeping earlier findings)
+[ocr] Round 2 failed for group "ocr-waivers.json,tests/ocr-waiver-test.py": LLM completion error: error reading response body: read tcp 10.1.0.148:38072->3.173.21.63:443: read: connection reset by peer (keeping earlier findings)
+[ocr]   ▶ file_read file_path=scripts/quality-gate.sh
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read file_path=.gitignore
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=contracts/market/field_contract.yaml
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=README.md
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_find query_name=pull_request_template
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_find query_name=docs/
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_find query_name=START-HERE
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_find query_name=LEDGER
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_find query_name=CHANGELOG
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=ocr-waivers.json
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=/Users|/home/|/opt/|/root/ use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=migrations/.schema_history
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=/home
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=/root
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=/opt
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=index.line
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=index.jsonl
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search file_patterns=[.github/workflows/code-review.yml] search_text=concurrency
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=timeout-minutes file_patterns=[.github/workflows/code-review.yml]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_comment
+[ocr]   ✘ code_comment failed: Error parsing tool arguments for code_comment: invalid character 'p' after object key:value pair
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (1ms)
+[ocr]   ▶ file_read file_path=scripts/quality-gate.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=contracts/market/field_contract.yaml
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=pull_request_template
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_find query_name=docs/
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=.gitignore
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=README
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_find query_name=START-HERE
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_find query_name=migrations/
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_find query_name=LEDGER
+[ocr]   ✔ file_find (3ms)
+[ocr]   ▶ code_search use_perl_regexp=true search_text=/home|/opt|/root|/Users
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search use_perl_regexp=true file_patterns=[scripts/code-review.py]
+[ocr]   ✘ code_search failed: git grep failed: exit status 128: fatal: -e option, 'add_argument|os.environ.get(\"GH|LLM_KEY|LLM_BASE|MODEL|AUTO_MERGE|BLOCK_SEVERITIES': missing closing parenthesis; fix the regular expression (e.g. use \( for a literal opening parenthesis), or set use_perl_regexp=false to search for the entire text literally
+[ocr]   ▶ file_read file_path=.github/workflows/code-review.yml start_line=1 end_line=80
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search file_patterns=[scripts/code-review.py] search_text=add_argument
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search file_patterns=[scripts/code-review.py] search_text=os.environ
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=scripts/code-review.py start_line=1 end_line=175
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=CHANGELOG
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search search_text=run_core file_patterns=[tests/]
+[ocr]   ✔ code_search (2ms)
+[ocr] Token budget exceeded (used 1642778 > budget 1600000) for .github/workflows/code-review.yml,scripts/quality-gate.sh,scripts/selfcheck.py,tests/run_core.sh.
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] Results written to ocr-report.json
+{
+  "status": "failed",
+  "llm": {
+    "provider": "deepseek",
+    "model": "deepseek-reasoner"
+  },
+  "summary": {
+    "files_reviewed": 15,
+    "comments": 0,
+    "total_tokens": 1710899,
+    "input_tokens": 1604578,
+    "output_tokens": 106321,
+    "cache_read_tokens": 1390336,
+    "elapsed": "4m52s",
+    "budget_exceeded": true
+  },
+  "tool_calls": {
+    "total": 114,
+    "by_tool": {
+      "code_comment": 7,
+      "code_search": 51,
+      "file_find": 19,
+      "file_read": 33,
+      "file_read_diff": 4
+    },
+    "failure": 2,
+    "failure_by_tool": {
+      "code_comment": 1,
+      "code_search": 1
+    },
+    "failure_details": [
+      {
+        "tool_call_number": 95,
+        "tool_name": "code_comment",
+        "file_path": ".github/workflows/code-review.yml,scripts/quality-gate.sh,scripts/selfcheck.py,tests/run_core.sh",
+        "arguments": "{\"comments\": [{\"path\": \".github/workflows/code-review.yml\", \"content\": \"No job declares `timeout-minutes`. The gate step runs a remote LLM review (deepseek-reasoner, up to 1.6M tokens, plus npm retries), and the `report` job performs network pushes with retries; without a timeout any hang burns the 6h default runner limit, and a stuck `ocr-gate` job keeps the required check pending forever (also blocking `codereview`). Suggest adding `timeout-minutes` to all three jobs (`ocr-gate`, `report`, `codereview`).\", \"existing_code\": \"  ocr-gate:\\n    name: ocr 质量门禁\\n    runs-on: ubuntu-latest\", \"category\": \"reliability\", \"severity\": \"medium\", \"suggestion_code\": \"  ocr-gate:\\n    name: ocr 质量门禁\\n    runs-on: ubuntu-latest\\n    timeout-minutes: 40\"}, {\"path\": \".github/workflows/code-review.yml\", \"content\": \"No `concurrency` control at workflow level. `pull_request` fires on every `synchronize`, so several pushes in quick succession start overlapping runs, each paying the full ocr token budget (the file itself notes ~350K–860K tokens per run) and each concurrently pushing to `ci-gate-reports` (the push step then relies on a rebase-retry loop). Adding a per-PR concurrency group with `cancel-in-progress: true` removes both the duplicate spend and most of the push contention.\", \"existing_code\": \"# 顶层最小权限：只读。写权限只在 report job 内单独提权。\\npermissions:\\n  contents: read\", \"category\": \"performance\", \"severity\": \"medium\", \"suggestion_code\": \"concurrency:\\n  # 同一 PR 只保留最新一次运行：连续 push 不必各自烧一遍 token 预算，也避免并发争抢 ci-gate-reports\\n  group: ocr-gate-${{ github.event.pull_request.number || github.run_id }}\\n  cancel-in-progress: true\\n\\n# 顶层最小权限：只读。写权限只在 report job 内单独提权。\\npermissions:\\n  contents: read\"}, {\"path\": \".github/workflows/code-review.yml\", \"content\": \"`json.load(open(p))` is unguarded here, while the packing step below deliberately wraps the same read in `except Exception: d = {}`. Two realistic ways the file exists but is not parseable: (1) the masking logic in the gate step empties `ocr-report.json` (`: \u003e \\\"$f\\\"`) when the key cannot be scrubbed, (2) a truncated write by ocr. This step has `if: always()` and no `continue-on-error`, so a JSONDecodeError turns the whole `ocr-gate` job into `failure` even when `verdict=pass / exit=0` was emitted — the required check would go red with a green verdict. Swallow the parse error like the packing step does.\", \"existing_code\": \"          d = json.load(open(p))\\n          for c in d.get(\\\"comments\\\") or []:\", \"category\": \"bug\", \"severity\": \"medium\", \"suggestion_code\": \"          try:\\n              with open(p, encoding=\\\"utf-8\\\") as f:\\n                  d = json.load(f)\\n          except Exception:\\n              d = {}\\n          for c in d.get(\\\"comments\\\") or []:\"}, {\"path\": \".github/workflows/code-review.yml\", \"content\": \"This diagnostic step claims to record \\\"what ocr was installed as\\\", but `ocr` was installed into `$RUNNER_TEMP/ocr` by the previous step and that directory is only prepended to `PATH` later, inside the gate step. So `command -v ocr` is always `NONE` here and `BIN` is empty (every `ls/readlink/head` on `\\\"$BIN\\\"` silently fails). The `npm ls -g` / `npm root -g` probes are also inspection of the *global* prefix, whereas the install used a local `--no-save`, so `$PKG` never exists. Net effect: `diag-env.log`, which gets committed into `ci-gate-reports`, is always useless for the case it was written for.\", \"existing_code\": \"          set +e\\n          {\\n            echo \\\"which=$(command -v ocr || echo NONE)\\\"\", \"category\": \"maintainability\", \"severity\": \"low\", \"suggestion_code\": \"          # 本地安装目录要先进 PATH，否则下面全是空诊断\\n          export PATH=\\\"$RUNNER_TEMP/ocr/node_modules/.bin:$PATH\\\"\\n          set +e\\n          {\\n            echo \\\"which=$(command -v ocr || echo NONE)\\\"\"}, {\"path\": \".github/workflows/code-review.yml\", \"content\": \"`bundle/index.line` is written here but never consumed: the push step only copies `report.json` / `meta.txt` / `*.log` / `diag.txt`, and nothing else in the repo reads that file name (only `index.jsonl` is mentioned, in comments explaining that the shared index was dropped). It is dead output that only inflates the artifact. Either copy it in the push step or drop it.\", \"existing_code\": \"          with open(\\\"bundle/index.line\\\", \\\"w\\\", encoding=\\\"utf-8\\\") as f:\\n              f.write(json.dumps({\", \"category\": \"maintainability\", \"severity\": \"low\"}, {\"path\": \"scripts/quality-gate.sh\", \"content\": \"The base-copy lookup only uses `GITHUB_BASE_REF`, which is set only for `pull_request` events. For the `workflow_dispatch` path (which the workflow explicitly supports, and which is the way to manually re-run the gate on a branch/fork PR) `GITHUB_BASE_REF` is empty, so the script silently falls back to the *workspace* `ocr-waivers.json` — exactly the PR-controlled file the comment above says must never be trusted. Any `{\"path\":\"*\", ...}`-style entry added in that branch would then waive the gate. The same holds whenever `main` temporarily loses the file. Recommend passing the validated base ref from the workflow and failing closed in CI when it is unavailable, keeping the workspace fallback for local runs only.\", \"existing_code\": \"if [ -z \\\"$WAIVER_SRC\\\" ] \u0026\u0026 [ -f ocr-waivers.json ]; then\\n  WAIVER_SRC=\\\"$PWD/ocr-waivers.json\\\"\", \"category\": \"security\", \"severity\": \"medium\", \"suggestion_code\": \"if [ -z \\\"$WAIVER_SRC\\\" ] \u0026\u0026 [ -f ocr-waivers.json ]; then\\n  # CI 里（GITHUB_ACTIONS 非空）没有 base 引用时绝不退回工作区版本：那是 PR 可写的\\n  if [ -n \\\"${GITHUB_ACTIONS:-}\\\" ] \u0026\u0026 [ -z \\\"${GITHUB_BASE_REF:-}\\\" ]; then\\n    echo \\\"::error::CI 中拿不到 base 引用，拒绝使用工作区里的 ocr-waivers.json\\\" \u003e\u00262\\n    exit 2\\n  fi\\n  WAIVER_SRC=\\\"$PWD/ocr-waivers.json\\\"\"}, {\"path\": \"scripts/quality-gate.sh\", \"content\": \"The catch-all guard is an incomplete blacklist. Only `\\\"\\\"`, `*`, `**`, `*/**` are rejected, but with `fnmatch` the equally catch-all patterns `**/*`, `*/*` and `**/**` are accepted — e.g. `{\\\"path\\\":\\\"**/*\\\",\\\"severity\\\":\\\"high\\\",\\\"scope\\\":\\\"file\\\",\\\"contains\\\":\\\"\\\",\\\"reason\\\":\\\"...\\\",\\\"expires\\\":\\\"...\\\"}` waives every high finding in every subdirectory, which is precisely the backdoor the comment intends to block. Check that no path segment is a pure wildcard instead of enumerating literals.\", \"existing_code\": \"        if pat in (\\\"\\\", \\\"*\\\", \\\"**\\\", \\\"*/**\\\"):     # 通配到底 = 想放行整个仓库，不认\\n            continue\", \"category\": \"security\", \"severity\": \"medium\", \"suggestion_code\": \"        # 任一段是纯通配（* / **）= 想放行整个仓库，不认：这样 */**、**/*、*/* 都被挡住\\n        if not pat or all(seg.strip(\\\"*\\\") == \\\"\\\" for seg in pat.split(\\\"/\\\")):\\n            continue\"}]}",
+        "error": "Error parsing tool arguments for code_comment: invalid character 'p' after object key:value pair"
+      },
+      {
+        "tool_call_number": 107,
+        "tool_name": "code_search",
+        "file_path": ".github/workflows/code-review.yml,scripts/quality-gate.sh,scripts/selfcheck.py,tests/run_core.sh",
+        "arguments": "{\"search_text\": \"add_argument|os.environ.get(\\\\\\\"GH|LLM_KEY|LLM_BASE|MODEL|AUTO_MERGE|BLOCK_SEVERITIES\", \"file_patterns\": [\"scripts/code-review.py\"], \"use_perl_regexp\": true}",
+        "error": "git grep failed: exit status 128: fatal: -e option, 'add_argument|os.environ.get(\\\"GH|LLM_KEY|LLM_BASE|MODEL|AUTO_MERGE|BLOCK_SEVERITIES': missing closing parenthesis; fix the regular expression (e.g. use \\( for a literal opening parenthesis), or set use_perl_regexp=false to search for the entire text literally"
+      }
+    ]
+  },
+  "comments": null,
+  "session_id": "6f0aeefe-1d55-4c54-a712-f323d9f37d58"
+}
+[ocr] Session: 6f0aeefe-1d55-4c54-a712-f323d9f37d58 (retry with: --resume 6f0aeefe-1d55-4c54-a712-f323d9f37d58)
+Error: review incomplete: 5 of 15 selected item(s) failed
+────────────────────────────────────────────────────────
+status=partial  files_reviewed=15  comments=16
+severity: high=1, low=7, medium=8
+tokens=1710899  elapsed=4m52s
+✗ ocr 运行失败（status=partial, rc=1）—— 判定为「没审成」，不放过
+verdict=error
+coverage=15
+blocked=unknown
+────────────────────────────────────────────────────────
+门禁结论：exit 2
