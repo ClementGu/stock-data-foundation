@@ -145,12 +145,15 @@ BASE = "http://127.0.0.1:%d" % PORT
 def run(extra=None, args=None, drop=()):
     e = dict(os.environ)
     for k in ("GH_TOKEN", "REPO", "LLM_KEY", "AUTO_MERGE", "MODEL", "API_BASE",
-              "LLM_BASE", "BLOCK_SEVERITIES", "MERGE_METHOD"):
+              "LLM_BASE", "BLOCK_SEVERITIES", "MERGE_METHOD",
+              "MERGE_WAIT", "MERGE_INTERVAL"):
         e.pop(k, None)
     e.update({"GH_TOKEN": "ghp_x", "REPO": "o/r", "LLM_KEY": "sk-x",
               "API_BASE": BASE, "LLM_BASE": BASE, "MODEL": "deepseek-chat"})
     for k in drop:
         e.pop(k, None)
+    # 等待压到 0：否则每个「不该合」的场景都要真睡 90 秒
+    e.update({"MERGE_WAIT": "0", "MERGE_INTERVAL": "0"})
     e.update(extra or {})
     p = subprocess.run([sys.executable, SCRIPT] + (args or ["--pr", "12"]),
                        capture_output=True, text=True, env=e)
