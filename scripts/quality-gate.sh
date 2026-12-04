@@ -94,6 +94,23 @@ else
 fi
 OCR_RC=$?
 
+# ---------- 3.5 取豁免文件（必须来自 base，不能是 PR 自己写的） ----------
+# ocr 实测（第 12 跑）：豁免文件若从工作区读，任何 PR 都能加一条
+# {"path":"*","severity":"critical","contains":""} 把拦自己的发现全部豁免掉。
+# 判据脚本本身已经取自 base（workflow 里 git show），豁免名单必须同源，否则等于留后门。
+WAIVER_SRC=""
+if [ -n "${GITHUB_BASE_REF:-}" ]; then
+  if git show "origin/${GITHUB_BASE_REF}:ocr-waivers.json" > "${TMPDIR:-/tmp}/ocr-waivers.base.json" 2>/dev/null; then
+    WAIVER_SRC="${TMPDIR:-/tmp}/ocr-waivers.base.json"
+    echo "▸ 豁免名单取自 origin/${GITHUB_BASE_REF}（PR 改不动它）"
+  fi
+fi
+if [ -z "$WAIVER_SRC" ] && [ -f ocr-waivers.json ]; then
+  WAIVER_SRC="$PWD/ocr-waivers.json"
+  echo "⚠ base 分支上还没有 ocr-waivers.json，本次退回用工作区版本（自举期一次性，合入后即失效）"
+fi
+export OCR_WAIVERS="${WAIVER_SRC:-/nonexistent/ocr-waivers.json}"
+
 # ---------- 4. 判定 ----------
 python3 - "$OUT" "$FAIL_SEVS" "$OCR_RC" <<'PYCODE'
 import fnmatch, json, os, sys
@@ -170,10 +187,21 @@ def _waiver_for(c, waivers, today):
             continue          # 过期 = 不算豁免
         if (w.get("severity") or "").lower() != sev:
             continue
-        if not fnmatch.fnmatch(path, w.get("path") or ""):
+        pat = (w.get("path") or "").strip()
+        if pat in ("", "*", "**", "*/**"):     # 通配到底 = 想放行整个仓库，不认
             continue
-        if (w.get("contains") or "").lower() not in body:
+        if not fnmatch.fnmatch(path, pat):
             continue
+        needle = (w.get("contains") or "").strip().lower()
+        if needle:
+            if needle not in body:
+                continue
+        else:
+            # 没写片段 = 整文件豁免，必须显式声明 scope，且绝不能用来放 critical
+            if (w.get("scope") or "").lower() != "file":
+                continue
+            if sev == "critical":
+                continue
         return w
     return None
 

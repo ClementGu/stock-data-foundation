@@ -117,6 +117,16 @@ check("豁免只认 high，critical 另有条目才放",
            "contains": "single non-human identity", "reason": "r", "expires": "2027-06-30"},
       ], ensure_ascii=False))[0], 0)
 
+print("== 不许自己给自己开后门（ocr 第 12 跑指出的真洞） ==")
+check("path 写成 * → 不认", run(report(), waiver(path="*"))[0], 1)
+check("path 写成 ** → 不认", run(report(), waiver(path="**"))[0], 1)
+check("path 空 → 不认", run(report(), waiver(path=""))[0], 1)
+check("contains 空且没声明 scope:file → 不认", run(report(), waiver(contains=""))[0], 1)
+check("contains 空 + scope:file + high → 认",
+      run(report(), waiver(contains="", scope="file"))[0], 0)
+check("contains 空 + scope:file + critical → 不认（致命级永不放整文件）",
+      run(report(severity="critical"), waiver(severity="critical", contains="", scope="file"))[0], 1)
+
 print("== 豁免不影响其它判定 ==")
 check("没指望的严级（low + 阈值 critical,high）本来就放行",
       run(report(severity="low"), None)[0], 0)
