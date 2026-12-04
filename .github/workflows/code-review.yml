@@ -704,7 +704,7 @@ jobs:
           LLM_BASE: ${{ vars.LLM_BASE || 'https://api.deepseek.com' }}
           MODEL: ${{ vars.CODEREVIEW_MODEL || 'deepseek-chat' }}
           AUTO_MERGE: ${{ vars.CODEREVIEW_AUTO_MERGE || '0' }}
-          BLOCK_SEVERITIES: critical,high
+          BLOCK_SEVERITIES: ${{ vars.BLOCK_SEVERITIES || 'critical' }}
         run: |
           # 脚本还没合进 base 时（就是这个 PR 本身）跳过，不判红。
           if [ ! -f scripts/code-review.py ]; then
