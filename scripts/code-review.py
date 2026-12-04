@@ -18,6 +18,8 @@
   AUTO_MERGE        1 = 通过就合并
   MERGE_WAIT        合并前最多等多少秒让 mergeable_state 变 clean（默认 90）
   MERGE_INTERVAL    轮询间隔秒数（默认 5）
+                    注意：本 job 自身也是一个 check，跑着的时候 PR 恒为 unstable，
+                    所以原地合不上时改为调用 GraphQL 开启 auto-merge，由 GitHub 收尾。
   API_BASE          默认 https://api.github.com（测试时指向 mock）
 
 用法：
@@ -328,12 +330,33 @@ def main(argv=None):
             break
         time.sleep(interval)
 
-    if cur.get("mergeable") is None:
-        print("▸ 已 APPROVE；等了 %ss GitHub 仍未算出 mergeable（null），本次不合并，重跑即会合" % wait)
+    if state in ("dirty", "behind"):
+        print("▸ 已 APPROVE；mergeable_state=%s，不试合并（冲突 / 落后 base 不会自己变好）" % state)
         return 0
+
     if state != "clean":
-        print("▸ 已 APPROVE；等 %ss 后仍是 mergeable_state=%s，暂不合并"
-              "（blocked=缺必需检查/必需 approve，dirty=有冲突，behind=落后 base，unstable=非必需检查红）" % (wait, state))
+        # 关键：本 job 自身就是一个 status check，它跑着的时候 PR 永远是 unstable / blocked，
+        # 站在原地合永远合不上。所以交给 GitHub 的 auto-merge：等所有 check 结束，它自己合。
+        if cur.get("mergeable") is None:
+            print("▸ 已 APPROVE；GitHub 未算出 mergeable（null），改走自动合并")
+        else:
+            print("▸ 已 APPROVE；mergeable_state=%s（本 job 没结束就会一直这样），改走自动合并" % state)
+        node = cur.get("node_id") or ""
+        if not node:
+            print("::warning::拿不到 PR node_id，开不了自动合并；重跑或手动合 #%d" % a.pr)
+            return 0
+        st2, res = api.call("POST", "/graphql", {
+            "query": "mutation($id:ID!,$m:PullRequestMergeMethod!)"
+                     "{enablePullRequestAutoMerge(input:{pullRequestId:$id,mergeMethod:$m})"
+                     "{pullRequest{number merged}}}",
+            "variables": {"id": node, "m": merge_method.upper()},
+        }, timeout=30)
+        errs = res.get("errors") if isinstance(res, dict) else None
+        if st2 == 200 and not errs:
+            print("▸ 已开启自动合并：check 全绿后 GitHub 自动 %s 合并 #%d" % (merge_method, a.pr))
+            return 0
+        print("::warning::自动合并开不了（HTTP %s）：%s。仓库 Settings 要勾 Allow auto-merge；"
+              "否则只能手动合。" % (st2, str(errs or res)[:200]))
         return 0
 
     st, mg = api.call("PUT", "/repos/%s/pulls/%d/merge" % (repo, a.pr),
