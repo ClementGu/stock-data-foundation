@@ -38,7 +38,6 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.SILLYGIRL_BOT_TOKEN }}
           REPO: ${{ github.repository }}
-          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           BOT_LOGIN: SillyGirl-bot
           MERGE_METHOD: squash
           EVENT_PATH: ${{ github.event_path }}
@@ -51,7 +50,10 @@ jobs:
             echo "▸ 本次运行的 head 上没有关联 PR（可能是 workflow_dispatch 或已删分支），跳过"
             exit 0
           fi
-          echo "▸ 待收尾 PR：$PRS（head_sha=${HEAD_SHA:0:7}）"
+          echo "▸ 待收尾 PR：$PRS"
+          # 不传 --sha：workflow_run.head_sha 在 pull_request 事件下指向 merge ref 还是
+          # 分支 head 存在争议，脚本改成校验「APPROVED 那条 review 钉在哪个 commit」，
+          # 语义更硬：审批过的就是当前 head 才合。
           for n in $PRS; do
-            python3 scripts/merge-approved.py --pr "$n" --sha "$HEAD_SHA"
+            python3 scripts/merge-approved.py --pr "$n"
           done

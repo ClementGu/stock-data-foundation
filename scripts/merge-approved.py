@@ -97,12 +97,13 @@ def main():
     if st != 200:
         print("::error::读 reviews 失败 HTTP %s" % st)
         return 1
-    last = {}
+    last, last_sha = {}, {}
     for r in revs or []:
         who = ((r.get("user") or {}).get("login") or "")
         s = (r.get("state") or "").upper()
         if s in ("APPROVED", "CHANGES_REQUESTED", "DISMISSED"):
             last[who] = s
+            last_sha[who] = r.get("commit_id") or ""
     if last.get(bot) != "APPROVED":
         print("▸ #%d 上 %s 最近一次 review 不是 APPROVED（%s），不合"
               % (a.pr, bot, last.get(bot) or "无"))
@@ -110,6 +111,14 @@ def main():
     blockers = [w for w, s in last.items() if s == "CHANGES_REQUESTED"]
     if blockers:
         print("▸ #%d 还有 CHANGES_REQUESTED 未撤：%s，不合" % (a.pr, ", ".join(sorted(blockers))))
+        return 0
+
+    # 审批是否针对当前 head：workflow_run 的 head_sha 在 pull_request 事件下到底指向
+    # merge ref 还是分支 head 有过争议，所以不依赖它 —— 直接看 approve 钉在哪个 commit 上。
+    appr_sha = last_sha.get(bot) or ""
+    if appr_sha and appr_sha != head:
+        print("▸ #%d 的 APPROVED 钉在 %s，当前 head 是 %s（审批已过期），不合"
+              % (a.pr, appr_sha[:7], head[:7]))
         return 0
 
     state = pr.get("mergeable_state")
