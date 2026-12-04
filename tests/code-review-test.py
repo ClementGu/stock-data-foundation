@@ -47,6 +47,7 @@ class St:
         self.existing = []                # 已有 reviews
         self.reviews = []
         self.merges = []
+        self.graphql = []
         self.hits = []
         self.llm_calls = 0
         self.author = "ClementGu"
@@ -83,6 +84,7 @@ class H(http.server.BaseHTTPRequestHandler):
         if p.endswith("/pulls/12"):
             return self._send(200, {
                 "number": 12, "state": "open", "draft": False, "title": "加个导出",
+                "node_id": "PR_node_12",
                 "html_url": "https://github.com/o/r/pull/12",
                 "user": {"login": st.author},
                 "head": {"sha": HEAD}, "base": {"ref": "main"},
@@ -111,6 +113,11 @@ class H(http.server.BaseHTTPRequestHandler):
                    else {"verdict": "pass", "summary": "没发现问题", "comments": []})
             content = "```json\n" + json.dumps(out) + "\n```"
             return self._send(200, {"choices": [{"message": {"content": content}}]})
+
+        if p == "/graphql":
+            st.graphql.append(body)
+            return self._send(200, {"data": {"enablePullRequestAutoMerge": {
+                "pullRequest": {"number": 12, "merged": False}}}})
 
         if p.endswith("/reviews"):
             if st.review_status >= 400 and body.get("comments"):
@@ -224,6 +231,19 @@ st.mergeable_state = "dirty"
 rc, out = run({"AUTO_MERGE": "1"})
 check("6 冲突不合", st.merges == [], st.merges)
 check("6 指出 dirty", "dirty" in out, out)
+
+# 6b 本 job 自己在跑 → unstable：改开 auto-merge
+reset()
+st.mode = "pass"
+st.mergeable_state = "unstable"
+rc, out = run({"AUTO_MERGE": "1"})
+check("6b unstable 不硬合", st.merges == [], st.merges)
+check("6b 开了自动合并", len(st.graphql) == 1, st.graphql)
+check("6b 变的 query 对", st.graphql and "enablePullRequestAutoMerge" in st.graphql[0].get("query", ""),
+      st.graphql)
+check("6b 合并方式大写 SQUASH",
+      st.graphql and st.graphql[0].get("variables", {}).get("m") == "SQUASH", st.graphql)
+check("6b 报已开启", "已开启自动合并" in out, out)
 
 # 7 422 降级
 reset()
