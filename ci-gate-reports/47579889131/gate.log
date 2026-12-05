@@ -1,0 +1,183 @@
+▸ base=main
+open-code-review v1.14.3 (f6379f71) linux/amd64
+built at: 2026-11-24T08:10:10Z
+https://github.com/alibaba/open-code-review
+▸ 判定脚本来自 origin/main
+▸ provider=deepseek model=deepseek-reasoner（key 由环境变量注入）
+▸ mode=review --from origin/main
+[ocr] 4 file(s) changed, reviewing 3 in /home/runner/work/stock-data-foundation/stock-data-foundation
+[ocr] Skipping artifacts/M1/pack.md — filtered by path/extension rules
+[ocr] Filtered 1 file(s) by include/exclude rules
+[ocr] estimated cost: ~3 file(s), est. 104K input + 16K output ≈ 120K total tokens (rough; agent tool-use inflates this — actual reported after run)
+[ocr] token budget: 1.6M (dispatch stops once exceeded)
+[ocr] Skipping LLM grouping for 3 file(s), 445 changed line(s) — reviewing per file
+[ocr] Skipping plan phase for group "tests/run_core.sh" (1 file(s), max 2 lines, total 2 lines)
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/pack-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=scripts/pack.py
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search search_text=SKIP file_patterns=[tests/ scripts/ .github/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=run_core.sh
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=python-version file_patterns=[.github/workflows/]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=scripts/selfcheck.py start_line=1 end_line=80
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=70 file_path=artifacts/M1/pack.md start_line=1
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=ALL PASS file_patterns=[tests/ scripts/ .github/ *.md]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=exit 77
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read start_line=1 end_line=60 file_path=tests/pack-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr] Round 2/2 added no new findings for group "tests/run_core.sh"; stopping early
+[ocr] Plan completed for group "tests/pack-test.py"
+[ocr] Plan completed for group "scripts/pack.py"
+[ocr]   ▶ file_read file_path=tests/pack-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/pack.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/pack.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read_diff path_array=[tests/pack-test.py tests/run_core.sh]
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ code_search search_text=amount_cents file_patterns=[*.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_find query_name=scripts/
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read start_line=40 end_line=130 file_path=scripts/normalize.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=staged file_patterns=[*.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=scripts/migrate.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=def schema_hash file_patterns=[scripts/migrate.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=scripts/migrate.py start_line=1 end_line=60
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ code_search search_text=outbox
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=factor.ndjson
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=docs/design-v5.md start_line=258 end_line=340
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read file_path=scripts/pack.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (1ms)
+[ocr]   ▶ code_search search_text=c3_load.json
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=c1_collect.json
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=scripts/load.py start_line=80 end_line=170
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/collect.py start_line=120 end_line=200
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/migrate.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=c1_collect file_patterns=[scripts/collect.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=SKIP file_patterns=[tests/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=tests/m1-test.py start_line=1 end_line=60
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/collect.py start_line=215 end_line=300
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ code_search search_text=def schema_hash file_patterns=[scripts/migrate.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=tests/pack-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read start_line=1 end_line=100 file_path=scripts/migrate.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=amount_cents file_patterns=[scripts/*.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_find query_name=scripts/
+[ocr]   ✔ file_find (1ms)
+[ocr]   ▶ file_read end_line=100 file_path=scripts/normalize.py start_line=1
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=186 file_path=scripts/normalize.py start_line=100
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ code_search search_text=schema_version file_patterns=[contracts/ docs/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=manifest file_patterns=[*.md]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=docs/design-v5.md start_line=268 end_line=320
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search file_patterns=[docs/design-v5.md] search_text=check1
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read end_line=360 file_path=docs/design-v5.md start_line=325
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=c4_check1
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ code_search search_text=c4_pack
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=10000 file_patterns=[scripts/ contracts/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=SOURCE_CROSSCHECK|CLOUD_OWNER_APPID|MARKET_DB file_patterns=[scripts/ tests/]
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ code_search search_text=SOURCE_CROSSCHECK|CLOUD_OWNER_APPID|MARKET_DB file_patterns=[scripts/ tests/ docs/] use_perl_regexp=true
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read file_path=artifacts/M1/pack.md
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read_diff path_array=[tests/run_core.sh]
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ code_search search_text=pack
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=manifest file_patterns=[contracts/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_find query_name=contracts/
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search search_text=schema_version file_patterns=[contracts/market/schema.sql scripts/migrate.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=scripts/pack.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/quality-gate.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search file_patterns=[docs/design-v5.md] search_text=factor
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=factor file_patterns=[contracts/market/field_contract.yaml]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read end_line=160 file_path=docs/design-v5.md start_line=100
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=400 file_path=docs/design-v5.md start_line=360
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search file_patterns=[scripts/collect.py scripts/load.py] search_text=status
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read end_line=290 file_path=scripts/collect.py start_line=215
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=145 file_path=scripts/migrate.py start_line=120
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] Token budget exceeded (used 1655566 > budget 1600000) for scripts/pack.py.
+[ocr] Results written to ocr-report.json
+▸ 豁免名单取自 origin/main（PR 改不动它）
+────────────────────────────────────────────────────────
+status=complete  files_reviewed=3  comments=13
+severity: low=8, medium=5
+tokens=1731236  elapsed=3m57s
+
+✗ DEGRADED —— ocr 触到 token 预算上限，评审没跑完。
+    已审 3 个文件后截断；缩小 diff 或提高 OCR_MAX_TOKENS 后重跑。
+    这不是「通过」，也不是「代码有问题」——是「没审完」。
+verdict=degraded
+coverage=3
+blocked=0
+────────────────────────────────────────────────────────
+门禁结论：exit 2
