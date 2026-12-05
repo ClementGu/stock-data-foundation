@@ -1,0 +1,53 @@
+▸ base=main
+open-code-review v1.14.3 (f6379f71) linux/amd64
+built at: 2026-11-24T08:10:10Z
+https://github.com/alibaba/open-code-review
+▸ 判定脚本来自 origin/main
+▸ provider=deepseek model=deepseek-reasoner（key 由环境变量注入）
+▸ mode=review --from origin/main
+[ocr] 1 file(s) changed, reviewing 1 in /home/runner/work/stock-data-foundation/stock-data-foundation
+[ocr] estimated cost: ~1 file(s), est. 18K input + 5K output ≈ 24K total tokens (rough; agent tool-use inflates this — actual reported after run)
+[ocr] token budget: 2.5M (dispatch stops once exceeded)
+[ocr] Skipping plan phase for group ".github/workflows/code-review.yml" (1 file(s), max 5 lines, total 5 lines)
+[ocr]   ▶ file_read file_path=.github/workflows/code-review.yml
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ code_search search_text=OCR_MAX_TOKENS
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=max_tokens|MAX_TOKENS file_patterns=[scripts/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=scripts/quality-gate.sh start_line=20 end_line=60
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=300 file_path=scripts/quality-gate.sh start_line=240
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=200 file_path=scripts/quality-gate.sh start_line=60
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=_budget
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read end_line=313 file_path=scripts/quality-gate.sh start_line=300
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ file_read file_path=.github/workflows/code-review.yml
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ code_search search_text=OCR_MAX_TOKENS
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search use_perl_regexp=true search_text=max-tokens|max_tokens
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read file_path=.github/workflows/code-review.yml start_line=560 end_line=716
+[ocr]   ✔ file_read (2ms)
+[ocr] Round 2/2 added no new findings for group ".github/workflows/code-review.yml"; stopping early
+[ocr] Results written to ocr-report.json
+▸ 豁免名单取自 origin/main（PR 改不动它）
+────────────────────────────────────────────────────────
+status=complete  files_reviewed=1  comments=1
+severity: low=1
+tokens=182494  elapsed=45s
+
+✓ 通过：1 个文件审过，critical,high 级别 0 条。
+  注意口径：这只说明「ocr 没报严重问题」，不等于代码合格——
+  官方承认其大 PR 召回低于通用 agent，是拿召回换精度。
+verdict=pass
+coverage=1
+blocked=0
+────────────────────────────────────────────────────────
+门禁结论：exit 0
