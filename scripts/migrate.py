@@ -1,21 +1,26 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""migrations 执行器（依据 01-详细设计 §10）。
+"""migrations 执行器（依据 01-详细设计 §10，P1 修正版）。
 
-规则：
-  1. 按 seq 升序跑 migrations/ 下未记录的 NNNN_*.sql；
-  2. 每跑一个，记录跑前/跑后的 schema 哈希，把结果行写入 migrations/.schema_history
-     （格式：<seq> <schema_hash> <RFC3339>），一行代表该 seq 已应用的最终 schema；
-     ——§10「执行前后各算一次」用于漂移检测（本脚本打印 pre/post 两枚哈希），
-       持久化行取跑后哈希，与 <seq> <hash> <RFC3339> 单哈希列格式一致；
-  3. 重放安全：已在 .schema_history 记录的 seq 跳过，不重复执行、不重复追加；
-  4. 只用标准库 sqlite3；schema 哈希取自 sqlite_master（等价 sqlite3 ".schema"），
-     不 fork 外部 sqlite3 二进制。
+关键语义（v-P1）：应用历史**跟 DB 走**，不在仓库里。
+  · 目标库内建表 _schema_history(seq INTEGER PRIMARY KEY, schema_hash TEXT, ts TEXT)；
+  · 重放判定读的是「本 DB」的 _schema_history，不是 migrations/.schema_history 文件；
+  · 仓库 migrations/.schema_history 仅留注释模板，不提交任何应用记录（修复 openclaw 26d36d5 P1：
+    旧实现按仓库级文件跳过，导致新库/新副本永远建不出表）。
+
+执行规则：
+  1. 按 seq 升序跑本 DB 未记录的 NNNN_*.sql；
+  2. 每跑一个，记录跑前/跑后 schema 哈希；把跑后哈希写入本 DB 的 _schema_history
+     （<seq> <schema_hash> <RFC3339+08:00>），并打印 pre/post 供漂移核对；
+  3. 重放安全：本 DB 已记录的 seq 跳过，不重复执行；
+  4. 漂移/损坏：本 DB 已有记录时，重算「最大 seq」的 schema_hash 与记录不符（=库被迁移外改动或
+     记录损坏）→ 非 0 退出（fail-closed，不静默重放掩盖）。
+  5. 只用标准库 sqlite3；schema 哈希取自 sqlite_master（等价 ".schema"），不 fork 外部二进制。
 
 用法：
-  python3 scripts/migrate.py                 # 临时库（默认，跑完打印库路径）
+  python3 scripts/migrate.py                 # 临时库（默认，打印库路径）
   python3 scripts/migrate.py --db <path>     # 指定库
-退出码：0 成功（含无待应用迁移）；非 0 失败。
+退出码：0 成功（含无待应用迁移）；1 失败；2 漂移/损坏。
 """
 import argparse
 import hashlib
@@ -26,7 +31,7 @@ import sys
 import tempfile
 from datetime import datetime, timedelta, timezone
 
-_CST = timezone(timedelta(hours=8))  # RFC3339 +08:00
+_CST = timezone(timedelta(hours=8))
 _MIG_RE = re.compile(r"^([0-9]{4})_[A-Za-z0-9_.-]+\.sql$")
 
 
@@ -35,7 +40,6 @@ def repo_root():
 
 
 def list_migrations(mig_dir):
-    """返回按 (seq, name) 升序的 [(int_seq, name, path)]，只收 NNNN_*.sql。"""
     found = []
     if not os.path.isdir(mig_dir):
         return found
@@ -47,24 +51,8 @@ def list_migrations(mig_dir):
     return found
 
 
-def read_applied_seq(history_path):
-    """解析 .schema_history 已记录的 seq（首列为 4 位数字的行）。"""
-    applied = set()
-    if not os.path.isfile(history_path):
-        return applied
-    with open(history_path, "r", encoding="utf-8") as f:
-        for line in f:
-            s = line.strip()
-            if not s or s.startswith("#"):
-                continue
-            first = s.split()[0]
-            if re.match(r"^\d{4}$", first):
-                applied.add(int(first))
-    return applied
-
-
 def schema_hash(conn):
-    """等价 sqlite3 ".schema"：取 sqlite_master 中所有含 sql 的对象，确定性排序后 sha256。"""
+    """等价 sqlite3 ".schema"：取 sqlite_master 含 sql 的对象，确定性排序后 sha256。"""
     rows = conn.execute(
         "SELECT type, name, sql FROM sqlite_master "
         "WHERE sql IS NOT NULL ORDER BY type, name"
@@ -77,23 +65,28 @@ def now_rfc3339():
     return datetime.now(_CST).isoformat(timespec="seconds")
 
 
-def append_history(history_path, seq, digest, ts):
-    with open(history_path, "a", encoding="utf-8") as f:
-        f.write("{:04d} {} {}\n".format(int(seq), digest, ts))
+def ensure_history_table(conn):
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS _schema_history ("
+        "seq INTEGER PRIMARY KEY, schema_hash TEXT NOT NULL, ts TEXT NOT NULL)")
+    conn.commit()
+
+
+def read_applied(conn):
+    """返回 {seq: schema_hash}（本 DB 内已应用记录）。"""
+    try:
+        rows = conn.execute("SELECT seq, schema_hash FROM _schema_history").fetchall()
+    except sqlite3.Error:
+        return {}
+    return {int(s): h for (s, h) in rows}
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="migrations executor (§10)")
-    ap.add_argument("--db", default=None, help="目标 SQLite 库路径；缺省用临时库")
+    ap = argparse.ArgumentParser(description="migrations executor (§10, 历史跟 DB 走)")
+    ap.add_argument("--db", default=None, help="目标 SQLite 库；缺省用临时库")
     args = ap.parse_args(argv)
 
-    root = repo_root()
-    mig_dir = os.path.join(root, "migrations")
-    history = os.path.join(mig_dir, ".schema_history")
-
-    if not os.path.isfile(history):
-        with open(history, "w", encoding="utf-8") as f:
-            f.write("# schema 应用历史：<seq> <schema_hash> <RFC3339>（由 scripts/migrate.py 追加，勿手工编辑）\n")
+    mig_dir = os.path.join(repo_root(), "migrations")
 
     db = args.db
     temp_used = False
@@ -103,29 +96,45 @@ def main(argv=None):
         temp_used = True
         print("migrate: 使用临时库 {}".format(db))
 
-    applied = read_applied_seq(history)
-    todo = [t for t in list_migrations(mig_dir) if t[0] not in applied]
-
-    print("migrate: 已记录 seq={} 待应用 seq={}".format(
-        sorted(applied) or "[]", [t[0] for t in todo] or "[]"))
-
     conn = sqlite3.connect(db)
     try:
+        ensure_history_table(conn)
+        applied = read_applied(conn)
+
+        # 漂移/损坏检测：本库已有记录时，最大 seq 记录的哈希须等于当前 schema 哈希
+        if applied:
+            max_seq = max(applied)
+            cur = schema_hash(conn)
+            if cur != applied[max_seq]:
+                print("migrate: DRIFT/损坏 — 库内最大 seq={} 记录哈希={} 但当前 schema={}，"
+                      "疑似库被迁移外改动或记录损坏，fail-closed".format(
+                          max_seq, applied[max_seq][:12], cur[:12]))
+                return 2
+
+        todo = [t for t in list_migrations(mig_dir) if t[0] not in applied]
+        print("migrate: 本库已记录 seq={} 待应用 seq={}".format(
+            sorted(applied) if applied else "[]",
+            [t[0] for t in todo] if todo else "[]"))
+
         for seq, name, path in todo:
             with open(path, "r", encoding="utf-8") as f:
                 sql = f.read()
-            pre = schema_hash(conn)          # 跑前哈希（漂移检测）
+            pre = schema_hash(conn)
             conn.executescript(sql)
             conn.commit()
-            post = schema_hash(conn)         # 跑后哈希（最终 schema，写入历史）
+            post = schema_hash(conn)
             ts = now_rfc3339()
-            append_history(history, seq, post, ts)
+            conn.execute(
+                "INSERT OR REPLACE INTO _schema_history(seq, schema_hash, ts) VALUES(?,?,?)",
+                (seq, post, ts))
+            conn.commit()
             print("migrate: applied {} seq={} pre={} post={} ts={}".format(
                 name, seq, pre[:12], post[:12], ts))
+
+        print("migrate: 完成，本轮应用 {} 个迁移".format(len(todo)))
     finally:
         conn.close()
 
-    print("migrate: 完成，本轮应用 {} 个迁移".format(len(todo)))
     if temp_used:
         print("migrate: 临时库路径（可自删）{}".format(db))
     return 0
