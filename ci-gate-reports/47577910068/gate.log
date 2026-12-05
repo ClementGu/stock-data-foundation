@@ -1,0 +1,189 @@
+▸ base=main
+open-code-review v1.14.3 (f6379f71) linux/amd64
+built at: 2026-11-24T08:10:10Z
+https://github.com/alibaba/open-code-review
+▸ 判定脚本来自 origin/main
+▸ provider=deepseek model=deepseek-reasoner（key 由环境变量注入）
+▸ mode=review --from origin/main
+[ocr] 7 file(s) changed, reviewing 6 in /home/runner/work/stock-data-foundation/stock-data-foundation
+[ocr] Skipping artifacts/M1/collect.md — filtered by path/extension rules
+[ocr] Filtered 1 file(s) by include/exclude rules
+[ocr] estimated cost: ~6 file(s), est. 202K input + 32K output ≈ 234K total tokens (rough; agent tool-use inflates this — actual reported after run)
+[ocr] token budget: 1.6M (dispatch stops once exceeded)
+[ocr] Skipping plan phase for group ".gitignore" (1 file(s), max 6 lines, total 6 lines)
+[ocr]   ▶ file_read file_path=.gitignore
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read_diff
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ code_search search_text=ndjson
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_find query_name=data/
+[ocr]   ✔ file_find (1ms)
+[ocr]   ▶ file_read file_path=scripts/selfcheck.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=run/
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_find query_name=data
+[ocr]   ✔ file_find (1ms)
+[ocr]   ▶ file_find query_name=raw/
+[ocr]   ✔ file_find (1ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (1ms)
+[ocr]   ▶ file_read file_path=.gitignore
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=selfcheck.py
+[ocr]   ✔ file_find (1ms)
+[ocr] Plan completed for group "tests/m1-test.py,tests/run_core.sh"
+[ocr]   ▶ file_read file_path=scripts/selfcheck.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/collect.py
+[ocr]   ✔ file_read (1ms)
+[ocr]   ▶ file_read file_path=scripts/collect.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/normalize.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/load.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=migrate.py
+[ocr]   ✔ file_find (1ms)
+[ocr]   ▶ file_read file_path=scripts/normalize.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/load.py
+[ocr]   ✔ file_read (1ms)
+[ocr]   ▶ file_read_diff path_array=[tests/run_core.sh tests/m1-test.py]
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ code_search search_text=ndjson file_patterns=[:(exclude)scripts/ :(exclude)*.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=fixtures
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search use_perl_regexp=true file_patterns=[*.md *.sh scripts/ tests/] search_text=data/|staged/|artifacts/
+[ocr]   ✔ code_search (3ms)
+[ocr] Plan completed for group "scripts/collect.py,scripts/load.py,scripts/normalize.py"
+[ocr]   ▶ code_search search_text=daily_kline file_patterns=[*.sql *.py *.yaml *.md]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_find query_name=migrate
+[ocr]   ✔ file_find (1ms)
+[ocr]   ▶ file_read file_path=migrations/0001_init.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=contracts/market/field_contract.yaml
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/migrate.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=data/
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_find query_name=run/
+[ocr]   ✔ file_find (1ms)
+[ocr]   ▶ code_search search_text=daily_kline file_patterns=[migrations/]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=migrations/0001_init.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=样例|sample use_perl_regexp=true file_patterns=[docs/design-v5.md docs/wbs.md contracts/]
+[ocr]   ✔ code_search (4ms)
+[ocr] Round 2/2 added no new findings for group ".gitignore"; stopping early
+[ocr]   ▶ file_read file_path=tests/m1-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=INSERT OR IGNORE
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=as_of file_patterns=[scripts/ contracts/ docs/design-v5.md]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read end_line=340 file_path=docs/design-v5.md start_line=270
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=artifacts/M1/collect.md
+[ocr]   ✔ file_read (1ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ code_search file_patterns=[scripts/] search_text=退出码
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=return 2
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=scripts/collect.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/normalize.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search file_patterns=[scripts/transfer_test.py] search_text=return 2|sys.exit\(2\) use_perl_regexp=true
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=scripts/load.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (1ms)
+[ocr]   ▶ code_search file_patterns=[docs/design-v5.md] search_text=market.lock
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_find query_name=migrate.py
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search file_patterns=[scripts/migrate.py migrations/*] search_text=daily_kline
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=migrations/0001_init.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/migrate.py
+[ocr]   ✔ file_read (1ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ code_search search_text=daily_kline file_patterns=[*.sql *.py *.yaml *.yml *.md]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_find query_name=migrate
+[ocr]   ✔ file_find (1ms)
+[ocr]   ▶ file_read file_path=migrations/0001_init.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=contracts/market/field_contract.yaml
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/m1-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (1ms)
+[ocr]   ▶ code_search search_text=migrate-test.py
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=run_core
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=scripts/selfcheck.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=market.lock
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=refill_missing|refilled
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=artifacts/M1/collect.md
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=artifacts/M1
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search search_text=退出码 file_patterns=[docs/design-v5.md]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ code_search search_text=C2 清洗 file_patterns=[docs/design-v5.md]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read end_line=450 file_path=docs/design-v5.md start_line=410
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=c3_load|c1_collect
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_find query_name=run_day
+[ocr]   ✔ file_find (1ms)
+[ocr]   ▶ file_find query_name=scripts/
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=scripts/migrate.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=docs/design-v5.md start_line=540 end_line=580
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read start_line=40 end_line=95 file_path=tests/m1-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=artifacts/M1/collect.md
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ file_read file_path=scripts/selfcheck.py
+[ocr]   ✔ file_read (2ms)
+[ocr] Token budget exceeded (used 1672068 > budget 1600000) for scripts/collect.py,scripts/load.py,scripts/normalize.py.
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] Results written to ocr-report.json
+▸ 豁免名单取自 origin/main（PR 改不动它）
+────────────────────────────────────────────────────────
+status=complete  files_reviewed=6  comments=14
+severity: high=1, low=6, medium=7
+tokens=1745314  elapsed=4m33s
+
+✗ 存在 1 条 fail 级别发现（阈值 critical,high），门禁拦截：
+   [high/bug] scripts/load.py:29  `INSERT OR IGNORE` suppresses *every* constraint violation, not just the `(market,code,date)` PK conflict: NOT NULL on `amount_cents/src/provider/ingested_at` and the CHECKs on `ma
+verdict=blocked
+coverage=6
+blocked=1
+────────────────────────────────────────────────────────
+门禁结论：exit 1
