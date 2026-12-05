@@ -1,0 +1,63 @@
+▸ base=main
+open-code-review v1.14.3 (f6379f71) linux/amd64
+built at: 2026-11-24T08:10:10Z
+https://github.com/alibaba/open-code-review
+▸ 判定脚本来自 origin/main
+▸ provider=deepseek model=deepseek-reasoner（key 由环境变量注入）
+▸ mode=review --from origin/main
+[ocr] 2 file(s) changed, reviewing 2 in /home/runner/work/stock-data-foundation/stock-data-foundation
+[ocr] estimated cost: ~2 file(s), est. 53K input + 11K output ≈ 64K total tokens (rough; agent tool-use inflates this — actual reported after run)
+[ocr] token budget: 1.6M (dispatch stops once exceeded)
+[ocr] Skipping LLM grouping for 2 file(s), 54 changed line(s) — reviewing as one group
+[ocr] Skipping plan phase for group "scripts/code-review.py,tests/code-review-test.py" (2 file(s), max 29 lines, total 54 lines)
+[ocr]   ▶ file_read end_line=400 file_path=scripts/code-review.py start_line=230
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/code-review-test.py start_line=1 end_line=120
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read start_line=120 end_line=200 file_path=tests/code-review-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/code-review-test.py start_line=200 end_line=309
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=230 file_path=scripts/code-review.py start_line=110
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=110 file_path=scripts/code-review.py start_line=1
+[ocr]   ✔ file_read (4ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ file_read file_path=scripts/code-review.py start_line=180 end_line=380
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read start_line=1 end_line=200 file_path=tests/code-review-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=code-review-merge
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=tests/code-review-test.py start_line=200 end_line=309
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=.github/workflows/code-review-merge.yml
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=merge-approved.py
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search search_text=BOT_LOGIN
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=scripts/merge-approved.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=workbuddy
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=APPROVE file_patterns=[scripts/ .github/]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] Results written to ocr-report.json
+▸ 豁免名单取自 origin/main（PR 改不动它）
+────────────────────────────────────────────────────────
+status=complete  files_reviewed=2  comments=3
+severity: critical=1, high=1, medium=1
+tokens=282589  elapsed=1m23s
+
+✗ 存在 2 条 fail 级别发现（阈值 critical,high），门禁拦截：
+   [high/security] scripts/code-review.py:319  The approval gate accepts *any* historical `APPROVED` review, regardless of `commit_id` and regardless of whether that reviewer later submitted a newer review. Concretely: - If wor
+   [critical/bug] scripts/code-review.py:267  Switching the pass path from `APPROVE` to `COMMENT` means SillyGirl-bot will never submit an `APPROVED` review anymore. But the follow-up merge pipeline still expects exactly that:
+verdict=blocked
+coverage=2
+blocked=2
+────────────────────────────────────────────────────────
+门禁结论：exit 1
