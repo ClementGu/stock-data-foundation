@@ -1,0 +1,79 @@
+▸ base=main
+open-code-review v1.14.3 (f6379f71) linux/amd64
+built at: 2026-11-24T08:10:10Z
+https://github.com/alibaba/open-code-review
+▸ 判定脚本来自 origin/main
+▸ provider=deepseek model=deepseek-reasoner（key 由环境变量注入）
+▸ mode=review --from origin/main
+[ocr] 7 file(s) changed, reviewing 7 in /home/runner/work/stock-data-foundation/stock-data-foundation
+[ocr] estimated cost: ~7 file(s), est. 155K input + 37K output ≈ 192K total tokens (rough; agent tool-use inflates this — actual reported after run)
+[ocr] token budget: 1.6M (dispatch stops once exceeded)
+[ocr] Skipping plan phase for group "contracts/market/field_contract.yaml" (1 file(s), max 2 lines, total 2 lines)
+[ocr]   ▶ file_read file_path=contracts/market/field_contract.yaml
+[ocr]   ✔ file_read (2ms)
+[ocr] Round 1/2 added no new findings for group "contracts/market/field_contract.yaml"; stopping early
+[ocr] Plan completed for group "migrations/.schema_history,migrations/0001_init.sql,migrations/0004_restatement.sql,scripts/migrate.py,tests/migrate-test.py,tests/run_core.sh"
+[ocr]   ▶ file_read file_path=scripts/migrate.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=migrations/0001_init.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=migrations/0004_restatement.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/migrate-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=contracts/market/field_contract.yaml
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=schema.sql
+[ocr]   ✔ file_find (1ms)
+[ocr]   ▶ file_read file_path=contracts/market/schema.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ file_read_diff path_array=[contracts/market/field_contract.yaml]
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ file_find query_name=market/schema.sql
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=contracts/market/schema.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=contracts/market/field_contract.yaml
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=restatement
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=v_daily_kline|_schema_history use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=docs/design-v5.md start_line=140 end_line=210
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=selfcheck
+[ocr]   ✔ file_find (1ms)
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/selfcheck.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=§10 file_patterns=[docs/design-v5.md]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read start_line=560 end_line=640 file_path=docs/design-v5.md
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=.schema_history
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read file_path=scripts/migrate.py start_line=88 end_line=144
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] No tool calls parsed for migrations/.schema_history,migrations/0001_init.sql,migrations/0004_restatement.sql,scripts/migrate.py,tests/migrate-test.py,tests/run_core.sh, retrying...
+[ocr] Results written to ocr-report.json
+▸ 豁免名单取自 origin/main（PR 改不动它）
+────────────────────────────────────────────────────────
+status=complete  files_reviewed=7  comments=6
+severity: low=2, medium=4
+tokens=463967  elapsed=2m46s
+
+✓ 通过：7 个文件审过，critical,high 级别 0 条。
+  注意口径：这只说明「ocr 没报严重问题」，不等于代码合格——
+  官方承认其大 PR 召回低于通用 agent，是拿召回换精度。
+verdict=pass
+coverage=7
+blocked=0
+────────────────────────────────────────────────────────
+门禁结论：exit 0
