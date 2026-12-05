@@ -18,6 +18,20 @@ if [ "$rc" = "0" ]; then
   python3 tests/migrate-test.py || { echo "FAILED: tests/migrate-test.py"; exit 1; }
   # M1-2 C1-C3 回归：单位换算 + tdx .day 解析 + T01/T03 幂等（设计 §9）
   python3 tests/m1-test.py || { echo "FAILED: tests/m1-test.py"; exit 1; }
+  # M1-3 pack 回归：manifest/sign/checksums/zstd/check1 降级（设计 §3.2/§4）。
+  # 须 Python ≥3.14（stdlib compression.zstd）；PYTHON_BIN 可覆盖，
+  # 缺省先试 python3、失败再找 python3.14，都没有 → rc=2 环境不足（不静默 SKIP，openclaw 06:58 裁定）。
+  if [ -z "${PYTHON_BIN:-}" ]; then
+    if python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 14) else 1)' 2>/dev/null; then
+      PYTHON_BIN=python3
+    elif command -v python3.14 >/dev/null 2>&1; then
+      PYTHON_BIN=python3.14
+    else
+      echo "FAILED: tests/pack-test.py 环境不足（需 Python ≥3.14，可用 PYTHON_BIN 指定）"
+      exit 2
+    fi
+  fi
+  "$PYTHON_BIN" tests/pack-test.py || { echo "FAILED: tests/pack-test.py"; exit 1; }
 fi
 
 case "$rc" in
