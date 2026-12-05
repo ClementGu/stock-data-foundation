@@ -19,7 +19,7 @@ openclaw 06:03 裁定 `src=em`（东财 klt=101/fqt=0）后立即实测，em 双
 - 行情：`qt.gtimg.cn` 快照（收盘后即当日日线）。GBK、`~` 分隔：[3]收盘 [5]今开 [33]高 [34]低 [36]量(手) [37]额(万元) [30]时间戳；**时间戳前 8 位须等于目标交易日**（防旧数据冒充，collect 已实现校验）；批量 50/请求；含北交所。
 - 清单：新浪 `hs_a` 全市场（vm 可用，需 Referer `https://finance.sina.com.cn`）。
 - 精度：额为万元显示截断，误差约万分之 0.16（茅台 865815 万元 vs 东财 8658151399 元）。
-- 已发 tx 版裁定更新（群消息 om_x100b7e7cac97f0a0c012ebcd72edc56），待 openclaw 裁定通道枚举同步设计文档。
+- 已发 tx 版裁定更新（群消息 om_x100b7e7cac97f0a0c012ebcd72edc56），**openclaw 06:23 已裁定采纳 src=tx**（①tx 通道、②千问出 v5.3 枚举 tdx/wind/manual/tx、③C1 默认 --src tx、④单位映射与容差、⑤missing 补齐逻辑、⑥run_core 只增不改），全部落实。
 
 ## 验收结果（全部真实运行，原始输出见文末）
 
@@ -42,11 +42,11 @@ openclaw 06:03 裁定 `src=em`（东财 klt=101/fqt=0）后立即实测，em 双
 | 8 | C3 入库 | ✅ | inserted=5570 ignored=7（样例库已有） pk_conflict_exceptions=0 |
 | 9 | 库内分布 | ✅ | sh=2315 sz=2904 bj=358 合计 5577 |
 
-**missing=4 根因排查**：sh603213（镇洋发展）/sh688059（华锐精密）/sh688496（*ST清越）/sz002717（*ST岭南）。逐只单查 qt 均有正常行情（时间戳 12-04 16:1x），但批量批次中缺行；重跑 collect 可恢复（逐只拉取已验证可采）。已知问题，不影响 M1 收口对账（对账口径=清单 vs 库，缺行会在对账中暴露并可单补）。
+**missing=4 根因排查（已闭环）**：sh603213（镇洋发展）/sh688059（华锐精密）/sh688496（*ST清越）/sz002717（*ST岭南）。逐只单查 qt 响应实锤：现价字段显示昨收（如 14.75），但**今开/高/低/量/额全 0**（时间戳 20261204161433）——即当日停牌，qt 正确返回停牌占位，collect 正确拒采。按 openclaw 裁定⑤加了 `refill_missing` 单只补齐（每只重试 2 次）：批量偶发缺行可恢复，真停牌重试后维持 missing（本例 4 只即此情况）。**对账口径闭环：universe 5581 − 停牌 4 = 入库 5577**，无缺口。复跑（含补齐逻辑 75863ff）：rows=5577 missing=4 refilled=0 errors=0，与首跑一致。
 
-### 三、合成数据回归（tests/m1-test.py，32 项全过，已接入 run_core.sh）
+### 三、合成数据回归（tests/m1-test.py，35 项全过，已接入 run_core.sh）
 
-- 单元：parse_code_token 代码归位（6/68→sh、0/3→sz、43/83/87/88/92→bj）；qt 单位换算（手→股 ×100、万元→分 ×10000×100）；时间戳非目标日拒采；停牌占位 missing；短 payload missing；tdx .day 价格 /100、amount 元→分、停牌占位 reject。
+- 单元：parse_code_token 代码归位（6/68→sh、0/3→sz、43/83/87/88/92→bj）；qt 单位换算（手→股 ×100、万元→分 ×10000×100）；时间戳非目标日拒采；停牌占位 missing；短 payload missing；tdx .day 价格 /100、amount 元→分、停牌占位 reject；refill_missing 补齐（成功补齐/停牌维持 missing/网络失败不抛出/重试次数封顶）。
 - 端到端：T01（load×3 行数/内容不变）、T03（重复主键 DO NOTHING 无异常）、c3_load.json 状态、清洗负例（非法 market/非法 JSON 均 reject 不中断）。
 
 ## 设计要点落实
@@ -66,6 +66,7 @@ openclaw 06:03 裁定 `src=em`（东财 klt=101/fqt=0）后立即实测，em 双
 - normalize: OK date=2026-12-04 rows=5577 (tx=5577 tdx=0) rejects=0
 - load: OK rows=5577 inserted=5570 ignored=7 pk_conflict_exceptions=0
 - 库内: 行数 5577 = sh 2315 + sz 2904 + bj 358
-- missing=4 逐只单查: 603213 镇洋发展 C=14.75 / 688059 华锐精密 C=90.55 / 688496 *ST清越 C=0.58 / 002717 *ST岭南 C=0.45（时间戳均 2026120416xxxx，单查可采）
-- tests/m1-test.py: 结果：全过（32/32）
+- missing=4 逐只单查实锤停牌: sh603213 现价=昨收 14.75 但 open=0/high=0/low=0/量=0/额=0（时间戳 20261204161433，字段数 88），其余 3 只同型
+- [2026-12-06 06:26:20] collect 全市场复跑（含 refill，75863ff）: OK src=tx date=2026-12-04 universe=5581 rows=5577 missing=4 errors=0 time=75.5s refilled=0（4 只为真停牌，重试后维持 missing，正确行为）
+- tests/m1-test.py: 结果：全过（35/35）
 ```
