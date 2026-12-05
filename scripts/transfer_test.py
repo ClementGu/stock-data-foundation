@@ -195,7 +195,7 @@ def cmd_push(cfg, args):
     for c in chunks:
         upload_attachment(cfg, rid, os.path.join(workdir, c["name"]))
     dt = time.time() - t0
-    sent = size + sum(c["size"] for c in chunks)  # 整包上传量 ≈ 分片和
+    sent = sum(c["size"] for c in chunks)  # 分片和即实际上传量（与包大小一致）
     rate = sent / dt / (1024 * 1024)
     # 清理本地临时
     for p in [pkg_path, mpath] + [os.path.join(workdir, c["name"]) for c in chunks]:
@@ -227,7 +227,9 @@ def cmd_pull(cfg, args):
         print(f"FAIL release {tag} 无 manifest.json")
         return 1
     dl = by_name["manifest.json"]["browser_download_url"]
-    tmpd = tempfile.mkdtemp(prefix="relay-pull-")
+    # 稳定缓存目录：重跑时已完成分片直接跳过（断点续传语义）
+    tmpd = os.path.join(args.out, ".relay-cache", tag)
+    os.makedirs(tmpd, exist_ok=True)
     mfile = os.path.join(tmpd, "manifest.json")
     download_resume(cfg, dl, mfile)
     with open(mfile, "r", encoding="utf-8") as f:
