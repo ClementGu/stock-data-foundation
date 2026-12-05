@@ -2,7 +2,7 @@
 
 ## 项目
 
-`stock-data-foundation`：云端权威行情库 → 本地只读副本的日频增量同步（传行不传文件）。只做数据层，不含交易指令。详细设计见 `docs/design-v4.md`，任务拆解见 `docs/wbs.md`。
+`stock-data-foundation`：云端权威行情库 → 本地只读副本的日频增量同步（传行不传文件）。只做数据层，不含交易指令。详细设计见 `docs/design-v5.md`，任务拆解见 `docs/wbs.md`。
 
 ## 当前里程碑
 

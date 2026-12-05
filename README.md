@@ -16,7 +16,7 @@
     # 核心测试子集（先 cd 到仓库根，再跑 selfcheck）
     bash tests/run_core.sh
 
-路径类环境变量（不写死）：`REPO_ROOT` / `INBOX_DIR` / `OUTBOX_DIR` / `BACKUP_DIR`，取值与降级见 `docs/design-v4.md` §2.7。
+路径类环境变量（不写死）：`REPO_ROOT` / `INBOX_DIR` / `OUTBOX_DIR` / `BACKUP_DIR`，取值与降级见 `docs/design-v5.md` §2.7。
 
 ## 怎么发版
 
