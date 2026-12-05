@@ -13,7 +13,7 @@ fields:
   - {name: close,        type: real, nullable: true,  unit: CNY,  source: tdx}
   - {name: volume,       type: int,  nullable: true,  unit: share, source: tdx}
   - {name: amount_cents, type: int,  nullable: false, unit: CNY-cent, source: tdx, note: "整数分；展示=÷100"}
-  - {name: src,          type: text, nullable: false, unit: null, source: ingest-tag}
+  - {name: src,          type: text, nullable: false, default: tdx, unit: null, source: ingest-tag}
   - {name: provider,     type: text, nullable: false, default: tdx, unit: null, source: provider-tag}
   - {name: as_of,        type: text, nullable: true,  unit: date, source: provider}
   - {name: ingested_at,  type: text, nullable: false, unit: timestamp, source: loader}
