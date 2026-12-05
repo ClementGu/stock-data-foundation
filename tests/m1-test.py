@@ -229,6 +229,34 @@ def main():
     rc, out = run_py("load.py", ["--date", date, "--db", db], env)
     check(rc != 0 and "缺 src" in out, "缺 src 的 staged 行拒载报错，不落库（实跑 rc=%d）" % rc)
 
+    print("== 7b 端到端 · 约束违规坏行不静默吞（门禁 high 修复） ==")
+    # 非法 market（CHECK market IN）+ 负 amount（CHECK ≥0）：应整批 FAIL 而非静默丢行
+    bad_rows = [json.loads(first.strip().splitlines()[0]),
+                {"market": "xx", "code": "600000", "date": date,
+                 "open": 10.0, "high": 10.0, "low": 9.9, "close": 10.0,
+                 "volume": 100, "amount_cents": -1, "src": "tx"},
+                {"market": "sh", "code": "600001", "date": date,
+                 "open": 10.0, "high": 10.0, "low": 9.9, "close": 10.0,
+                 "volume": 100, "amount_cents": 1000, "src": "tx"}]
+    with open(staged, "w", encoding="utf-8") as f:
+        for r in bad_rows:
+            f.write(json.dumps(r) + "\n")
+    rc, out = run_py("load.py", ["--date", date, "--db", db], env)
+    check(rc != 0 and "约束违规" in out, "负 amount/非法 market → FAIL 拒载不静默吞（实跑 rc=%d）" % rc)
+    conn = sqlite3.connect(db)
+    try:
+        n2 = conn.execute("SELECT COUNT(*) FROM daily_kline").fetchone()[0]
+        pkn = conn.execute("SELECT COUNT(*) FROM daily_kline WHERE code='600001'").fetchone()[0]
+    finally:
+        conn.close()
+    check(n2 == 2 and pkn == 0, "违规批次整体未落库（好行也不进，fail loud）")
+    # PK 重复仍 0 新增（复跑正常 staged）
+    with open(staged, "w", encoding="utf-8") as f:
+        f.write(first)
+        f.write(json.dumps(json.loads(first.strip().splitlines()[0])) + "\n")
+    rc, out = run_py("load.py", ["--date", date, "--db", db], env)
+    check(rc == 0 and "inserted=0" in out, "PK 重复仍 0 新增（DO NOTHING 语义保留）")
+
     print("== 8 单元 · 环境变量覆盖域名（openclaw P2） ==")
     import importlib
     os.environ["TX_API_BASE"] = "http://qt.example.invalid/q="

@@ -3,8 +3,10 @@
 """load.py — C3 入库（设计 §6）：staged/<D>/kline.ndjson → daily_kline。
 
 关键语义：
-  · 幂等（DO NOTHING）：INSERT OR IGNORE——重复 (market,code,date) 行不报错、
-    不覆盖，主键冲突异常恒 0（设计 T03）；
+  · 幂等（DO NOTHING）：ON CONFLICT(market,code,date) DO NOTHING——只吞 PK
+    冲突，重复 (market,code,date) 行不报错、不覆盖，PK 冲突异常恒 0（设计 T03）；
+    其它约束违规（NOT NULL/CHECK）**不吞**，整批 fail loud 拒载（门禁裁定：
+    INSERT OR IGNORE 会吞所有约束导致坏行静默丢弃，禁用）；
   · 连跑结果不变（设计 T01）：重复行被忽略，ingested_at 只在首次插入时写；
   · 持 locks/market.lock（内容 {domain,owner,pid,acquired_at}，设计 §7）：
     flock 互斥，busy_timeout=30s 超时退出码 1，绝不跳锁硬写；
@@ -26,10 +28,11 @@ import sys
 import time
 
 _INSERT_SQL = (
-    "INSERT OR IGNORE INTO daily_kline "
+    "INSERT INTO daily_kline "
     "(market, code, date, open, high, low, close, volume, amount_cents, "
     " src, provider, as_of, ingested_at) "
-    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+    "ON CONFLICT(market, code, date) DO NOTHING"
 )
 
 
@@ -116,10 +119,13 @@ def load_rows(root, db_path, date):
                     r["volume"], r["amount_cents"],
                     r["src"], r.get("provider") or r["src"],
                     r.get("as_of"), now_rfc3339()))
-                inserted += cur.rowcount  # IGNORE 时 rowcount=0
+                inserted += cur.rowcount  # PK 冲突 DO NOTHING 时 rowcount=0
             ignored = len(rows) - inserted
     except sqlite3.IntegrityError as e:
-        print(f"FAIL 主键冲突异常（应恒 0）: {e}")
+        # ON CONFLICT 已限定只吞 (market,code,date) PK 冲突；
+        # 其它约束违规（NOT NULL/CHECK，如非法 market/负 amount/缺 provider）
+        # 到这里说明 C2 有洞，fail loud 整批拒载，不静默丢行。
+        print(f"FAIL 约束违规坏行（应被 C2 reject，不得静默丢弃）: {e}")
         return None
     finally:
         conn.close()
