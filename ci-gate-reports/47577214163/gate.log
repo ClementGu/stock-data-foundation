@@ -1,0 +1,184 @@
+▸ base=main
+open-code-review v1.14.3 (f6379f71) linux/amd64
+built at: 2026-11-24T08:10:10Z
+https://github.com/alibaba/open-code-review
+▸ 判定脚本来自 origin/main
+▸ provider=deepseek model=deepseek-reasoner（key 由环境变量注入）
+▸ mode=review --from origin/main
+[ocr] 7 file(s) changed, reviewing 6 in /home/runner/work/stock-data-foundation/stock-data-foundation
+[ocr] Skipping artifacts/M1/collect.md — filtered by path/extension rules
+[ocr] Filtered 1 file(s) by include/exclude rules
+[ocr] estimated cost: ~6 file(s), est. 196K input + 32K output ≈ 228K total tokens (rough; agent tool-use inflates this — actual reported after run)
+[ocr] token budget: 1.6M (dispatch stops once exceeded)
+[ocr] Skipping plan phase for group ".gitignore" (1 file(s), max 6 lines, total 6 lines)
+[ocr]   ▶ file_read file_path=.gitignore
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=.gitignore
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search use_perl_regexp=true search_text=data/|run/|locks/|staged/|raw/
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read file_path=scripts/collect.py start_line=1 end_line=80
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=data/ file_patterns=[*.py *.sh *.sql *.md]
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=market.db
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=README.md end_line=60
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=tests/
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search search_text=gitignore|ignored|check-ignore
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ code_search search_text=ndjson
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read file_path=.gitignore
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/selfcheck.py start_line=1 end_line=90
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read start_line=90 end_line=244 file_path=scripts/selfcheck.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text="ndjson" file_patterns=[tests/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/m1-test.py start_line=1 end_line=160
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=os.path.join\(root, file_patterns=[scripts/]
+[ocr]   ✔ code_search (6ms)
+[ocr]   ▶ code_search file_patterns=[scripts/] use_perl_regexp=true search_text=\.log|\.lock|journal|\.tmp
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=git status|git diff --exit-code|dirty file_patterns=[.github/] use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=REPO_ROOT file_patterns=[scripts/]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=scripts/normalize.py start_line=155 end_line=180
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read file_path=scripts/collect.py start_line=180 end_line=297
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search file_patterns=[docs/] search_text=raw/
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search file_patterns=[* :(exclude)docs/ :(exclude).gitignore] use_perl_regexp=true search_text=/run/|run/[a-z]
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] Plan completed for group "tests/m1-test.py,tests/run_core.sh"
+[ocr]   ▶ code_search file_patterns=[scripts/collect.py] use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read_diff
+[ocr]   ✔ file_read_diff (0s)
+[ocr] Plan completed for group "scripts/collect.py,scripts/load.py,scripts/normalize.py"
+[ocr]   ▶ file_find query_name=migrate
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=contracts/market/field_contract.yaml
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (1ms)
+[ocr]   ▶ file_read file_path=scripts/migrate.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=schema.sql
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=tests/m1-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=contracts/market/schema.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=collect.md
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_find query_name=scripts/migrate.py
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/migrate.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=CREATE TABLE file_patterns=[migrations/*.sql]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=migrations/0001_init.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read start_line=140 end_line=240 file_path=scripts/collect.py
+[ocr]   ✔ file_read (4ms)
+[ocr]   ▶ file_read start_line=60 end_line=184 file_path=scripts/normalize.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/load.py start_line=20 end_line=40
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/load.py start_line=100 end_line=135
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/collect.py start_line=1 end_line=20
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/collect.py start_line=95 end_line=125
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (3ms)
+[ocr]   ▶ file_read file_path=scripts/collect.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/normalize.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/load.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=migrate.py
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=scripts/migrate.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=daily_kline file_patterns=[migrations/*.sql]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=migrations/0001_init.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=daily_kline file_patterns=[*.sql *.py *.yaml *.md *.sh]
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read file_path=tests/m1-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=migrations/0001_init.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=contracts/market/field_contract.yaml
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read start_line=150 end_line=297 file_path=scripts/collect.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=ymd file_patterns=[scripts/collect.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=scripts/normalize.py start_line=70 end_line=160
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=vipdoc file_patterns=[docs/design-v5.md docs/design-v4.md]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=docs/design-v5.md start_line=280 end_line=340
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=## 6 file_patterns=[docs/design-v5.md]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read start_line=395 end_line=440 file_path=docs/design-v5.md
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=m1-test
+[ocr]   ✔ code_search (6ms)
+[ocr]   ▶ code_search search_text=c3_load
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_find query_name=run_day
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search search_text=c2_normalize
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ file_read end_line=185 file_path=scripts/normalize.py start_line=160
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/collect.py start_line=80 end_line=150
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] Results written to ocr-report.json
+▸ 豁免名单取自 origin/main（PR 改不动它）
+────────────────────────────────────────────────────────
+status=complete  files_reviewed=6  comments=18
+severity: low=9, medium=9
+tokens=1298827  elapsed=3m51s
+
+✓ 通过：6 个文件审过，critical,high 级别 0 条。
+  注意口径：这只说明「ocr 没报严重问题」，不等于代码合格——
+  官方承认其大 PR 召回低于通用 agent，是拿召回换精度。
+verdict=pass
+coverage=6
+blocked=0
+────────────────────────────────────────────────────────
+门禁结论：exit 0
