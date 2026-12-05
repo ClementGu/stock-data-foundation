@@ -1,16 +1,20 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""migrate.py 回归：历史跟 DB 走 + 重放安全 + 漂移/损坏 fail-closed。
+"""migrate.py 回归：历史跟 DB 走 + 重放安全 + 漂移/损坏 fail-closed + 派生表约束。
 
-覆盖（对应 openclaw P1）：
-  1 新库 → 应用 0001/0004，daily_kline 表与 v_daily_kline 视图都建出，_schema_history={1,4}
-  2 同库重跑 → 应用 0 个、_schema_history 仍 2 行、exit=0
-  3 迁移外改库（加表）→ 再跑 exit≠0（漂移检测）
-  4 篡改 _schema_history 记录 → 再跑 exit≠0（损坏检测）
+覆盖（M1-4 前置，含 0002_derived / 0005_sync_applied）：
+  1 新库 → 应用 0001/0002/0004/0005（共 4 个）：daily_kline 表 + v_daily_kline 视图 +
+    factor/factor_version/adj_price/trade_calendar/meta_symbol/sync_applied 全建出，
+    _schema_history=[1,2,4,5]
+  2 meta_symbol：board CHECK(main/gem/star/bse) 生效（非法值拒）+ is_st 默认 0（§4 R-3b/M4）
+  3 trade_calendar：is_trading_day IN(0,1) 与 exchange IN(sh/sz/bj) CHECK 生效
+  4 sync_applied：同 manifest_sha 重复 INSERT OR REPLACE → 仍 1 行（§3.4 幂等）
+  5 同库重跑 → 应用 0 个、_schema_history 仍 [1,2,4,5]、exit=0（用例 2-4 仅写数据不改 schema）
+  6 迁移外改库（加表）→ 再跑 exit≠0（漂移检测）
+  7 篡改 _schema_history 最大 seq 记录 → 再跑 exit≠0（损坏检测）
 不硬编码主机路径；临时库走 tempfile。退出码：0 全过；1 任一失败。
 """
 import os
-import re
 import sqlite3
 import subprocess
 import sys
@@ -54,31 +58,93 @@ def db_objects(db):
     return kinds, seqs
 
 
+def expect_integrity(conn, sql, params, label):
+    """执行一条应被 CHECK/约束拒绝的 INSERT；被拒→通过。"""
+    try:
+        conn.execute(sql, params)
+        conn.rollback()
+        check(False, label + "（应被拒却成功了）")
+    except sqlite3.IntegrityError:
+        check(True, label)
+
+
 def main():
     if sys.version_info < (3, 9):
         print("环境不足：需 Python>=3.9")
         print("结果：环境不足")
         return 2
 
-    print("== 1 新库应用 0001/0004 ==")
+    EXPECT = [1, 2, 4, 5]
+    DERIVED = ["factor", "factor_version", "adj_price", "trade_calendar", "meta_symbol"]
+
+    print("== 1 新库应用 0001/0002/0004/0005（共 4 个）==")
     db = new_tmp_db()
     rc, out = run_migrate(db)
     check(rc == 0, "首次 migrate exit=0（rc=%d）" % rc)
-    check("[1, 4]" in out, "待应用 seq 含 [1,4]（实跑输出：%s）" % out.strip().splitlines()[1] if len(out.strip().splitlines()) > 1 else False)
+    check("应用 4 个" in out, "本轮应用 4 个迁移（输出：%s）" % out.strip().splitlines()[-1])
     kinds, seqs = db_objects(db)
     check(kinds.get("daily_kline") == "table", "daily_kline 表已建")
-    check(kinds.get("v_daily_kline") == "view", "v_daily_kline 视图已建")
+    check(kinds.get("v_daily_kline") == "view", "v_daily_kline 视图已建（0004）")
     check(kinds.get("_schema_history") == "table", "_schema_history 表已建（记录跟 DB 走）")
-    check(seqs == [1, 4], "本库已记录 seq=[1,4]（实得 %s）" % seqs)
+    for t in DERIVED:
+        check(kinds.get(t) == "table", "派生表已建：%s（0002）" % t)
+    check(kinds.get("sync_applied") == "table", "sync_applied 表已建（0005）")
+    check(kinds.get("idx_sync_applied_date") == "index", "sync_applied date 断点索引已建（0005）")
+    check(seqs == EXPECT, "本库已记录 seq=%s（实得 %s）" % (EXPECT, seqs))
 
-    print("== 2 同库重放（幂等，不重复）==")
+    print("== 2 meta_symbol board CHECK + is_st 默认（§4 R-3b/M4）==")
+    c = sqlite3.connect(db)
+    try:
+        c.execute("INSERT INTO meta_symbol(market,code,name,board) VALUES('sh','600000','浦发','main')")
+        row = c.execute("SELECT is_st FROM meta_symbol WHERE code='600000'").fetchone()
+        check(row is not None and row[0] == 0, "合法 board=main 入表 + is_st 默认 0（实得 %s）" % (row[0] if row else None))
+        for b in ("gem", "star", "bse"):
+            c.execute("INSERT INTO meta_symbol(market,code,board) VALUES('sz','0000%s','%s')" % (b[:2].ljust(3, '0'), b))
+        check(True, "gem/star/bse 均入表（枚举四值可写）")
+        expect_integrity(c, "INSERT INTO meta_symbol(market,code,board) VALUES('sh','600099','nasdaq')",
+                         (), "非法 board=nasdaq 被 CHECK 拒")
+        c.commit()
+    except sqlite3.IntegrityError as e:
+        check(False, "meta_symbol 合法值不应报错，却抛：%s" % e)
+        c.rollback()
+    finally:
+        c.close()
+
+    print("== 3 trade_calendar CHECK 生效 ==")
+    c = sqlite3.connect(db)
+    try:
+        c.execute("INSERT INTO trade_calendar(date,is_trading_day,exchange) VALUES('2026-12-04',1,'sh')")
+        c.commit()
+        check(True, "is_trading_day=1 / exchange=sh 入表")
+        expect_integrity(c, "INSERT INTO trade_calendar VALUES('2026-12-05',2,'sh')", (), "is_trading_day=2 被 CHECK 拒")
+        expect_integrity(c, "INSERT INTO trade_calendar VALUES('2026-12-06',1,'xx')", (), "exchange=xx 被 CHECK 拒")
+    except sqlite3.IntegrityError as e:
+        check(False, "trade_calendar 合法值不应报错，却抛：%s" % e)
+        c.rollback()
+    finally:
+        c.close()
+
+    print("== 4 sync_applied 幂等（§3.4 同 manifest_sha 跳过）==")
+    c = sqlite3.connect(db)
+    try:
+        c.execute("INSERT OR REPLACE INTO sync_applied VALUES('sha-AAA','2026-12-04','h1','t1')")
+        c.execute("INSERT OR REPLACE INTO sync_applied VALUES('sha-AAA','2026-12-04','h2','t2')")
+        c.commit()
+        n = c.execute("SELECT COUNT(*) FROM sync_applied WHERE manifest_sha='sha-AAA'").fetchone()[0]
+        check(n == 1, "同 manifest_sha 重复 OR REPLACE 仍 1 行（实得 %d）" % n)
+        cur = c.execute("SELECT schema_hash FROM sync_applied WHERE manifest_sha='sha-AAA'").fetchone()
+        check(cur and cur[0] == "h2", "OR REPLACE 覆盖为新值（schema_hash=%s）" % (cur[0] if cur else None))
+    finally:
+        c.close()
+
+    print("== 5 同库重放（幂等，不重复；2-4 仅写数据未改 schema）==")
     rc2, out2 = run_migrate(db)
     kinds2, seqs2 = db_objects(db)
     check(rc2 == 0, "重放 exit=0（rc=%d）" % rc2)
     check("应用 0 个" in out2, "重放本轮应用 0 个迁移")
-    check(seqs2 == [1, 4], "重放后 _schema_history 仍 [1,4]（未重复）")
+    check(seqs2 == EXPECT, "重放后 _schema_history 仍 %s（未重复）" % EXPECT)
 
-    print("== 3 迁移外改库 → 漂移 fail-closed ==")
+    print("== 6 迁移外改库 → 漂移 fail-closed ==")
     c = sqlite3.connect(db)
     c.execute("CREATE TABLE IF NOT EXISTS __probe_drift (x)")
     c.commit()
@@ -86,22 +152,21 @@ def main():
     rc3, out3 = run_migrate(db)
     check(rc3 != 0, "漂移检测：迁移外加表后 exit≠0（rc=%d）" % rc3)
     check("DRIFT" in out3 or "漂移" in out3 or "损坏" in out3, "输出标注漂移/损坏")
-    # 复原，避免影响用例4
     c = sqlite3.connect(db)
     c.execute("DROP TABLE IF EXISTS __probe_drift")
     c.commit()
     c.close()
 
-    print("== 4 篡改历史记录 → 损坏 fail-closed ==")
-    c = sqlite3.connect(db)
-    # 篡改前库应与记录一致（无漂移）
+    print("== 7 篡改最大 seq 记录 → 损坏 fail-closed ==")
     rc_ok, _ = run_migrate(db)
     check(rc_ok == 0, "复原后无漂移，exit=0（rc=%d）" % rc_ok)
-    c.execute("UPDATE _schema_history SET schema_hash='deadbeef' WHERE seq=4")
+    c = sqlite3.connect(db)
+    max_seq = max(EXPECT)  # migrate.py 漂移检测只比对最大 seq 的记录
+    c.execute("UPDATE _schema_history SET schema_hash='deadbeef' WHERE seq=?", (max_seq,))
     c.commit()
     c.close()
     rc4, out4 = run_migrate(db)
-    check(rc4 != 0, "篡改记录后 exit≠0（rc=%d）" % rc4)
+    check(rc4 != 0, "篡改 seq=%d 记录后 exit≠0（rc=%d）" % (max_seq, rc4))
 
     try:
         os.remove(db)
