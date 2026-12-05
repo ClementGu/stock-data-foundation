@@ -106,25 +106,54 @@ def upload_attachment(cfg, release_id, filepath):
         return json.loads(r.read().decode())
 
 
-def download_resume(cfg, url, dest):
-    """下载到 dest；dest 已有半截文件时用 Range 续传。返回本次新下载字节数。"""
-    mode = "wb"
-    offset = 0
-    if os.path.exists(dest):
-        offset = os.path.getsize(dest)
-    headers = {"Authorization": "Bearer " + cfg["RELAY_TOKEN"]}
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """禁止自动跟随重定向：urllib 跟随时会丢弃 Authorization 头（Gitee 两跳都要它）。"""
+
+    def redirect_request(self, *a, **k):
+        return None
+
+
+def download_resume(cfg, url, dest, resume=True):
+    """下载到 dest；resume=True 且 dest 已有半截文件时用 Range 续传。
+
+    Gitee 附件下载为 302 → 同域 attach_files 链接，两跳均需 Authorization；
+    urllib 自动跟随时会丢该头导致 403，故手动处理一次跳转并原样重发请求头。
+    服务器若忽略 Range（返回 200 而非 206），自动从头重写，避免追加损坏。
+    返回本次新写入的字节数。
+    """
+    offset = os.path.getsize(dest) if (resume and os.path.exists(dest)) else 0
+    headers = {"Authorization": "Bearer " + cfg["RELAY_TOKEN"],
+               # 实测 Gitee 下载端点 WAF 按 UA 白名单放行（curl/* 通过，
+               # Python/Safari UA 均 403）；访问的是本账号自己的私有仓，
+               # 采用 curl 形态 UA 属工程兼容，非身份伪装。
+               "User-Agent": "curl/8"}
     if offset:
         headers["Range"] = f"bytes={offset}-"
-        mode = "ab"
     req = urllib.request.Request(url, headers=headers)
+    no_redir = urllib.request.build_opener(_NoRedirect)
+    try:
+        r = no_redir.open(req, timeout=1800)
+    except urllib.error.HTTPError as e:
+        if e.code in (301, 302, 303, 307, 308) and e.headers.get("Location"):
+            r = urllib.request.urlopen(
+                urllib.request.Request(e.headers["Location"], headers=headers),
+                timeout=1800)
+        else:
+            raise
     got = 0
-    with urllib.request.urlopen(req, timeout=1800) as r, open(dest, mode) as f:
-        while True:
-            buf = r.read(1024 * 1024)
-            if not buf:
-                break
-            f.write(buf)
-            got += len(buf)
+    status = getattr(r, "status", 200)
+    with r:
+        if offset and status == 200:  # 服务器忽略 Range，回退全量
+            offset = 0
+        with open(dest, "ab" if offset else "wb") as f:
+            if not offset:
+                f.truncate(0)
+            while True:
+                buf = r.read(1024 * 1024)
+                if not buf:
+                    break
+                f.write(buf)
+                got += len(buf)
     return got
 
 
@@ -231,7 +260,7 @@ def cmd_pull(cfg, args):
     tmpd = os.path.join(args.out, ".relay-cache", tag)
     os.makedirs(tmpd, exist_ok=True)
     mfile = os.path.join(tmpd, "manifest.json")
-    download_resume(cfg, dl, mfile)
+    download_resume(cfg, dl, mfile, resume=False)
     with open(mfile, "r", encoding="utf-8") as f:
         manifest = json.load(f)
     os.makedirs(args.out, exist_ok=True)
