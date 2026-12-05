@@ -1,0 +1,179 @@
+▸ base=main
+open-code-review v1.14.3 (f6379f71) linux/amd64
+built at: 2026-11-24T08:10:10Z
+https://github.com/alibaba/open-code-review
+▸ 判定脚本来自 origin/main
+▸ provider=deepseek model=deepseek-reasoner（key 由环境变量注入）
+▸ mode=review --from origin/main
+[ocr] 4 file(s) changed, reviewing 3 in /home/runner/work/stock-data-foundation/stock-data-foundation
+[ocr] Skipping artifacts/M1/pack.md — filtered by path/extension rules
+[ocr] Filtered 1 file(s) by include/exclude rules
+[ocr] estimated cost: ~3 file(s), est. 117K input + 16K output ≈ 133K total tokens (rough; agent tool-use inflates this — actual reported after run)
+[ocr] token budget: 1.6M (dispatch stops once exceeded)
+[ocr] Skipping LLM grouping for 3 file(s), 524 changed line(s) — reviewing per file
+[ocr] Skipping plan phase for group "tests/run_core.sh" (1 file(s), max 14 lines, total 14 lines)
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read_diff path_array=[tests/pack-test.py scripts/pack.py]
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ code_search search_text=run_core.sh
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=PYTHON_BIN
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=scripts/selfcheck.py start_line=1 end_line=80
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/pack-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr] Plan completed for group "scripts/pack.py"
+[ocr]   ▶ code_search search_text=run_core
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=PYTHON_BIN
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_find query_name=.github/workflows
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=scripts/selfcheck.py start_line=1 end_line=80
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=.github/workflows/code-review-merge.yml
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=python-version|setup-python use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=def schema_hash file_patterns=[scripts/migrate.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=amount_cents
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=sign file_patterns=[scripts/]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=scripts/migrate.py start_line=40 end_line=90
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/normalize.py start_line=20 end_line=100
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read_diff path_array=[tests/pack-test.py]
+[ocr]   ✔ file_read_diff (0s)
+[ocr] Plan completed for group "tests/pack-test.py"
+[ocr]   ▶ file_read file_path=scripts/pack.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/pack-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=sign
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=staged file_patterns=[scripts/normalize.py]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ code_search search_text=shellcheck
+[ocr]   ✔ code_search (6ms)
+[ocr]   ▶ file_read file_path=artifacts/M1/pack.md
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=outbox/pkg
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=清理|stale|重复出包|重跑 file_patterns=[docs/design-v4.md artifacts/M1/pack.md] use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=checksums.txt file_patterns=[scripts/ tests/]
+[ocr]   ✔ code_search (3ms)
+[ocr] Round 2/2 added no new findings for group "tests/run_core.sh"; stopping early
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (1ms)
+[ocr]   ▶ file_read file_path=scripts/normalize.py start_line=150 end_line=186
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/pack.py start_line=80 end_line=125
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=docs/design-v5.md start_line=255 end_line=300
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read_diff path_array=[scripts/pack.py tests/run_core.sh]
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ code_search search_text=def schema_hash file_patterns=[scripts/migrate.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=scripts/pack.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=def schema_hash|add_argument|__main__ file_patterns=[scripts/migrate.py] use_perl_regexp=true
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read file_path=tests/migrate-test.py start_line=1 end_line=60
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/migrate.py start_line=40 end_line=90
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/pack-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=150 file_path=scripts/migrate.py start_line=1
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/migrate.py start_line=1 end_line=40
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read_diff path_array=[tests/run_core.sh]
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ code_search search_text=schema_version file_patterns=[*.md]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=sum_amount_cents
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read end_line=320 file_path=docs/design-v5.md start_line=260
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=code file_patterns=[**/field_contract.yaml]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_find query_name=field_contract
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=artifacts/M1/pack.md
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=scripts/
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=contracts/market/field_contract.yaml
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=subprocess.run\(|text=True|encoding= file_patterns=[tests/*.py] use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read end_line=80 file_path=tests/m1-test.py start_line=1
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=scripts/
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search file_patterns=[scripts/*.py] search_text=staged
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=scripts/normalize.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=pack.py
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=c4_pack.json
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=scripts/load.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=365 file_path=docs/design-v5.md start_line=330
+[ocr]   ✔ file_read (4ms)
+[ocr]   ▶ code_search search_text=重复|dedup|duplicate
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=tests/pack-test.py start_line=160 end_line=185
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ code_search search_text=factor.ndjson
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=factor file_patterns=[docs/design-v5.md]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=c4_
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read end_line=412 file_path=docs/design-v5.md start_line=375
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/merge-approved.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/transfer_test.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ code_search search_text=suspect.jsonl
+[ocr]   ✔ code_search (4ms)
+[ocr] Token budget exceeded (used 1673101 > budget 1600000) for scripts/pack.py.
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] Results written to ocr-report.json
+▸ 豁免名单取自 origin/main（PR 改不动它）
+────────────────────────────────────────────────────────
+status=complete  files_reviewed=3  comments=14
+severity: low=6, medium=8
+tokens=1758225  elapsed=3m58s
+
+✗ DEGRADED —— ocr 触到 token 预算上限，评审没跑完。
+    已审 3 个文件后截断；缩小 diff 或提高 OCR_MAX_TOKENS 后重跑。
+    这不是「通过」，也不是「代码有问题」——是「没审完」。
+verdict=degraded
+coverage=3
+blocked=0
+────────────────────────────────────────────────────────
+门禁结论：exit 2
