@@ -1,0 +1,60 @@
+▸ base=main
+open-code-review v1.14.3 (f6379f71) linux/amd64
+built at: 2026-11-24T08:10:10Z
+https://github.com/alibaba/open-code-review
+▸ 判定脚本来自 origin/main
+▸ provider=deepseek model=deepseek-reasoner（key 由环境变量注入）
+▸ mode=review --from origin/main
+[ocr] 2 file(s) changed, reviewing 2 in /home/runner/work/stock-data-foundation/stock-data-foundation
+[ocr] estimated cost: ~2 file(s), est. 71K input + 11K output ≈ 82K total tokens (rough; agent tool-use inflates this — actual reported after run)
+[ocr] token budget: 1.6M (dispatch stops once exceeded)
+[ocr] Skipping LLM grouping for 2 file(s), 169 changed line(s) — reviewing as one group
+[ocr] Plan completed for group "scripts/code-review.py,tests/code-review-test.py"
+[ocr]   ▶ file_read file_path=scripts/code-review.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/code-review-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=--merge file_patterns=[.github/workflows/]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ code_search search_text=AUTO_MERGE|MERGE_METHOD|MERGE_WAIT|MERGE_INTERVAL use_perl_regexp=true file_patterns=[.github/]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=.github/workflows/code-review.yml start_line=690 end_line=730
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=.github/workflows/code-review-merge.yml
+[ocr]   ✔ file_read (1ms)
+[ocr]   ▶ code_search search_text=--merge
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=code-review.py
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ file_read file_path=scripts/code-review.py start_line=150 end_line=320
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/code-review-test.py start_line=1 end_line=200
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/code-review-test.py start_line=200 end_line=275
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/code-review.py start_line=1 end_line=150
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=--merge
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=AUTO_MERGE
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=.github/workflows/code-review.yml start_line=690 end_line=720
+[ocr]   ✔ file_read (2ms)
+[ocr] Round 2/2 added no new findings for group "scripts/code-review.py,tests/code-review-test.py"; stopping early
+[ocr] Results written to ocr-report.json
+▸ 豁免名单取自 origin/main（PR 改不动它）
+────────────────────────────────────────────────────────
+status=complete  files_reviewed=2  comments=1
+severity: medium=1
+tokens=277557  elapsed=1m52s
+
+✓ 通过：2 个文件审过，critical,high 级别 0 条。
+  注意口径：这只说明「ocr 没报严重问题」，不等于代码合格——
+  官方承认其大 PR 召回低于通用 agent，是拿召回换精度。
+verdict=pass
+coverage=2
+blocked=0
+────────────────────────────────────────────────────────
+门禁结论：exit 0
