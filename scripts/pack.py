@@ -155,10 +155,35 @@ def main():
 
     # 第 1 关（降级）——不得静默当 pass
     suspects = check1_degraded(kline_rows)
+    blocked = len(suspects) > 50 or len(suspects) > 0.01 * len(kline_rows)
     check1_meta = {"check1": "degraded", "mode": mode, "rows": len(kline_rows),
-                    "suspects": len(suspects)}
+                    "suspects": len(suspects), "blocked": blocked}
     print(f"▸ 第1关 check1（{mode} 降级：连续性+异常值）：suspect {len(suspects)} 项 "
           f"（meta check1=degraded，不冒充 pass）")
+
+    # C4 阻断（设计 §6）：suspect > 50 或 > 当日 1% → 不发包、告警、清理已写出的包
+    if blocked:
+        pkg_dir = os.path.join(root, "outbox", "pkg", date)
+        os.makedirs(pkg_dir, exist_ok=True)
+        with open(os.path.join(pkg_dir, "suspect.jsonl"), "w", encoding="utf-8") as f:
+            for s in suspects:
+                f.write(json.dumps(s, ensure_ascii=False) + "\n")
+        # 清理已写出的包文件（防旧包/半成品被误用）
+        for stale in ("kline.ndjson.zst", "factor.ndjson.zst",
+                      "restatement.ndjson.zst", "manifest.json", "checksums.txt"):
+            p = os.path.join(pkg_dir, stale)
+            if os.path.isfile(p):
+                os.remove(p)
+        run_dir = os.path.join(root, "run", date)
+        os.makedirs(run_dir, exist_ok=True)
+        with open(os.path.join(run_dir, "c4_check1.json"), "w", encoding="utf-8") as f:
+            json.dump(check1_meta, f, ensure_ascii=False, indent=2)
+        with open(os.path.join(run_dir, "c4_pack.json"), "w", encoding="utf-8") as f:
+            json.dump({"status": "blocked_check1", "date": date,
+                        "suspects": len(suspects)}, f, ensure_ascii=False, indent=2)
+        print(f"FAIL 第1关阻断：suspect {len(suspects)} 项 > 50 或 > 当日 1%"
+              f"（{len(kline_rows)} 行）→ 不发包，包目录已清理（设计 §6 C4）")
+        return 1
 
     # schema_hash（与 migrate 同算法，同版本自检）
     import sqlite3

@@ -59,7 +59,7 @@ def run_pack(tmp, env_extra=None):
     return p.returncode, (p.stdout or "") + (p.stderr or "")
 
 
-def setup_repo():
+def setup_repo(n_normal=2, n_suspect=1):
     tmp = tempfile.mkdtemp(prefix="packtest-")
     db = os.path.join(tmp, "data", "market.db")
     os.makedirs(os.path.dirname(db))
@@ -68,17 +68,18 @@ def setup_repo():
                    capture_output=True, text=True, env=env, check=True)
     staged = os.path.join(tmp, "staged", DATE)
     os.makedirs(staged)
-    rows = [
-        {"market": "sh", "code": "600519", "date": DATE, "open": 1489.88, "high": 1518.51,
-         "low": 1472.8, "close": 1513.0, "volume": 5751500, "amount_cents": 865815000000,
-         "src": "tx", "provider": "tx"},
-        {"market": "sz", "code": "000001", "date": DATE, "open": 12.09, "high": 12.2,
-         "low": 11.92, "close": 12.19, "volume": 153325500, "amount_cents": 184995000000,
-         "src": "tx", "provider": "tx"},
-        {"market": "sz", "code": "300001", "date": DATE, "open": 10.0, "high": 18.0,
-         "low": 9.9, "close": 10.5, "volume": 1000, "amount_cents": 9000000,
-         "src": "tx", "provider": "tx"},  # 振幅 (18-9.9)/9.9≈81.8% > 50% → suspect
-    ]
+    rows = []
+    for i in range(n_normal):
+        rows.append({"market": "sh", "code": f"{600000 + i:06d}", "date": DATE,
+                     "open": 10.0 + i * 0.01, "high": 10.2 + i * 0.01,
+                     "low": 9.9 + i * 0.01, "close": 10.1 + i * 0.01,
+                     "volume": 1000 + i, "amount_cents": 100000 + i,
+                     "src": "tx", "provider": "tx"})
+    for i in range(n_suspect):
+        rows.append({"market": "sz", "code": f"{300001 + i:06d}", "date": DATE,
+                     "open": 10.0, "high": 18.0, "low": 9.9, "close": 10.5,
+                     "volume": 1000, "amount_cents": 9000000,
+                     "src": "tx", "provider": "tx"})  # 振幅 (18-9.9)/9.9≈81.8% > 50% → suspect
     with open(os.path.join(staged, "kline.ndjson"), "w", encoding="utf-8") as f:
         for r in rows:
             f.write(json.dumps(r) + "\n")
@@ -109,7 +110,7 @@ def main():
     shutil.rmtree(tmp, ignore_errors=True)
 
     print("== 2 出包 + manifest 全字段 ==")
-    tmp, rows = setup_repo()
+    tmp, rows = setup_repo(n_normal=200, n_suspect=0)
     rc, out = run_pack(tmp)
     pkg = os.path.join(tmp, "outbox", "pkg", DATE)
     check(rc == 0, "pack exit=0（实跑：%s）" % out.strip().splitlines()[-1] if out.strip() else False)
@@ -121,7 +122,7 @@ def main():
     check(mf["generator"].get("owner_app_id") == "test-app-1044603"
           and mf["generator"].get("role") == "cloud", "generator 由 env 注入（不写死）")
     k = mf["kline"]
-    check(k["present"] is True and k["rows"] == 3, "kline.rows=3")
+    check(k["present"] is True and k["rows"] == 200, "kline.rows=200")
     check(k["sum_amount_cents"] == sum(r["amount_cents"] for r in rows)
           and k["sum_volume"] == sum(r["volume"] for r in rows),
           "sum_amount_cents/sum_volume 整数精确求和（P0-3）")
@@ -164,14 +165,54 @@ def main():
     src = open(os.path.join(tmp, "staged", DATE, "kline.ndjson"), "rb").read()
     check(restored == src, "zstd 解回与 staged 原文逐字节一致")
 
-    print("== 6 check1 降级不冒充 pass ==")
+    print("== 6 check1 降级不冒充 pass（200 行 1 suspect，1% 边界放行侧）==")
+    tmp, rows = setup_repo(n_normal=199, n_suspect=1)
+    rc, out = run_pack(tmp)
+    pkg = os.path.join(tmp, "outbox", "pkg", DATE)
+    check(rc == 0 and os.path.isfile(os.path.join(pkg, "kline.ndjson.zst")),
+          "200 行 1 suspect（1≤50 且 1≤1%×200）→ 不阻断，照常出包")
     meta = json.load(open(os.path.join(tmp, "run", DATE, "c4_check1.json"), encoding="utf-8"))
     check(meta.get("check1") == "degraded" and meta.get("mode") == "none",
           "run/<D>/c4_check1.json 记 check1=degraded（不冒充 pass）")
-    check(meta.get("suspects") == 1 and meta.get("rows") == 3, "suspect 计数=1（振幅越界行）")
+    check(meta.get("suspects") == 1 and meta.get("rows") == 200
+          and meta.get("blocked") is False, "suspect 计数=1、blocked=false")
     suspects = [json.loads(l) for l in open(os.path.join(pkg, "suspect.jsonl"), encoding="utf-8") if l.strip()]
     check(len(suspects) == 1 and list(suspects[0].get("id", [])) == ["sz", "300001"]
           and "振幅" in suspects[0].get("reason", ""), "suspect.jsonl 落盘明细（sz300001 振幅 81.8%）")
+    shutil.rmtree(tmp, ignore_errors=True)
+
+    print("== 7 C4 阻断（设计 §6：suspect>50 或 >1% → 不发包） ==")
+    # 7.1 绝对阈值：51 条 suspect → 阻断、清理旧包、exit 1
+    tmp, rows = setup_repo(n_normal=10, n_suspect=51)
+    pkg = os.path.join(tmp, "outbox", "pkg", DATE)
+    os.makedirs(pkg, exist_ok=True)
+    for stale in ("kline.ndjson.zst", "manifest.json", "checksums.txt"):
+        with open(os.path.join(pkg, stale), "wb") as f:
+            f.write(b"stale")  # 预置旧包/半成品，阻断时应被清理
+    rc, out = run_pack(tmp)
+    check(rc == 1 and "阻断" in out, "61 行 51 suspect（>50）→ exit 1 告警（实跑 rc=%d）" % rc)
+    check(not any(os.path.isfile(os.path.join(pkg, f)) for f in
+                  ("kline.ndjson.zst", "manifest.json", "checksums.txt")),
+          "已写出的包文件被清理（旧包/半成品不残留）")
+    check(os.path.isfile(os.path.join(pkg, "suspect.jsonl"))
+          and len([l for l in open(os.path.join(pkg, "suspect.jsonl"), encoding="utf-8") if l.strip()]) == 51,
+          "阻断时 suspect.jsonl 仍落盘（51 条明细）")
+    meta = json.load(open(os.path.join(tmp, "run", DATE, "c4_check1.json"), encoding="utf-8"))
+    check(meta.get("blocked") is True and meta.get("suspects") == 51,
+          "阻断时 c4_check1.json 记 blocked=true")
+    pk = json.load(open(os.path.join(tmp, "run", DATE, "c4_pack.json"), encoding="utf-8"))
+    check(pk.get("status") == "blocked_check1", "c4_pack.json 记 blocked_check1（不产包凭证）")
+    shutil.rmtree(tmp, ignore_errors=True)
+
+    # 7.2 相对阈值 1% 边界阻断侧：60 行 1 suspect（1 > 0.6）→ 阻断
+    tmp, rows = setup_repo(n_normal=59, n_suspect=1)
+    rc, out = run_pack(tmp)
+    pkg = os.path.join(tmp, "outbox", "pkg", DATE)
+    check(rc == 1 and not os.path.isfile(os.path.join(pkg, "kline.ndjson.zst"))
+          and not os.path.isfile(os.path.join(pkg, "manifest.json")),
+          "60 行 1 suspect（1>1%×60=0.6）→ 阻断 exit 1 不产包")
+    shutil.rmtree(tmp, ignore_errors=True)
+
 
     shutil.rmtree(tmp, ignore_errors=True)
     if _fails:
