@@ -13,7 +13,7 @@ zstd 走 Python ≥3.14 stdlib `compression.zstd`（不引新依赖，openclaw �
 | Mac | 3.9.6（无 zstd） | `/opt/homebrew/bin/python3.14`（3.14.5，实测 OK） |
 | vm | 3.12.11（无 zstd） | uv 装 cpython-3.14.0rc1（实测 OK；正式部署建议钉 GA 3.14.x，群已同步） |
 
-`tests/pack-test.py` 低版本运行时自动从 PATH 找 `python3.14` 重执行自身；找不到才显式 SKIP（不冒充通过）。
+`tests/pack-test.py` 低版本运行时自动从 PATH 找 `python3.14` 重执行自身；找不到 → **rc=2 环境不足**（openclaw 06:58 裁定，禁静默 SKIP）。`run_core.sh` pack 调用支持 `PYTHON_BIN` 覆盖，缺省先试 `python3`、失败再找 `python3.14`，都没有 exit 2。
 
 ## 验收结果（全部真实运行）
 

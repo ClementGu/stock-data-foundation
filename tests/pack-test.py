@@ -24,13 +24,14 @@ RC_OK, RC_FAIL = 0, 1
 _fails = []
 
 # zstd 硬前提：本测试须在 Python ≥3.14 下跑。低版本时从 PATH 找 python3.14 重执行
-# 自身（不写死路径）；找不到才显式 SKIP（不冒充通过）。
+# 自身（不写死路径）；找不到 → rc=2 明确报环境不足（openclaw 06:58 裁定，禁静默 SKIP）。
 if sys.version_info < (3, 14):
     exe = shutil.which("python3.14")
     if exe:
         os.execv(exe, [exe, os.path.abspath(__file__)] + sys.argv[1:])
-    print("SKIP pack-test（无 python3.14，zstd 不可测；本地 Mac/vm 均已装 3.14 会真跑）")
-    sys.exit(0)
+    print("环境不足：pack-test 需 Python ≥3.14（stdlib compression.zstd），"
+          "PATH 中无 python3.14（run_core 可用 PYTHON_BIN 指定）")
+    sys.exit(2)
 
 
 def check(cond, label):
