@@ -1,6 +1,12 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""用 SillyGirl-bot 的身份评审 PR：通过就 COMMENT（approve 留给 workbuddy），不通过就 REQUEST_CHANGES，可选合并。
+"""用 SillyGirl-bot 的身份评审 PR：通过就 COMMENT，不通过就 REQUEST_CHANGES。
+
+本脚本只评审、只读评论，不批不合：
+  approve 由 workbuddy 以 SillyGirl-bot 身份在 PR 页面上手动发（APPROVED），
+  合并由 workflow_run 触发的 scripts/merge-approved.py 收尾——它校验
+  SillyGirl-bot 最近一次 review 是 APPROVED、全仓库无人 CHANGES_REQUESTED、
+  head sha 一致、mergeable_state == clean，全部满足才合。
 
 为什么必须用 bot 自己的 PAT 而不是 GITHUB_TOKEN：
   required approvals 只认「有写权限的账号」投的 review，GITHUB_TOKEN 投的 approve 一律不计。
@@ -14,15 +20,11 @@
   LLM_KEY           必填
   MODEL             默认 deepseek-chat
   BLOCK_SEVERITIES  默认 critical,high
-  MERGE_METHOD      默认 squash
-  AUTO_MERGE        1 = 通过且已有 APPROVED review 时尝试合并（approve 由 workbuddy 发）
-                    本 job 自身占一个 check，跑着的时候 PR 恒不 clean，
-                    所以「合不上」的 PR 由 workflow_run 触发的 code-review-merge.yml 收尾。
   API_BASE          默认 https://api.github.com（测试时指向 mock）
 
 用法：
   python3 scripts/code-review.py --pr 12
-  python3 scripts/code-review.py --pr 12 --merge --dry-run
+  python3 scripts/code-review.py --pr 12 --dry-run
 退出码：0 正常（含「不通过」与「跳过」）；1 配置缺失或真出错。
 """
 import argparse
@@ -164,7 +166,6 @@ def llm_review(base, key, model, pr, diff_text, truncated):
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--pr", type=int, required=True)
-    ap.add_argument("--merge", action="store_true", default=env("AUTO_MERGE") == "1")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--force", action="store_true", help="同一 sha 也重发 review")
     a = ap.parse_args(argv)
@@ -184,7 +185,6 @@ def main(argv=None):
 
     api = Api(env("API_BASE", "https://api.github.com"), token)
     block_sev = [s.strip() for s in env("BLOCK_SEVERITIES", "critical,high").split(",") if s.strip()]
-    merge_method = env("MERGE_METHOD", "squash")
 
     st, me = api.call("GET", "/user")
     if st != 200:
@@ -309,56 +309,7 @@ def main(argv=None):
 
     print("▸ 已提交 COMMENT（approve 留给 workbuddy）：%s（行内 %d，正文 %d）"
           % (head_sha[:7], len(inline), len(loose)))
-
-    if not a.merge:
-        print("▸ PR #%d 通过，未合并（AUTO_MERGE=1 才合）" % a.pr)
-        return 0
-
-    # approve 只能由 workbuddy 发出：本脚本只发 COMMENT，
-    # 没有 APPROVED review 就不尝试合并，避免绕过人工确认。
-    st, reviews = api.call("GET", "/repos/%s/pulls/%d/reviews?per_page=100" % (repo, a.pr))
-    if not (st == 200 and isinstance(reviews, list)
-            and any(r.get("state") == "APPROVED" for r in reviews)):
-        print("▸ PR #%d 没有 APPROVED review（approve 留给 workbuddy），不合并不尝试" % a.pr)
-        return 0
-
-    # 本 job 自身就是一个 status check：它跑着的时候 PR 恒为 unstable / blocked，
-    # 此时 PUT /merge 被拒、GraphQL 开 auto-merge 也被拒（实测 "in unstable status"）；
-    # 等它结束变 clean 时本 job 已经结束。所以只做「现在就能合」这一种情况，
-    # 其余一律交给 workflow_run 触发的 .github/workflows/code-review-merge.yml 收尾。
-    st, cur = api.call("GET", "/repos/%s/pulls/%d" % (repo, a.pr))
-    if st != 200:
-        print("::error::合并前重读 PR 失败 HTTP %s" % st)
-        return 1
-    state = None if cur.get("mergeable") is None else cur.get("mergeable_state")
-
-    if state != "clean":
-        if cur.get("mergeable") is None:
-            why = "mergeable 还没算出来（null）"
-        else:
-            why = "mergeable_state=%s" % state
-        print("▸ 已 COMMENT；%s，不在本 job 里合（本 job 占据一个 check，此刻必不合）" % why)
-        print("▸ 交由 follow-up workflow「CodeReview 合并收尾」处理：它跑在默认分支，不受这个自锁影响")
-        print("  （该 workflow 同样读 AUTO_MERGE：置 0 则两处都不合）")
-        return 0
-
-    st, mg = api.call("PUT", "/repos/%s/pulls/%d/merge" % (repo, a.pr),
-                      {"sha": head_sha, "merge_method": merge_method})
-    if st >= 400:
-        msg = (mg or {}).get("message", "")
-        if "Base branch was modified" in msg:
-            print("::warning::base 刚被推进，重跑即可：%s" % msg)
-            return 0
-        if st == 409 or "Head branch was modified" in msg:
-            print("::warning::审完之后 head 变了，需要重审，不合：%s" % msg)
-            return 0
-        if st == 403:
-            print("::error::没有合并权限（HTTP 403）。%s 需要 Write，且分支保护可能要求人审。" % login)
-            return 1
-        print("::error::合并失败 HTTP %s：%s" % (st, msg))
-        return 1
-
-    print("▸ 已合并 #%d（%s，sha %s）" % (a.pr, merge_method, head_sha[:7]))
+    print("▸ PR #%d 通过；合并交给 merge-approved.py 收尾（本脚本不批不合）" % a.pr)
     return 0
 
 

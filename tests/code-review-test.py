@@ -3,8 +3,10 @@
 """code-review.py 的离线回归：假 GitHub REST + 假 LLM，真跑 CLI。
 
 覆盖：REQUEST_CHANGES / COMMENT / 行内只发在改动行 / 定位不到挪正文 /
-422 降级 / mergeable=null 不合 / 409 不当成功 / 冲突不合 / 同 sha 不重发 /
-bot 自己的 PR 不审 / 缺 token 报错 / 全二进制跳过。
+422 降级 / 同 sha 不重发 / bot 自己的 PR 不审 / 缺 token 报错 / 全二进制跳过。
+
+门禁移除后新增不变量：脚本永不调用 PUT /merge，也永不发 APPROVE
+（合并已完全交给 merge-approved.py，approve 由 workbuddy 手动发）。
 
 用法：python3 tests/code-review-test.py
 退出码：0 全过；1 有失败。
@@ -55,6 +57,10 @@ class St:
 
 
 st = St()
+
+# 全程不变量：脚本任何一次运行都不该 PUT /merge、不该发 APPROVE。
+ALL_REVIEWS = []
+ALL_MERGES = []
 
 
 class H(http.server.BaseHTTPRequestHandler):
@@ -125,6 +131,7 @@ class H(http.server.BaseHTTPRequestHandler):
                     "message": "Validation Failed",
                     "errors": [{"resource": "PullRequestReviewComment", "field": "line"}]})
             st.reviews.append(body)
+            ALL_REVIEWS.append(body)
             return self._send(200, {"id": 900 + len(st.reviews)})
 
         return self._send(404, {"message": "not found"})
@@ -136,6 +143,7 @@ class H(http.server.BaseHTTPRequestHandler):
         st.hits.append("PUT " + p)
         if p.endswith("/merge"):
             st.merges.append(body)
+            ALL_MERGES.append(body)
             if st.merge_status != 200:
                 return self._send(st.merge_status, {"message": st.merge_msg})
             return self._send(200, {"merged": True, "sha": "merged000",
@@ -152,15 +160,12 @@ BASE = "http://127.0.0.1:%d" % PORT
 def run(extra=None, args=None, drop=()):
     e = dict(os.environ)
     for k in ("GH_TOKEN", "REPO", "LLM_KEY", "AUTO_MERGE", "MODEL", "API_BASE",
-              "LLM_BASE", "BLOCK_SEVERITIES", "MERGE_METHOD",
-              "MERGE_WAIT", "MERGE_INTERVAL"):
+              "LLM_BASE", "BLOCK_SEVERITIES"):
         e.pop(k, None)
     e.update({"GH_TOKEN": "ghp_x", "REPO": "o/r", "LLM_KEY": "sk-x",
               "API_BASE": BASE, "LLM_BASE": BASE, "MODEL": "deepseek-chat"})
     for k in drop:
         e.pop(k, None)
-    # 等待压到 0：否则每个「不该合」的场景都要真睡 90 秒
-    e.update({"MERGE_WAIT": "0", "MERGE_INTERVAL": "0"})
     e.update(extra or {})
     p = subprocess.run([sys.executable, SCRIPT] + (args or ["--pr", "12"]),
                        capture_output=True, text=True, env=e)
@@ -177,90 +182,46 @@ reset()
 rc, out = run()
 check("1 退出码 0（不通过不是错误）", rc == 0, out)
 check("1 模型被调用 1 次", st.llm_calls == 1, st.llm_calls)
-check("1 提交 REQUEST_CHANGES", len(st.reviews) == 1 and st.reviews[0]["event"] == "REQUEST_CHANGES",
-      st.reviews)
+check("1 提交 REQUEST_CHANGES", len(st.reviews) == 1 and st.reviews[0]["event"] == "REQUEST_CHANGES", st.reviews)
 r0 = st.reviews[0] if st.reviews else {}
-check("1 行内只发落在改动行的那条",
-      len(r0.get("comments", [])) == 1 and r0["comments"][0]["line"] == 2,
-      r0.get("comments"))
-check("1 定位不到的写进正文", "其他位置发现" in r0.get("body", "") and "a.js:99" in r0.get("body", ""),
-      r0.get("body", "")[:400])
+check("1 行内只发落在改动行的那条", len(r0.get("comments", [])) == 1 and r0["comments"][0]["line"] == 2, r0.get("comments"))
+check("1 定位不到的写进正文", "其他位置发现" in r0.get("body", "") and "a.js:99" in r0.get("body", ""), r0.get("body", "")[:400])
 check("1 commit_id 钉住 head", r0.get("commit_id") == HEAD, r0.get("commit_id"))
 check("1 不通过不合并", st.merges == [], st.merges)
+check("1 不发 APPROVE", all(x.get("event") != "APPROVED" for x in st.reviews), st.reviews)
 
-# 2 通过不合并
+# 2 通过 → 只 COMMENT，不批不合
 reset()
 st.mode = "pass"
 rc, out = run()
 check("2 提交 COMMENT", len(st.reviews) == 1 and st.reviews[0]["event"] == "COMMENT", st.reviews)
 check("2 没合", st.merges == [], st.merges)
-check("2 说明需 AUTO_MERGE", "AUTO_MERGE" in out, out)
+check("2 不发 APPROVE", all(x.get("event") != "APPROVED" for x in st.reviews), st.reviews)
 check("2 说清 approve 留给 workbuddy", "workbuddy" in out, out)
+check("2 说清合并交给 merge-approved.py 收尾", "merge-approved.py" in out, out)
 
-# 3 通过 + 已有 APPROVED review + 合并
+# 3 通过 + 已有 APPROVED + AUTO_MERGE=1 也不再合并（merge 路径已整体移除）
 reset()
 st.mode = "pass"
 st.existing = [{"user": {"login": "workbuddy"}, "commit_id": HEAD, "state": "APPROVED"}]
 rc, out = run({"AUTO_MERGE": "1"})
-check("3 调了 merge", len(st.merges) == 1, st.merges)
-check("3 merge 带 sha 且 squash",
-      st.merges and st.merges[0].get("sha") == HEAD and st.merges[0].get("merge_method") == "squash",
-      st.merges)
-check("3 报已合并", "已合并" in out, out)
+check("3 即使已有 APPROVED 且 AUTO_MERGE=1 也不调 PUT /merge", st.merges == [], st.merges)
+check("3 永不发 APPROVE", all(x.get("event") != "APPROVED" for x in st.reviews), st.reviews)
+check("3 仍只发 COMMENT", len(st.reviews) == 1 and st.reviews[0]["event"] == "COMMENT", st.reviews)
+check("3 退出码 0", rc == 0, out)
 
-# 3b 通过 + 无 approved review + 不合并
+# 3b 通过 + 无 approved review：同样不合、不 APPROVE
 reset()
 st.mode = "pass"
 rc, out = run({"AUTO_MERGE": "1"})
-check("3b 没有 approved review 不合", st.merges == [], st.merges)
+check("3b 无 approved 也不合", st.merges == [], st.merges)
 check("3b 说清 approve 留给 workbuddy", "workbuddy" in out, out)
-
-# 4 mergeable=null
-reset()
-st.mode = "pass"
-st.existing = [{"user": {"login": "workbuddy"}, "commit_id": HEAD, "state": "APPROVED"}]
-st.mergeable = None
-st.mergeable_state = "unknown"
-rc, out = run({"AUTO_MERGE": "1"})
-check("4 mergeable=null 时不合", st.merges == [], st.merges)
-check("4 提示 null", "null" in out, out)
-
-# 5 409 head 变了
-reset()
-st.mode = "pass"
-st.existing = [{"user": {"login": "workbuddy"}, "commit_id": HEAD, "state": "APPROVED"}]
-st.merge_status = 409
-st.merge_msg = "Head branch was modified. Review and try the merge again."
-rc, out = run({"AUTO_MERGE": "1"})
-check("5 409 不谎报成功", "已合并" not in out, out)
-check("5 要求重审", "重审" in out or "head 变了" in out, out)
-
-# 6 有冲突
-reset()
-st.mode = "pass"
-st.existing = [{"user": {"login": "workbuddy"}, "commit_id": HEAD, "state": "APPROVED"}]
-st.mergeable_state = "dirty"
-rc, out = run({"AUTO_MERGE": "1"})
-check("6 冲突不合", st.merges == [], st.merges)
-check("6 指出 dirty", "dirty" in out, out)
-
-# 6b 本 job 自己在跑 → unstable：不在本 job 里合，交给 follow-up workflow
-reset()
-st.mode = "pass"
-st.existing = [{"user": {"login": "workbuddy"}, "commit_id": HEAD, "state": "APPROVED"}]
-st.mergeable_state = "unstable"
-rc, out = run({"AUTO_MERGE": "1"})
-check("6b unstable 不硬合", st.merges == [], st.merges)
-check("6b 不调 GraphQL（那条路会被 GitHub 拒）", st.graphql == [], st.graphql)
-check("6b 指出交给 follow-up", "follow-up" in out, out)
-check("6b 说清原因", "unstable" in out, out)
 
 # 7 422 降级
 reset()
 st.review_status = 422
 rc, out = run()
-check("7 422 后降级重发成功", len(st.reviews) == 1 and "降级" in st.reviews[0].get("body", ""),
-      st.reviews)
+check("7 422 后降级重发成功", len(st.reviews) == 1 and "降级" in st.reviews[0].get("body", ""), st.reviews)
 check("7 没判红", rc == 0 and "::error::" not in out, out)
 
 # 8 缺 GH_TOKEN
@@ -302,6 +263,11 @@ st.mode = "pass"
 rc, out = run({"GH_TOKEN": "ghp_x"}, args=["--pr", "12", "--dry-run"])
 check("12b dry-run 不发 review", rc == 0 and st.reviews == [], st.reviews)
 check("12b dry-run 提交 COMMENT 而非 APPROVE", "COMMENT" in out and "APPROVE" not in out, out)
+
+# ── 全程不变量：脚本永不 PUT /merge，也永不发 APPROVE ──
+check("全程永不调用 PUT /merge", ALL_MERGES == [], [x for x in ALL_MERGES][:3])
+check("全程永不发 APPROVE", all(x.get("event") != "APPROVED" for x in ALL_REVIEWS),
+      [x.get("event") for x in ALL_REVIEWS])
 
 srv.shutdown()
 print("\n结果：%s" % ("全过" if not fails else "%d 条失败：%s" % (len(fails), " / ".join(fails))))
