@@ -18,6 +18,8 @@ if [ "$rc" = "0" ]; then
   python3 tests/migrate-test.py || { echo "FAILED: tests/migrate-test.py"; exit 1; }
   # M1-2 C1-C3 回归：单位换算 + tdx .day 解析 + T01/T03 幂等（设计 §9）
   python3 tests/m1-test.py || { echo "FAILED: tests/m1-test.py"; exit 1; }
+  # M1-3 pack 回归：manifest/sign/checksums/zstd/check1 降级（设计 §3.2/§4；须 python3.14，无则显式 SKIP）
+  python3 tests/pack-test.py || { echo "FAILED: tests/pack-test.py"; exit 1; }
 fi
 
 case "$rc" in
