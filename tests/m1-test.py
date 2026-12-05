@@ -116,6 +116,7 @@ def main():
           == (10.0, 10.1, 9.9, 10.05), "价格 int /100 换算正确")
     check(rows and rows[0]["amount_cents"] == 12345, "amount 元→分 ×100（123.45 元 → 12345 分）")
     check(rows and rows[0]["volume"] == 560000 and rows[0]["src"] == "tdx", "volume 原样（股）、src=tdx")
+    check(rows and rows[0]["provider"] == "tdx", "provider 与 src 同源显式写入（tdx/tdx）")
     check(len(rejects) == 1 and "停牌" in rejects[0]["reason"], "停牌占位整行进 reject.jsonl")
 
     print("== 4 端到端 · T01 连跑 3 次结果不变 ==")
@@ -173,6 +174,12 @@ def main():
     check(snap == [("sz", "000001", 12.19, 153325500, 184995000000, "tx"),
                    ("sh", "600519", 1513.0, 5751500, 865815000000, "tx")],
           "T01：内容与首次入库一致（无覆盖）")
+    conn = sqlite3.connect(db)
+    try:
+        sp = conn.execute("SELECT DISTINCT src, provider FROM daily_kline").fetchall()
+    finally:
+        conn.close()
+    check(sp == [("tx", "tx")], "入库后 SELECT DISTINCT src,provider = tx/tx（openclaw P1）")
     st = json.load(open(os.path.join(tmp, "run", date, "c3_load.json")))
     check(st.get("rows") == 3 and st.get("inserted") == 0, "run/<D>/c3_load.json 状态正确")
 
@@ -212,6 +219,31 @@ def main():
     rc, out = run_py("normalize.py", ["--date", date], env)
     check(rc == 0 and "rows=0" in out and "rejects=2" in out,
           "非法 market + 非法 JSON 均 reject 不中断（实跑：%s）" % out.strip())
+
+    print("== 7 端到端 · staged 缺 src 拒载（openclaw P1） ==")
+    with open(staged, "w", encoding="utf-8") as f:
+        row = json.loads(first.strip().splitlines()[0])
+        row.pop("src")
+        row.pop("provider")
+        f.write(json.dumps(row) + "\n")
+    rc, out = run_py("load.py", ["--date", date, "--db", db], env)
+    check(rc != 0 and "缺 src" in out, "缺 src 的 staged 行拒载报错，不落库（实跑 rc=%d）" % rc)
+
+    print("== 8 单元 · 环境变量覆盖域名（openclaw P2） ==")
+    import importlib
+    os.environ["TX_API_BASE"] = "http://qt.example.invalid/q="
+    os.environ["SINA_API_BASE"] = "http://sina.example.invalid"
+    os.environ["SINA_REFERER"] = "http://ref.example.invalid"
+    try:
+        importlib.reload(c1)
+        check(c1.TX_QT_URL == "http://qt.example.invalid/q=", "TX_API_BASE 覆盖 TX_QT_URL")
+        check(c1.SINA_LIST_URL.startswith("http://sina.example.invalid/"), "SINA_API_BASE 覆盖 SINA_LIST_URL")
+        check(c1.SINA_REFERER == "http://ref.example.invalid", "SINA_REFERER 环境变量覆盖")
+        check("qt.gtimg.cn" not in c1.TX_QT_URL, "默认域名未残留在覆盖值中")
+    finally:
+        for k in ("TX_API_BASE", "SINA_API_BASE", "SINA_REFERER"):
+            os.environ.pop(k, None)
+        importlib.reload(c1)
 
     import shutil
     shutil.rmtree(tmp, ignore_errors=True)

@@ -11,9 +11,10 @@
   OHLC > 0；volume ≥ 0 整数（股）；amount_cents ≥ 0 整数（分）。
   不合规行整行进 staged/<D>/reject.jsonl（带原因），不中断。
 
-src 通道标记（设计 §2.6-8）：
-  tx 源行 → src=tx（通道枚举文字待 openclaw 裁定后由千问同步设计文档）；
-  vipdoc .day 行 → src=tdx；--manual 时 → src=manual（设计 §6 兜底语义）。
+src 通道标记（设计 v5.3 §2.6-8，openclaw 06:23 裁定：枚举 tdx/wind/manual/tx，em 本环境不可达）：
+  tx 源行 → src=tx、provider=tx；
+  vipdoc .day 行 → src=tdx、provider=tdx；--manual 时 → src=manual、provider=manual（设计 §6 兜底语义）。
+  provider 与 src 同值由本步显式写入，C3 load 不做静默兜底。
 ingested_at 由 C3 load 填（契约 source=loader），本步不写。
 
 环境契约（设计 §2.7）：REPO_ROOT 环境变量，缺省用脚本定位的仓库根。
@@ -77,7 +78,7 @@ def validate(row, date, src):
         return None, f"volume/amount_cents 须 ≥ 0: {vol},{amt}"
     return {"market": market, "code": code, "date": date,
             "open": o, "high": h, "low": low, "close": c,
-            "volume": vol, "amount_cents": amt, "src": src}, None
+            "volume": vol, "amount_cents": amt, "src": src, "provider": src}, None
 
 
 def normalize_tx(root, date, rejects):
@@ -143,7 +144,7 @@ def normalize_tdx(root, date, src_tag, rejects):
                                      "open": o / 100, "high": h / 100,
                                      "low": low / 100, "close": c / 100,
                                      "volume": vol, "amount_cents": int(round(amt * 100)),
-                                     "src": src_tag})
+                                     "src": src_tag, "provider": src_tag})
             except OSError as e:
                 rejects.append({"src": src_tag, "file": fn, "reason": f"读取失败: {e}"})
     return rows

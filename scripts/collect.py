@@ -12,7 +12,8 @@
   tdx  通达信 vipdoc（设计 §6 C1 的人工兜底路径）：不解析（解析在 normalize），
        仅校验 raw/<D>/vipdoc/**/lday/*.day 存在并登记清单。
 
-环境契约（设计 §2.7）：REPO_ROOT 环境变量，缺省用脚本定位的仓库根。
+环境契约（设计 §2.7）：REPO_ROOT 环境变量，缺省用脚本定位的仓库根；
+TX_API_BASE / SINA_API_BASE / SINA_REFERER 环境变量可覆盖默认域名（openclaw 裁定②）。
 输出：raw/<D>/tx/kline.ndjson（一行一 JSON：market/code/name/date/OHLC/
 volume(股)/amount_cents(分)）+ run/<D>/c1_collect.json 状态。
 退出码：0 成功；1 失败；2 环境/配置不足。
@@ -27,12 +28,15 @@ import urllib.parse
 import urllib.request
 import urllib.error
 
-TX_QT_URL = "https://qt.gtimg.cn/q="
-SINA_LIST_URL = ("https://vip.stock.finance.sina.com.cn/quotes_service/api/"
+# openclaw 裁定②：不写死域名，环境变量可覆盖（TX_API_BASE / SINA_API_BASE / SINA_REFERER）
+TX_QT_URL = os.environ.get("TX_API_BASE", "https://qt.gtimg.cn/q=")
+SINA_LIST_URL = (os.environ.get("SINA_API_BASE",
+                  "https://vip.stock.finance.sina.com.cn")
+                 + "/quotes_service/api/"
                  "json_v2.php/Market_Center.getHQNodeData")
 REQ_TIMEOUT = 30
 HTTP_UA = "Mozilla/5.0 (compatible; stock-collect/1.0)"
-SINA_REFERER = "https://finance.sina.com.cn"
+SINA_REFERER = os.environ.get("SINA_REFERER", "https://finance.sina.com.cn")
 BATCH = 50          # qt.gtimg.cn 每请求品种数
 PAGE = 100          # 新浪清单每页品种数
 SLEEP = 0.3         # 请求间隔（免费接口限速保护）

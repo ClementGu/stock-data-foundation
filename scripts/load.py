@@ -95,7 +95,11 @@ def load_rows(root, db_path, date):
             if not line:
                 continue
             try:
-                rows.append(json.loads(line))
+                row = json.loads(line)
+                if not row.get("src"):
+                    print(f"FAIL staged 第 {ln} 行缺 src 字段（normalizer 应显式写入）")
+                    return None
+                rows.append(row)
             except json.JSONDecodeError as e:
                 print(f"FAIL staged 第 {ln} 行 JSON 非法: {e}")
                 return None
@@ -110,7 +114,7 @@ def load_rows(root, db_path, date):
                     r["market"], r["code"], r["date"],
                     r["open"], r["high"], r["low"], r["close"],
                     r["volume"], r["amount_cents"],
-                    r.get("src", "tdx"), r.get("provider", "tdx"),
+                    r["src"], r.get("provider") or r["src"],
                     r.get("as_of"), now_rfc3339()))
                 inserted += cur.rowcount  # IGNORE 时 rowcount=0
             ignored = len(rows) - inserted

@@ -44,14 +44,15 @@ openclaw 06:03 裁定 `src=em`（东财 klt=101/fqt=0）后立即实测，em 双
 
 **missing=4 根因排查（已闭环）**：sh603213（镇洋发展）/sh688059（华锐精密）/sh688496（*ST清越）/sz002717（*ST岭南）。逐只单查 qt 响应实锤：现价字段显示昨收（如 14.75），但**今开/高/低/量/额全 0**（时间戳 20261204161433）——即当日停牌，qt 正确返回停牌占位，collect 正确拒采。按 openclaw 裁定⑤加了 `refill_missing` 单只补齐（每只重试 2 次）：批量偶发缺行可恢复，真停牌重试后维持 missing（本例 4 只即此情况）。**对账口径闭环：universe 5581 − 停牌 4 = 入库 5577**，无缺口。复跑（含补齐逻辑 75863ff）：rows=5577 missing=4 refilled=0 errors=0，与首跑一致。
 
-### 三、合成数据回归（tests/m1-test.py，35 项全过，已接入 run_core.sh）
+### 三、合成数据回归（tests/m1-test.py，41 项全过，已接入 run_core.sh）
 
-- 单元：parse_code_token 代码归位（6/68→sh、0/3→sz、43/83/87/88/92→bj）；qt 单位换算（手→股 ×100、万元→分 ×10000×100）；时间戳非目标日拒采；停牌占位 missing；短 payload missing；tdx .day 价格 /100、amount 元→分、停牌占位 reject；refill_missing 补齐（成功补齐/停牌维持 missing/网络失败不抛出/重试次数封顶）。
-- 端到端：T01（load×3 行数/内容不变）、T03（重复主键 DO NOTHING 无异常）、c3_load.json 状态、清洗负例（非法 market/非法 JSON 均 reject 不中断）。
+- 单元：parse_code_token 代码归位（6/68→sh、0/3→sz、43/83/87/88/92→bj）；qt 单位换算（手→股 ×100、万元→分 ×10000×100）；时间戳非目标日拒采；停牌占位 missing；短 payload missing；tdx .day 价格 /100、amount 元→分、停牌占位 reject、provider=src 同源；refill_missing 补齐（成功补齐/停牌维持 missing/网络失败不抛出/重试次数封顶）；环境变量覆盖域名（TX_API_BASE/SINA_API_BASE/SINA_REFERER）。
+- 端到端：T01（load×3 行数/内容不变）、T03（重复主键 DO NOTHING 无异常）、`SELECT DISTINCT src,provider`=tx/tx、c3_load.json 状态、清洗负例（非法 market/非法 JSON 均 reject 不中断）、staged 缺 src 拒载。
 
 ## 设计要点落实
 
-- REPO_ROOT / MARKET_DB 环境变量（设计 §2.7）；TX_API_BASE 可覆盖（不写死域名，沿用 openclaw 裁定②）。
+- REPO_ROOT / MARKET_DB 环境变量（设计 §2.7）；**TX_API_BASE / SINA_API_BASE / SINA_REFERER 环境变量可覆盖默认域名（openclaw 裁定②，P2 修复）**。
+- **provider 语义（openclaw P1 修复）**：normalize 按源显式写 provider（tx→tx、tdx→tdx、manual→manual），load 不再静默兜底 tdx——staged 行缺 src 直接拒载报错，缺 provider 按 src 推导；测试断言入库后 `SELECT DISTINCT src,provider` = tx/tx。
 - 限速与重试：批量间 sleep、http_get retries=3（裁定④）。
 - locks/market.lock flock 互斥 30s 超时；INSERT OR IGNORE；ingested_at 由 loader 填（RFC3339+08:00）。
 - .gitignore 补 raw/ staged/ run/ locks/ data/。
