@@ -5,6 +5,12 @@
 pkg/
 inbox/
 outbox/
+raw/
+staged/
+run/
+locks/
+data/
+*.ndjson
 *.ndjson.zst
 __pycache__/
 .env
