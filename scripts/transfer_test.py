@@ -8,7 +8,9 @@
   （总/分片 sha256）→ 创建 release 并上传 manifest + 全部分片。
 - pull 侧（本地执行）：按 tag 找到 release → 下载 manifest → 逐分片下载
   （已完成分片跳过 = 断点续传语义；半截分片用 HTTP Range 续传）→ 校验
-  分片与整包 sha256 → 拼装输出。
+  分片长度与 sha256 → 临时文件拼装后原子改名输出。
+  缓存目录默认在输出目录之外（~/.cache/stock-data-relay/<tag>/），避免
+  输出目录内混入隐藏缓存、以及拼装过程读写同目录的自身重叠问题。
 
 凭据与目标全部来自环境变量或配置文件，禁止写死：
     RELAY_TOKEN / RELAY_OWNER / RELAY_REPO / GITEE_API
@@ -32,6 +34,7 @@ import uuid
 CHUNK_DEFAULT = 85 * 1024 * 1024  # Gitee 免费版附件单文件上限 100MB，留余量
 TAG_PREFIX = "transfer-probe-"
 DEFAULT_REPORT = os.path.join("artifacts", "M0", "transfer.md")
+DEFAULT_CACHE_ROOT = os.path.join(os.path.expanduser("~"), ".cache", "stock-data-relay")
 
 
 # ---------- 配置加载 ----------
@@ -256,14 +259,24 @@ def cmd_pull(cfg, args):
         print(f"FAIL release {tag} 无 manifest.json")
         return 1
     dl = by_name["manifest.json"]["browser_download_url"]
-    # 稳定缓存目录：重跑时已完成分片直接跳过（断点续传语义）
-    tmpd = os.path.join(args.out, ".relay-cache", tag)
+    # 缓存目录在输出目录之外：避免隐藏缓存混进输出目录被后续流程
+    # （如 push 扫包）误扫，也避免拼装时与输出文件读写同一目录。
+    tmpd = os.path.join(args.cache_dir or DEFAULT_CACHE_ROOT, tag)
     os.makedirs(tmpd, exist_ok=True)
     mfile = os.path.join(tmpd, "manifest.json")
     download_resume(cfg, dl, mfile, resume=False)
     with open(mfile, "r", encoding="utf-8") as f:
         manifest = json.load(f)
+    if manifest.get("version") != 1:
+        print(f"FAIL manifest 版本不支持: {manifest.get('version')}")
+        return 1
     os.makedirs(args.out, exist_ok=True)
+    # 分片缺失预检：manifest 列出的分片必须都在 release 附件里，
+    # 否则明确 FAIL（此前直接 by_name[name] 会裸抛 KeyError）。
+    missing = [c["name"] for c in manifest["chunks"] if c["name"] not in by_name]
+    if missing:
+        print(f"FAIL release {tag} 缺失分片: {missing}")
+        return 1
     total = manifest["size"]
     skipped = 0
     recv = 0
@@ -275,21 +288,41 @@ def cmd_pull(cfg, args):
             skipped += 1  # 断点续传：已完成分片直接跳过
             continue
         recv += download_resume(cfg, url, dest)  # 半截文件 Range 续传
+        # 续传后必须校验长度：过短/过长都说明续传语义出了问题，
+        # 先删掉整片重下一次；仍不对才 FAIL（此前只查 sha，长度错时
+        # 报错信息误导且缓存里留下坏文件）。
+        if os.path.getsize(dest) != c["size"]:
+            print(f"分片 {c['name']} 续传后长度不符"
+                  f"（{os.path.getsize(dest)} != {c['size']}），整片重下")
+            os.remove(dest)
+            recv += download_resume(cfg, url, dest, resume=False)
+            if os.path.getsize(dest) != c["size"]:
+                print(f"FAIL 分片 {c['name']} 重下后长度仍不符"
+                      f"（{os.path.getsize(dest)} != {c['size']}）")
+                return 1
         if sha256_file(dest) != c["sha256"]:
             print(f"FAIL 分片校验不一致: {c['name']}")
             return 1
-    # 拼装 + 整包校验
+    # 拼装：先写临时文件再原子改名，避免中断后留下半截 package.bin
+    # 被误当作完整产物（也避免读到正在写的自身）。
     out_path = os.path.join(args.out, "package.bin")
+    tmp_out = out_path + ".part"
     got = 0
-    with open(out_path, "wb") as o:
+    with open(tmp_out, "wb") as o:
         for c in manifest["chunks"]:
             with open(os.path.join(tmpd, c["name"]), "rb") as f:
                 for buf in iter(lambda: f.read(1024 * 1024), b""):
                     o.write(buf)
                     got += len(buf)
-    if sha256_file(out_path) != manifest["sha256"]:
+    if got != total:
+        os.remove(tmp_out)
+        print(f"FAIL 拼装长度不符（{got} != {total}）")
+        return 1
+    if sha256_file(tmp_out) != manifest["sha256"]:
+        os.remove(tmp_out)
         print("FAIL 整包 sha256 不一致")
         return 1
+    os.replace(tmp_out, out_path)
     dt = time.time() - t0
     rate = got / dt / (1024 * 1024)
     line = (f"OK recv={fmt_mb(got)} tag={tag} chunks={len(manifest['chunks'])} "
@@ -318,6 +351,8 @@ def main():
     pl = sub.add_parser("pull", help="本地：从中继仓拉取并校验")
     pl.add_argument("--tag", default=None, help="release tag（默认最新 transfer-probe-*）")
     pl.add_argument("--out", default=".", help="拼装输出目录")
+    pl.add_argument("--cache-dir", default=None,
+                    help="分片缓存根目录（默认 ~/.cache/stock-data-relay/，置于输出目录之外）")
     pl.add_argument("--report", default=None, help="结果追加写入的文件")
     args = p.parse_args()
     cfg = load_config()
