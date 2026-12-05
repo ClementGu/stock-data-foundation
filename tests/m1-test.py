@@ -176,7 +176,33 @@ def main():
     st = json.load(open(os.path.join(tmp, "run", date, "c3_load.json")))
     check(st.get("rows") == 3 and st.get("inserted") == 0, "run/<D>/c3_load.json 状态正确")
 
-    print("== 5 端到端 · 清洗负例 ==")
+    print("== 5 单元 · refill_missing 单只补齐（openclaw 裁定⑤） ==")
+    good = qt_payload("2026-12-04", price=14.75).encode("gbk")
+    suspended = qt_payload("2026-12-04", zero=True).encode("gbk")
+    calls = []
+
+    def fake_get(url, retries=3, referer=None):
+        calls.append(url)
+        if "sh603213" in url:
+            return good           # 批量缺行，单只能补上
+        if "sz000002" in url:
+            return suspended      # 停牌，单只重试仍缺
+        raise RuntimeError("网络失败")
+
+    _orig_get = c1.http_get
+    c1.http_get = fake_get
+    try:
+        r_rows, still = c1.refill_missing(["sh603213", "sz000002", "sh600519"],
+                                          "2026-12-04", log=lambda *_: None)
+    finally:
+        c1.http_get = _orig_get
+    check(len(r_rows) == 1 and r_rows[0]["market"] == "sz" and r_rows[0]["close"] == 14.75,
+          "批量缺行品种单只补拉成功入行")
+    check(still == ["sz000002", "sh600519"],
+          "停牌占位与网络失败品种维持 missing（实得 %s）" % still)
+    check(len(calls) == 5, "成功 1 次 + 停牌 2 次 + 网络失败 2 次 = 5 次封顶（实调 %d 次）" % len(calls))
+
+    print("== 6 端到端 · 清洗负例 ==")
     bad = os.path.join(tmp, "raw", date, "tx", "kline.ndjson")
     with open(bad, "w", encoding="utf-8") as f:
         f.write(json.dumps({"market": "xx", "code": "600519", "date": date,

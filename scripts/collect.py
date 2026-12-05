@@ -148,6 +148,35 @@ def parse_qt_response(body, date):
     return rows, missing, errors
 
 
+def refill_missing(missing, date, log=print):
+    """批量缺行品种单只补拉（openclaw 裁定⑤）：每只重试 2 次。
+
+    返回 (补齐行, 仍缺失)。停牌/退市占位单只重试后仍缺 → 维持 missing，
+    交给日对账口径暴露。网络全失败不抛出，按仍缺失处理。
+    """
+    rows, still = [], []
+    for sym in missing:
+        got = None
+        for _attempt in range(2):
+            try:
+                body = http_get(TX_QT_URL + sym)
+            except RuntimeError:
+                time.sleep(SLEEP)
+                continue
+            r_rows, _m, _e = parse_qt_response(body, date)
+            if r_rows:
+                got = r_rows[0]
+                break
+            time.sleep(SLEEP)
+        if got:
+            rows.append(got)
+            log(f"  补齐 {sym}（单只重试成功）")
+        else:
+            still.append(sym)
+        time.sleep(SLEEP)
+    return rows, still
+
+
 def cmd_tx(cfg, args):
     date = args.date
     ymd = date.replace("-", "")
@@ -187,6 +216,10 @@ def cmd_tx(cfg, args):
         if done % 500 == 0 or done == len(syms):
             print(f"  进度 {done}/{len(syms)} 已取 {len(rows)}")
         time.sleep(SLEEP)
+    # openclaw 裁定⑤：批量缺行品种单只补拉（qt 批量响应偶发缺行，重试可恢复）
+    _refill_rows, missing = refill_missing(missing, date)
+    _refilled = len(_refill_rows)
+    rows += _refill_rows
     with open(out_file, "w", encoding="utf-8") as f:
         for r in rows:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
@@ -196,6 +229,7 @@ def cmd_tx(cfg, args):
         "duration_ms": int(dt * 1000), "rows": len(rows),
         "universe": len(syms), "missing": len(missing),
         "errors": len(errors), "out": rel(cfg, out_file),
+        "refilled": _refilled,
     })
     print(f"OK src=tx date={date} universe={len(syms)} rows={len(rows)} "
           f"missing={len(missing)} errors={len(errors)} time={dt:.1f}s out={rel(cfg, out_file)}")
