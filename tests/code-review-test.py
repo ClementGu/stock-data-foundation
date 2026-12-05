@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """code-review.py 的离线回归：假 GitHub REST + 假 LLM，真跑 CLI。
 
-覆盖：REQUEST_CHANGES / APPROVE / 行内只发在改动行 / 定位不到挪正文 /
+覆盖：REQUEST_CHANGES / COMMENT / 行内只发在改动行 / 定位不到挪正文 /
 422 降级 / mergeable=null 不合 / 409 不当成功 / 冲突不合 / 同 sha 不重发 /
 bot 自己的 PR 不审 / 缺 token 报错 / 全二进制跳过。
 
@@ -192,13 +192,15 @@ check("1 不通过不合并", st.merges == [], st.merges)
 reset()
 st.mode = "pass"
 rc, out = run()
-check("2 提交 APPROVE", len(st.reviews) == 1 and st.reviews[0]["event"] == "APPROVE", st.reviews)
+check("2 提交 COMMENT", len(st.reviews) == 1 and st.reviews[0]["event"] == "COMMENT", st.reviews)
 check("2 没合", st.merges == [], st.merges)
 check("2 说明需 AUTO_MERGE", "AUTO_MERGE" in out, out)
+check("2 说清 approve 留给 workbuddy", "workbuddy" in out, out)
 
-# 3 通过 + 合并
+# 3 通过 + 已有 APPROVED review + 合并
 reset()
 st.mode = "pass"
+st.existing = [{"user": {"login": "workbuddy"}, "commit_id": HEAD, "state": "APPROVED"}]
 rc, out = run({"AUTO_MERGE": "1"})
 check("3 调了 merge", len(st.merges) == 1, st.merges)
 check("3 merge 带 sha 且 squash",
@@ -206,9 +208,17 @@ check("3 merge 带 sha 且 squash",
       st.merges)
 check("3 报已合并", "已合并" in out, out)
 
+# 3b 通过 + 无 approved review + 不合并
+reset()
+st.mode = "pass"
+rc, out = run({"AUTO_MERGE": "1"})
+check("3b 没有 approved review 不合", st.merges == [], st.merges)
+check("3b 说清 approve 留给 workbuddy", "workbuddy" in out, out)
+
 # 4 mergeable=null
 reset()
 st.mode = "pass"
+st.existing = [{"user": {"login": "workbuddy"}, "commit_id": HEAD, "state": "APPROVED"}]
 st.mergeable = None
 st.mergeable_state = "unknown"
 rc, out = run({"AUTO_MERGE": "1"})
@@ -218,6 +228,7 @@ check("4 提示 null", "null" in out, out)
 # 5 409 head 变了
 reset()
 st.mode = "pass"
+st.existing = [{"user": {"login": "workbuddy"}, "commit_id": HEAD, "state": "APPROVED"}]
 st.merge_status = 409
 st.merge_msg = "Head branch was modified. Review and try the merge again."
 rc, out = run({"AUTO_MERGE": "1"})
@@ -227,6 +238,7 @@ check("5 要求重审", "重审" in out or "head 变了" in out, out)
 # 6 有冲突
 reset()
 st.mode = "pass"
+st.existing = [{"user": {"login": "workbuddy"}, "commit_id": HEAD, "state": "APPROVED"}]
 st.mergeable_state = "dirty"
 rc, out = run({"AUTO_MERGE": "1"})
 check("6 冲突不合", st.merges == [], st.merges)
@@ -235,6 +247,7 @@ check("6 指出 dirty", "dirty" in out, out)
 # 6b 本 job 自己在跑 → unstable：不在本 job 里合，交给 follow-up workflow
 reset()
 st.mode = "pass"
+st.existing = [{"user": {"login": "workbuddy"}, "commit_id": HEAD, "state": "APPROVED"}]
 st.mergeable_state = "unstable"
 rc, out = run({"AUTO_MERGE": "1"})
 check("6b unstable 不硬合", st.merges == [], st.merges)
@@ -276,11 +289,19 @@ st.files = [{"filename": "a.png", "additions": 0, "deletions": 0, "patch": None}
 rc, out = run()
 check("11 无文本 diff 跳过", rc == 0 and st.llm_calls == 0, out)
 
-# 12 dry-run
+# 12 dry-run（blocked → REQUEST_CHANGES）
 reset()
 rc, out = run({"GH_TOKEN": "ghp_x"}, args=["--pr", "12", "--dry-run"])
 check("12 dry-run 不发 review", rc == 0 and st.reviews == [], st.reviews)
 check("12 dry-run 打印了结论", "dry-run" in out, out)
+check("12 dry-run 提交 REQUEST_CHANGES", "REQUEST_CHANGES" in out, out)
+
+# 12b dry-run（通过 → COMMENT）
+reset()
+st.mode = "pass"
+rc, out = run({"GH_TOKEN": "ghp_x"}, args=["--pr", "12", "--dry-run"])
+check("12b dry-run 不发 review", rc == 0 and st.reviews == [], st.reviews)
+check("12b dry-run 提交 COMMENT 而非 APPROVE", "COMMENT" in out and "APPROVE" not in out, out)
 
 srv.shutdown()
 print("\n结果：%s" % ("全过" if not fails else "%d 条失败：%s" % (len(fails), " / ".join(fails))))
