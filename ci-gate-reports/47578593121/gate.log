@@ -1,0 +1,151 @@
+▸ base=main
+open-code-review v1.14.3 (f6379f71) linux/amd64
+built at: 2026-11-24T08:10:10Z
+https://github.com/alibaba/open-code-review
+▸ 判定脚本来自 origin/main
+▸ provider=deepseek model=deepseek-reasoner（key 由环境变量注入）
+▸ mode=review --from origin/main
+[ocr] 7 file(s) changed, reviewing 6 in /home/runner/work/stock-data-foundation/stock-data-foundation
+[ocr] Skipping artifacts/M1/collect.md — filtered by path/extension rules
+[ocr] Filtered 1 file(s) by include/exclude rules
+[ocr] estimated cost: ~6 file(s), est. 209K input + 32K output ≈ 241K total tokens (rough; agent tool-use inflates this — actual reported after run)
+[ocr] token budget: 1.6M (dispatch stops once exceeded)
+[ocr] Skipping plan phase for group ".gitignore" (1 file(s), max 6 lines, total 6 lines)
+[ocr]   ▶ file_read file_path=.gitignore
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/collect.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=data/ file_patterns=[*.py *.sh *.md]
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_find query_name=data
+[ocr]   ✔ file_find (4ms)
+[ocr]   ▶ code_search search_text=staged|locks|raw/|run/ file_patterns=[scripts/*.py tests/*.py tests/*.sh *.md] use_perl_regexp=true
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=ndjson file_patterns=[tests/*.py *.md]
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_find query_name=scripts
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search search_text=journal_mode|wal file_patterns=[scripts/*.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] No tool calls parsed for .gitignore, retrying...
+[ocr]   ▶ file_read file_path=.gitignore
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=data/ file_patterns=[*] side=new
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_find side=new query_name=data
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search file_patterns=[scripts/*.py] side=new use_perl_regexp=true search_text="(raw|staged|run|locks|data)"
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read file_path=scripts/collect.py start_line=1 end_line=60
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search side=new file_patterns=[tests/*] search_text=ndjson
+[ocr]   ✔ code_search (3ms)
+[ocr] Round 2/2 added no new findings for group ".gitignore"; stopping early
+[ocr] Plan completed for group "tests/m1-test.py,tests/run_core.sh"
+[ocr]   ▶ code_search file_patterns=[scripts/collect.py] search_text=refill_missing
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=scripts/collect.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/normalize.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/load.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=migrate.py
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search search_text=CHECK file_patterns=[scripts/migrate.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=scripts/migrate.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=migrations
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search search_text=CHECK file_patterns=[migrations/]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=migrations/0004_restatement.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (2ms)
+[ocr] Plan completed for group "scripts/collect.py,scripts/load.py,scripts/normalize.py"
+[ocr]   ▶ code_search search_text=daily_kline file_patterns=[*.sql *.py *.yaml *.md]
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_find query_name=migrate
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=migrations/0001_init.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=contracts/market/field_contract.yaml
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read_diff path_array=[tests/m1-test.py]
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ code_search search_text=market.lock
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=return 2 file_patterns=[scripts/*.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=tests/m1-test.py start_line=100 end_line=200
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read start_line=200 end_line=245 file_path=tests/m1-test.py
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ code_comment
+[ocr]   ✘ code_comment failed: Error parsing tool arguments for code_comment: invalid character 's' after object key:value pair
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (1ms)
+[ocr]   ▶ file_read file_path=scripts/collect.py
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read file_path=scripts/normalize.py
+[ocr]   ✔ file_read (2ms)
+[ocr] No tool calls parsed for scripts/collect.py,scripts/load.py,scripts/normalize.py, retrying...
+[ocr]   ▶ file_read file_path=scripts/load.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/migrate.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=CHECK file_patterns=[migrations/*.sql]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=daily_kline
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_find query_name=migrate
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=migrations/0001_init.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/migrate.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/m1-test.py
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ code_search search_text=c1_collect|staged/|run/ use_perl_regexp=true file_patterns=[*.py *.sh *.md *.yaml]
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=vipdoc file_patterns=[docs/ artifacts/ contracts/]
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read_diff path_array=[.gitignore]
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ file_read file_path=migrations/0001_init.sql
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read file_path=tests/m1-test.py start_line=1 end_line=120
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/m1-test.py start_line=120 end_line=290
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read file_path=contracts/market/field_contract.yaml
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] Results written to ocr-report.json
+▸ 豁免名单取自 origin/main（PR 改不动它）
+────────────────────────────────────────────────────────
+status=complete  files_reviewed=6  comments=13
+severity: low=5, medium=8
+tokens=1337683  elapsed=4m29s
+
+✓ 通过：6 个文件审过，critical,high 级别 0 条。
+  注意口径：这只说明「ocr 没报严重问题」，不等于代码合格——
+  官方承认其大 PR 召回低于通用 agent，是拿召回换精度。
+verdict=pass
+coverage=6
+blocked=0
+────────────────────────────────────────────────────────
+门禁结论：exit 0
