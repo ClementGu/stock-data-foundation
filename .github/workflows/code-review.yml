@@ -41,8 +41,9 @@ jobs:
       OCR_PROVIDER: deepseek
       OCR_MODEL: deepseek-reasoner
       OCR_FAIL_SEVERITIES: critical,high
-      # 预算只是上限、不是消耗：实际用多少算多少。6 个文件实测 ~86 万，80 万会一直误报截断，故提到 160 万。
-      OCR_MAX_TOKENS: 1600000
+      # 预算只是上限、不是消耗：实际用多少算多少。6 个文件实测 ~86 万；
+      # M1-3 pack.py（257 行）实测 1.67M 触顶，改由仓库变量覆盖，默认仍 160 万。
+      OCR_MAX_TOKENS: ${{ vars.OCR_MAX_TOKENS || '1600000' }}
       OCR_OUTPUT: ocr-report.json
       # key 不放 job 级 env：否则每个 step 都能读到，包括未固定版本的安装步骤
 
