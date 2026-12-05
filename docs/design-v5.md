@@ -4,7 +4,7 @@
 > 标注规范：`[裁定]`引 DB-1 / `[实测]`引背景资料命令输出 / `[推断]`设计推导。本文只解决**数据层**，不含任何交易指令。
 > 通用化：全文**不写死绝对路径/账号/端口/域名**；路径一律「仓库工作目录 `<repo>/` 下寻找 X」、密钥一律「按环境变量/系统钥匙串读取」。
 > 仓库形态：独立新建 **`stock-base-data`**（主人补充§3 已定，不用 agent-skills），多智能体协作仓。云端数据落地/传输以**豆包环境**为准（主人补充§4）。
-> **v5 增量（2026-12-06，主人已批准：传输通道改 Gitee 中继）**：原 v4 §6 C5 的 ssh/rsync 直连**作废**——云端沙箱无 sshd、无入站（实测证伪，证据 `双数据库实现/提案-豆包-传输通道.md`）。改动四处：① §2.7 `CLOUD_SSH_ALIAS` → `RELAY_*`（TOKEN/OWNER/REPO/API，`GITEE_API` 缺省 `https://gitee.com/api/v5`）；② §3.5 断点续传改「完整分片跳过 + 半截分片 HTTP Range」；③ §6 C5 命令改 Gitee API/git（云端只出站 push 到中继、本地主动 pull，**P0-4「本地 pull、云端零入站」语义不变**）；④ §12 M0 判据同步（push/pull 两侧、200MB、≤90MB 分片、manifest 总/分片 sha256、Gitee 免费版单附件 100MB/单仓 1GB 配额、7 天滚动清理）。
+> **v5 增量（2026-12-06，主人已批准：传输通道改 Gitee 中继）**：原 v4 §6 C5 的 ssh/rsync 直连**作废**——云端沙箱无 sshd、无入站（实测证伪，证据 `双数据库实现/提案-豆包-传输通道.md`）。改动四处：① §2.7 `CLOUD_SSH_ALIAS` → `RELAY_*`（TOKEN/OWNER/REPO/API，`GITEE_API` 缺省 `https://gitee.com/api/v5`）；② §3.5 断点续传改「分片级续传」（完整分片跳过；半截分片全量重下——Gitee 附件实测不支持 HTTP Range，M0-2 真跑证伪，证据 pos 786 / artifacts/M0/transfer.md）；③ §6 C5 命令改 Gitee API/git（云端只出站 push 到中继、本地主动 pull，**P0-4「本地 pull、云端零入站」语义不变**）；④ §12 M0 判据同步（push/pull 两侧、200MB、≤90MB 分片、manifest 总/分片 sha256、Gitee 免费版单附件 100MB/单仓 1GB 配额、7 天滚动清理）。
 
 ---
 
@@ -319,7 +319,7 @@ COMMIT;
 ### 3.5 断点续传（C5 传输；v5 改 Gitee 中继，原 rsync/ssh 直连作废）
 - 通道：**Gitee 私有仓 release 分片中继**——云端侧只出站推送（git/API 建 release + 传分片），本地侧主动拉取。**P0-4 语义不变**：数据流方向固定「云端→中继→本地主动拉」，云端**零入站**（原直连方案实测证伪：沙箱无 sshd、监听端口全压 127.0.0.1，证据 `提案-豆包-传输通道.md`）。配置走 §2.7 `RELAY_*`，命令不写死主机/账号/令牌；
 - 分片与配额：包按 **≤90MB** 切片（Gitee 免费版硬约束：单附件 100MB、单仓附件总量 1GB）→ manifest 含**总 sha256 + 分片清单（各分片 sha256/字节数）**；中继仓**滚动清理只留 7 天**，防配额打爆；
-- 断点续传（v5 判据）：① **完整分片跳过**——本地已有分片先比对分片 sha256，一致即不重下；② **半截分片 HTTP Range 续传**——按本地已收字节数发 `Range: bytes=<n>-` 从断点续传；③ manifest 总 sha256 与 `checksums.txt` 全对才进 C6；
+- 断点续传（v5.1 判据，按 M0-2 实测修正）：① **完整分片跳过**——本地已有分片先比对分片 sha256，一致即不重下（分片级续传，实测 3 分片 4.9s）；② **半截分片全量重下**——Gitee 附件端点**实测不支持 HTTP Range**（请求 Range 仍返回 200 全量，证据 pos 786），字节级续传不可达，半截分片按 200 回退整片重写；③ manifest 总 sha256 与 `checksums.txt` 全对才进 C6；
 - 校验未过的**半成品包**留在 `inbox/`，下次同 date 先清 `inbox/<date>` 再重收，避免半包混入（语义不变）；
 - 兜底：分片级重试 3 轮仍失败 → 告警人工介入（v5 起删除「人工 scp」降级：无入站通道可用）。
 
@@ -426,7 +426,7 @@ COMMIT;
 | C2 清洗 | `scripts/normalize.py --date <D>` | 10 min | 1 次 | reject.jsonl > 100 品种 | 看 reject，源格式变则降级人工补当日 [风险§3] |
 | C3 入库 | `scripts/load.py --date <D>`（持 `locks/market.lock`）| 15 min | 幂等重跑 | 主键冲突异常 > 0（应恒 0）| 保留旧库，报告失败项，禁自动改数 [工具链§八]|
 | C4 打包 | `scripts/pack.py --date <D>`（先跑第1关）| 20 min | 1 次 | 第1关 suspect>50 | 不发包，告警 |
-| C5 传输 | v5 Gitee 中继，两段：云端侧 `scripts/push_pkg.py --date <D>`（≤90MB 分片→manifest→Gitee release，git/API **只出站**）；本地侧 `scripts/pull_pkg.py --date <D>`（按 tag 拉 manifest→逐分片下载：完整分片跳过、半截 HTTP Range 续传→校验拼装进 `<repo>/inbox/<D>/`）。**本地主动拉取、云端零入站，P0-4 语义不变** | push 10 min / pull 20 min | 分片级 3 轮 | 分片续传 3 轮仍失败 / 中继配额将满 | 人工重试 + 查中继仓状态（v5 无 scp 兜底）|
+| C5 传输 | v5 Gitee 中继，两段：云端侧 `scripts/push_pkg.py --date <D>`（≤90MB 分片→manifest→Gitee release，git/API **只出站**）；本地侧 `scripts/pull_pkg.py --date <D>`（按 tag 拉 manifest→逐分片下载：完整分片跳过（分片级续传）、半截分片 200 全量重下（Gitee 无 Range，实测）→校验拼装进 `<repo>/inbox/<D>/`）。**本地主动拉取、云端零入站，P0-4 语义不变** | push 10 min / pull 20 min | 分片级 3 轮 | 分片续传 3 轮仍失败 / 中继配额将满 | 人工重试 + 查中继仓状态（v5 无 scp 兜底）|
 | C6 校验 | `scripts/verify.py --date <D>`（第2、3关）| 5 min | 不重试（确定性）| 任一关不过 | 查 verify.json，拒收保留旧 |
 | C7 应用 | `scripts/apply.py --date <D>` | 15 min | 幂等重跑 | 事务回滚 / integrity_check 非 ok | 停自动，人工核对后 `--force-apply`（需 LEDGER 记录）|
 | C8 日对账 | `scripts/reconcile.py --date <D> --mode daily` | 10 min | 1 次 | 差额 ≠ 0 | 出工单，不自动修 [骨架§6]|
@@ -673,7 +673,7 @@ jobs:
 
 **M0 通道验证（1 天；v5 起 Gitee 中继）**
 - PR-M0-1 `infra: 通道与目录骨架`（已合并）。历史注：其 rsync 判据随 v5 作废，通道验收以 PR-M0-2 为准。
-- PR-M0-2 `infra: Gitee 中继传输 push/pull 两侧`（v5，主人 2026-12-06 批准，取代原 rsync 直连方案，任务卡 `08`/派单 `09`）：`scripts/transfer_test.py` 分 push/pull 两侧。验收判据：① 云端生成 200MB 随机包 → ≤90MB 分片 → manifest（总 sha256+分片清单）→ Gitee release 上传；② Mac 按 tag 拉 manifest、逐分片下载（完整分片跳过、半截分片 HTTP Range 续传）→ 校验拼装；③ 期望输出 `OK sent=<MB> recv=<MB> rate=<MB/s>`，失败 `FAIL <原因>` 且 exit≠0；④ 结果写 `artifacts/M0/transfer.md`；⑤ Gitee 免费版配额约束生效（单附件 100MB/单仓 1GB）+ 中继仓 7 天滚动清理；⑥ `python3 scripts/selfcheck.py` 与 `bash tests/run_core.sh` 通过。流程：`feat/infra-transfer` → ocr 门禁 → CodeReview（SillyGirl-bot）→ 通过自动 squash 合并。
+- PR-M0-2 `infra: Gitee 中继传输 push/pull 两侧`（v5，主人 2026-12-06 批准，取代原 rsync 直连方案，任务卡 `08`/派单 `09`）：`scripts/transfer_test.py` 分 push/pull 两侧。验收判据：① 云端生成 200MB 随机包 → ≤90MB 分片 → manifest（总 sha256+分片清单）→ Gitee release 上传；② Mac 按 tag 拉 manifest、逐分片下载（完整分片跳过=分片级续传；半截分片 200 全量重下——Gitee 附件实测无 Range，字节级续传不可达）→ 校验拼装；③ 期望输出 `OK sent=<MB> recv=<MB> rate=<MB/s>`，失败 `FAIL <原因>` 且 exit≠0；④ 结果写 `artifacts/M0/transfer.md`；⑤ Gitee 免费版配额约束生效（单附件 100MB/单仓 1GB）+ 中继仓 7 天滚动清理；⑥ `python3 scripts/selfcheck.py` 与 `bash tests/run_core.sh` 通过。流程：`feat/infra-transfer` → ocr 门禁 → CodeReview（SillyGirl-bot）→ 通过自动 squash 合并。
 
 **M1 骨架（3 天）daily_kline 当日行 + 三关 + 日对账**
 - PR-M1-1 `market: 0001_init + 0004_restatement 迁移与契约`：migrations/contracts。验收 `migrate.py && selfcheck.py` exit0。
