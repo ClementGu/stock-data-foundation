@@ -49,6 +49,9 @@ if [ "$rc" = "0" ]; then
   # M3-1 分库回归：personal.db 分库迁移（0003_personal.sql，--scope personal）+
   # market 只读连接（query_only=ON）+ T09 写被拒负例。
   "$PYTHON_BIN" tests/personal-test.py || { echo "FAILED: tests/personal-test.py"; exit 1; }
+  # M3-2 备份回归：单向快照（VACUUM INTO 优先/降级 .backup）+ 锁 30s 跳过 +
+  # T10 --reverse 拒绝 + 保留 7 份清理 + backup_personal 重试/告警。
+  "$PYTHON_BIN" tests/backup-test.py || { echo "FAILED: tests/backup-test.py"; exit 1; }
 fi
 
 case "$rc" in
