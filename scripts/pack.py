@@ -103,6 +103,64 @@ def check1_degraded(rows):
     return suspects
 
 
+# --- 双源比对（派单 M2-2 / 设计 §13 B10）：tx vs tushare，只记录不改数 --------
+DUAL_CLOSE_LIMIT = 0.005     # close 相对差 > 0.5% → suspect
+DUAL_AMOUNT_LIMIT = 0.0005   # amount 相对差 > 0.05%（B10 跨源容差）→ suspect
+_SRC_PRIORITY = {"tx": 0, "tushare": 1, "tdx": 2, "manual": 2}  # 多源择优（tx 权威）
+
+
+def dual_source_compare(rows):
+    """同 (market,code) 的 tx vs tushare 行比对 → (suspects, compared)。
+
+    close |Δ|/tx > 0.5% 或 amount_cents |Δ|/tx > 0.05% → 该品种进 suspect
+    （只记录不改数，单条差异不整包拒收——WBS 第 39 行「不误杀」）。
+    tushare 补缺行（tx 无对手）不比对。返回 suspect 明细与可比对数。
+    """
+    tx = {(r.get("market"), r.get("code")): r for r in rows if r.get("src") == "tx"}
+    ts = {(r.get("market"), r.get("code")): r for r in rows if r.get("src") == "tushare"}
+    suspects, compared = [], 0
+    for key in sorted(set(tx) & set(ts)):
+        x, t = tx[key], ts[key]
+        compared += 1
+        tag = list(key)
+        if x["close"] > 0 and abs(t["close"] - x["close"]) / x["close"] > DUAL_CLOSE_LIMIT:
+            suspects.append({
+                "id": tag, "reason": "双源 close 差异",
+                "detail": f"|Δ|/tx={abs(t['close'] - x['close']) / x['close']:.4%}"
+                          f" > {DUAL_CLOSE_LIMIT:.2%}",
+                "tx_close": x["close"], "tushare_close": t["close"]})
+        if (x["amount_cents"] > 0
+                and abs(t["amount_cents"] - x["amount_cents"]) / x["amount_cents"]
+                > DUAL_AMOUNT_LIMIT):
+            suspects.append({
+                "id": tag, "reason": "双源 amount 差异",
+                "detail": f"|Δ|/tx={abs(t['amount_cents'] - x['amount_cents']) / x['amount_cents']:.4%}"
+                          f" > {DUAL_AMOUNT_LIMIT:.3%}（B10 跨源容差）",
+                "tx_amount_cents": x["amount_cents"],
+                "tushare_amount_cents": t["amount_cents"]})
+    return suspects, compared
+
+
+def authoritative_rows(rows):
+    """权威行集合（派单 M2-2「主表单权威行」）：同 (market,code,date) 多源
+    行择优选 src（tx 权威 > tushare > tdx/manual）；同 src 的重复行**保留**——
+    重复属 C2 缺陷，须由本地关 R-3d 包内重复拒收兜底，本步不静默吞行。
+    与 C3 load 的 PK DO NOTHING 行为一致（normalize 保证 tx 行在前）。
+    """
+    best = {}
+    for r in rows:
+        key = (r.get("market"), r.get("code"), r.get("date"))
+        pri = _SRC_PRIORITY.get(r.get("src"), 3)
+        if key not in best or pri < best[key]:
+            best[key] = pri
+    out = []
+    for r in rows:
+        key = (r.get("market"), r.get("code"), r.get("date"))
+        if _SRC_PRIORITY.get(r.get("src"), 3) == best[key]:
+            out.append(r)
+    return out
+
+
 def load_staged_rows(root, date, name):
     path = os.path.join(root, "staged", date, name)
     if not os.path.isfile(path):
@@ -138,8 +196,8 @@ def main():
         print(f"环境不足：目标库不存在（schema_hash 来源）: {db_path}")
         return 2
     mode = os.environ.get("SOURCE_CROSSCHECK", "none")
-    if mode not in ("none", "tdx"):
-        print(f"FAIL SOURCE_CROSSCHECK 非法: {mode}（none|tdx）")
+    if mode not in ("none", "tdx", "dual"):
+        print(f"FAIL SOURCE_CROSSCHECK 非法: {mode}（none|tdx|dual）")
         return 1
     if mode == "tdx":
         print("FAIL M1 未接 tdx 交叉源（云端无当日源文件），请 SOURCE_CROSSCHECK=none 走降级")
@@ -153,13 +211,32 @@ def main():
     factor_rows = load_staged_rows(root, date, "factor.ndjson")
     restatement_rows = load_staged_rows(root, date, "restatement.ndjson")
 
-    # 第 1 关（降级）——不得静默当 pass
-    suspects = check1_degraded(kline_rows)
-    blocked = len(suspects) > 50 or len(suspects) > 0.01 * len(kline_rows)
-    check1_meta = {"check1": "degraded", "mode": mode, "rows": len(kline_rows),
+    # 权威行（tx 优先去重，tushare 补缺；与 C3 load PK 行为一致）——
+    # 连续性检查/出包/manifest 均按权威行；双源比对按全行（tx vs tushare 各自为证）
+    auth_rows = authoritative_rows(kline_rows)
+    has_tushare = any(r.get("src") == "tushare" for r in kline_rows)
+    if has_tushare and mode == "none":
+        mode = "dual"  # staged 有第二源行即自动升级比对（不静默放弃交叉校验）
+        print("▸ 检测到 tushare 补充源行：SOURCE_CROSSCHECK 自动升级 dual")
+
+    # 第 1 关——连续性/异常值按权威行；dual 模式追加双源比对（只记录不改数）
+    suspects = check1_degraded(auth_rows)
+    dual_meta = None
+    if mode == "dual":
+        dual_suspects, compared = dual_source_compare(kline_rows)
+        suspects += dual_suspects
+        dual_meta = {"compared": compared, "suspects": len(dual_suspects),
+                     "close_limit": DUAL_CLOSE_LIMIT, "amount_limit": DUAL_AMOUNT_LIMIT,
+                     "auto_upgraded": not os.environ.get("SOURCE_CROSSCHECK")}
+        print(f"▸ 双源比对（tx vs tushare）：可比对 {compared} 对，差异 suspect "
+              f"{len(dual_suspects)} 项（只记录不改数，不整包拒收）")
+    blocked = len(suspects) > 50 or len(suspects) > 0.01 * len(auth_rows)
+    check1_meta = {"check1": "dual" if mode == "dual" else "degraded", "mode": mode,
+                    "rows": len(auth_rows), "staged_rows": len(kline_rows),
+                    "dual_source": dual_meta,
                     "suspects": len(suspects), "blocked": blocked}
-    print(f"▸ 第1关 check1（{mode} 降级：连续性+异常值）：suspect {len(suspects)} 项 "
-          f"（meta check1=degraded，不冒充 pass）")
+    print(f"▸ 第1关 check1（{mode}：连续性+异常值"
+          f"{'+双源比对' if mode == 'dual' else ''}）：suspect {len(suspects)} 项")
 
     # C4 阻断（设计 §6）：suspect > 50 或 > 当日 1% → 不发包、告警、清理已写出的包
     if blocked:
@@ -182,7 +259,7 @@ def main():
             json.dump({"status": "blocked_check1", "date": date,
                         "suspects": len(suspects)}, f, ensure_ascii=False, indent=2)
         print(f"FAIL 第1关阻断：suspect {len(suspects)} 项 > 50 或 > 当日 1%"
-              f"（{len(kline_rows)} 行）→ 不发包，包目录已清理（设计 §6 C4）")
+              f"（权威行 {len(auth_rows)} 行）→ 不发包，包目录已清理（设计 §6 C4）")
         return 1
 
     # schema_hash（与 migrate 同算法，同版本自检）
@@ -198,10 +275,11 @@ def main():
     os.makedirs(pkg_dir, exist_ok=True)
 
     # zstd 压缩（compression.zstd bytes API；单日 ndjson MB 量级，内存压可行）
-    src_kline = os.path.join(root, "staged", date, "kline.ndjson")
+    # 包内容 = 权威行（tx 优先 + tushare 补缺；与 C3 load 落库结果一致，
+    # 双源比对证据留在 suspect.jsonl 与 c4_check1.json，不随包传输）
+    payload = ("\n".join(json.dumps(r, ensure_ascii=False) for r in auth_rows)
+               + "\n").encode("utf-8")
     out_kline = os.path.join(pkg_dir, "kline.ndjson.zst")
-    with open(src_kline, "rb") as f:
-        payload = f.read()
     with open(out_kline, "wb") as f:
         f.write(zstd.compress(payload))
 
@@ -225,10 +303,11 @@ def main():
         print("FAIL 出包文件数与预期不符（缺 sha 拒出包）")
         return 1
 
-    # kline 统计（P0-3 整数分求和）
-    sum_amt = sum(int(r["amount_cents"]) for r in kline_rows)
-    sum_vol = sum(int(r["volume"]) for r in kline_rows)
-    dates = [r["date"] for r in kline_rows]
+    # kline 统计（P0-3 整数分求和；按权威行）
+    sum_amt = sum(int(r["amount_cents"]) for r in auth_rows)
+    sum_vol = sum(int(r["volume"]) for r in auth_rows)
+    dates = [r["date"] for r in auth_rows]
+    srcs = sorted({r.get("src") for r in auth_rows})
 
     manifest = {
         "schema_version": SCHEMA_VERSION,
@@ -236,7 +315,8 @@ def main():
         "created_at": now_rfc3339(),
         "tz": "Asia/Shanghai",
         "generator": {"role": "cloud", "owner": "豆包工作", "owner_app_id": owner_app_id},
-        "kline": {"present": True, "rows": len(kline_rows),
+        "kline": {"present": True, "rows": len(auth_rows),
+                  "srcs": srcs,
                   "sum_amount_cents": sum_amt, "sum_volume": sum_vol,
                   "min_date": min(dates), "max_date": max(dates)},
         "factor": ({"present": True, "rows": len(factor_rows),
@@ -269,12 +349,14 @@ def main():
         json.dump(check1_meta, f, ensure_ascii=False, indent=2)
     with open(os.path.join(run_dir, "c4_pack.json"), "w", encoding="utf-8") as f:
         json.dump({"status": "ok", "date": date, "files": sorted(files),
-                   "rows": len(kline_rows), "suspects": len(suspects)},
+                   "rows": len(auth_rows), "staged_rows": len(kline_rows),
+                   "suspects": len(suspects)},
                   f, ensure_ascii=False, indent=2)
 
-    print(f"OK date={date} rows={len(kline_rows)} files={sorted(files)} "
+    print(f"OK date={date} rows={len(auth_rows)} files={sorted(files)} "
           f"sign={manifest['sign'][:12]}… out=outbox/pkg/{date}")
-    print(f"  check1=degraded suspects={len(suspects)}（suspect.jsonl 已落盘）")
+    print(f"  check1={check1_meta['check1']} suspects={len(suspects)}"
+          f"（suspect.jsonl 已落盘）")
     return 0
 
 

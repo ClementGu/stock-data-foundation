@@ -31,6 +31,38 @@ TDX_RECORD = struct.Struct("<IIIIIfII")  # date, open, high, low, close, amount,
 _REQUIRED = ("market", "code", "date", "open", "high", "low", "close",
              "volume", "amount_cents")
 
+# --- normalizer 版本化（派单 M2-2/设计 §13 风险 3）--------------------------
+# NORMALIZER_VERSION：语义化版本（加映射/兼容新增=MINOR，行为变更=MAJOR）。
+# 每行输出带 normalizer_version；staged/<D>/normalize_meta.json 落版本+映射表
+# 快照+各源行数，映射变更可追溯（旧行为按版本回查）。
+NORMALIZER_VERSION = "1.1.0"
+SOURCE_FIELD_MAPS = {
+    "tx": {
+        "since": "1.0.0",
+        "fields": "market/code/date/open/high/low/close/volume/amount_cents",
+        "units": {"volume": "手→股 ×100", "amount": "万元→分 ×1000000"},
+        "note": "collect.py --src tx 已在采集端完成单位换算，normalize 只做契约校验",
+    },
+    "tushare": {
+        "since": "1.1.0",
+        "fields": "同 tx 同构行（ts_code→market/code、trade_date→date）",
+        "units": {"volume": "手→股 ×100", "amount": "千元→分 ×100000"},
+        "note": "单位换算在 collect 端完成（派单 M2-2 字段映射），normalize 校验+打标",
+    },
+    "tdx": {
+        "since": "1.0.0",
+        "fields": "vipdoc .day 二进制：date/open/high/low/close/amount(元)/vol(股)",
+        "units": {"price": "int/100", "amount": "元→分 ×100"},
+        "note": "二进制解析在本步；--manual 时通道标记 src=manual（设计 §6 兜底）",
+    },
+    "manual": {
+        "since": "1.0.0",
+        "fields": "同 tdx（vipdoc 人工放置）",
+        "units": {"price": "int/100", "amount": "元→分 ×100"},
+        "note": "降级「人工补当日」，行仍必须过第 3 关（派单 M2-2）",
+    },
+}
+
 
 def repo_root():
     env = os.environ.get("REPO_ROOT")
@@ -78,7 +110,36 @@ def validate(row, date, src):
         return None, f"volume/amount_cents 须 ≥ 0: {vol},{amt}"
     return {"market": market, "code": code, "date": date,
             "open": o, "high": h, "low": low, "close": c,
-            "volume": vol, "amount_cents": amt, "src": src, "provider": src}, None
+            "volume": vol, "amount_cents": amt, "src": src, "provider": src,
+            "normalizer_version": NORMALIZER_VERSION}, None
+
+
+def normalize_tushare(root, date, rejects):
+    """raw/<D>/tushare/kline.ndjson → 契约行（src/provider=tushare，M2-2）。
+
+    collect 端已做单位换算（千元→分等），本步与 tx 同构校验+打标。
+    """
+    src_file = os.path.join(root, "raw", date, "tushare", "kline.ndjson")
+    if not os.path.isfile(src_file):
+        return []
+    rows = []
+    with open(src_file, "r", encoding="utf-8") as f:
+        for ln, line in enumerate(f, 1):
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                row = json.loads(line)
+            except json.JSONDecodeError as e:
+                rejects.append({"src": "tushare", "line": ln,
+                                "reason": f"JSON 解析失败: {e}"})
+                continue
+            good, reason = validate(row, date, "tushare")
+            if good:
+                rows.append(good)
+            else:
+                rejects.append({"src": "tushare", "line": ln, "reason": reason})
+    return rows
 
 
 def normalize_tx(root, date, rejects):
@@ -144,7 +205,8 @@ def normalize_tdx(root, date, src_tag, rejects):
                                      "open": o / 100, "high": h / 100,
                                      "low": low / 100, "close": c / 100,
                                      "volume": vol, "amount_cents": int(round(amt * 100)),
-                                     "src": src_tag, "provider": src_tag})
+                                     "src": src_tag, "provider": src_tag,
+                                     "normalizer_version": NORMALIZER_VERSION})
             except OSError as e:
                 rejects.append({"src": src_tag, "file": fn, "reason": f"读取失败: {e}"})
     return rows
@@ -165,16 +227,27 @@ def main():
     rejects = []
     rows = normalize_tx(root, args.date, rejects)
     tx_n = len(rows)
+    rows += normalize_tushare(root, args.date, rejects)
+    tushare_n = len(rows) - tx_n
     rows += normalize_tdx(root, args.date, "manual" if args.manual else "tdx", rejects)
-    tdx_n = len(rows) - tx_n
+    tdx_n = len(rows) - tx_n - tushare_n
+    # 主表单权威行顺序：tx 行在前（load PK 先到先得，生产 tx 保持权威；
+    # tushare 行并存于 staged 供 check1 双源比对，落库语义按 openclaw M2-2 裁定）
     with open(os.path.join(staged, "kline.ndjson"), "w", encoding="utf-8") as f:
         for r in rows:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
     with open(os.path.join(staged, "reject.jsonl"), "w", encoding="utf-8") as f:
         for r in rejects:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
-    print(f"OK date={args.date} rows={len(rows)} (tx={tx_n} tdx={tdx_n}) rejects={len(rejects)} "
-          f"out=staged/{args.date}/kline.ndjson")
+    meta = {"normalizer_version": NORMALIZER_VERSION,
+            "source_field_maps": SOURCE_FIELD_MAPS,
+            "rows_by_src": {"tx": tx_n, "tushare": tushare_n, "tdx_or_manual": tdx_n},
+            "rejects": len(rejects)}
+    with open(os.path.join(staged, "normalize_meta.json"), "w", encoding="utf-8") as f:
+        json.dump(meta, f, ensure_ascii=False, indent=2)
+    print(f"OK v={NORMALIZER_VERSION} date={args.date} rows={len(rows)} "
+          f"(tx={tx_n} tushare={tushare_n} tdx={tdx_n}) rejects={len(rejects)} "
+          f"out=staged/{args.date}/kline.ndjson meta=staged/{args.date}/normalize_meta.json")
     if not rows and not rejects:
         print("FAIL raw 目录没有任何可清洗输入（tx/kline.ndjson 与 vipdoc 均缺）")
         return 1

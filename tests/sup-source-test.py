@@ -1,0 +1,274 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""M2-2 回归：TuShare 补充源接入 + normalizer 版本化 + 双源比对。
+
+覆盖（派单 12-派单-M2-2-豆包.md 验收判据 1-6 的可本地部分；判据 7 真实拉取
+待 TUSHARE_TOKEN 到位后在云主机补测，artifacts/M2/sup-source.md 记录）：
+  1 缺 TUSHARE_TOKEN → exit 2「环境不足」，不产空包（判据 3）
+  2 mock 后端 code≠0 → exit 1 原样报错误码，不伪造（判据 4）
+  3 mock 正常 daily → raw 落盘：ts_code→market 映射（SZ/SH/BJ）、
+    vol 手→股 ×100、amount 千元→分 ×100000（字段映射判据）
+  4 adj_factor 只采集落 raw/；后端错误原样 WARN、daily 行保留（M2-3 口径）
+  5 normalize：tushare 行 src/provider=tushare + normalizer_version；
+    tx 行在前（权威行顺序）；normalize_meta.json 版本+映射表（判据 5）
+  6 pack 双源比对：close 差 1% 只进 suspect 不整包拒收；amount 0.06% 进
+    0.04% 不进；一致场景 suspect=0（判据 1/2）
+  7 包内容=权威行（tx 优先 + tushare 补缺），manifest.kline.rows/srcs 正确
+  8 TUSHARE_API_BASE 环境变量覆盖生效（mock 即证明）
+不硬编码主机路径；临时目录走 tempfile。退出码：0 全过；1 任一失败。
+"""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts"))
+
+_fails = []
+
+
+def check(cond, label):
+    print(("  ✓ " if cond else "  ✗ ") + label)
+    if not cond:
+        _fails.append(label)
+
+
+def repo_root():
+    return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def run_py(script, args, env_extra=None, root=None):
+    env = dict(os.environ)
+    env.pop("TUSHARE_TOKEN", None)
+    env.pop("SOURCE_CROSSCHECK", None)
+    if env_extra:
+        env.update(env_extra)
+    p = subprocess.run([sys.executable, os.path.join(root or repo_root(), "scripts", script)] + args,
+                       capture_output=True, text=True, env=env)
+    return p.returncode, (p.stdout or "") + (p.stderr or "")
+
+
+def ts_daily_items(date):
+    """合成 TuShare daily 响应 items（fields 对齐官方文档）。"""
+    ymd = date.replace("-", "")
+    return [
+        ["000001.SZ", ymd, 8.75, 8.85, 8.69, 8.70, 8.72, -0.02, -0.23,
+         525152.77, 460697.377],          # vol 手 / amount 千元
+        ["600000.SH", ymd, 10.0, 10.2, 9.9, 10.1, 10.05, 0.05, 0.5,
+         300000.0, 300000.0],
+        ["920009.BJ", ymd, 20.0, 20.5, 19.8, 20.2, 20.0, 0.2, 1.0,
+         1000.0, 2000.5],
+    ]
+
+
+class MockTS(BaseHTTPRequestHandler):
+    af_code, af_msg = 0, None
+
+    def do_POST(self):
+        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        api = body.get("api_name")
+        if api == "daily":
+            data = {"fields": ["ts_code", "trade_date", "open", "high", "low", "close",
+                               "pre_close", "change", "pct_chg", "vol", "amount"],
+                    "items": ts_daily_items(DATE)}
+        elif api == "adj_factor":
+            if MockTS.af_code != 0:
+                self._send({"code": MockTS.af_code, "msg": MockTS.af_msg})
+                return
+            data = {"fields": ["ts_code", "trade_date", "adj_factor"],
+                    "items": [["000001.SZ", DATE.replace("-", ""), 108.031]]}
+        else:
+            data = {}
+        self._send({"code": 0, "msg": None, "data": data})
+
+    def _send(self, obj):
+        raw = json.dumps(obj).encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def log_message(self, *a):
+        pass
+
+
+DATE = "2026-12-07"
+
+
+def kline_row(market, code, close, amt, src):
+    return {"market": market, "code": code, "date": DATE,
+            "open": close, "high": close, "low": close, "close": close,
+            "volume": 1000, "amount_cents": amt, "src": src, "provider": src,
+            "normalizer_version": "test"}
+
+
+def zst_decompress(path):
+    import compression.zstd as zstd
+    with open(path, "rb") as f:
+        return zstd.decompress(f.read()).decode("utf-8")
+
+
+def main():
+    root = tempfile.mkdtemp(prefix="m22-")
+    db = os.path.join(root, "data", "market.db")
+    os.makedirs(os.path.dirname(db))
+    rc, out = run_py("migrate.py", ["--db", db], {"REPO_ROOT": root})
+    check(rc == 0, "S0 migrate 建库 rc=0")
+    env_pack = {"REPO_ROOT": root, "MARKET_DB": db, "CLOUD_OWNER_APPID": "test-m22"}
+
+    print("§1 缺 TUSHARE_TOKEN → exit 2（判据 3，不静默不空包）")
+    rc, out = run_py("collect.py", ["--date", DATE, "--src", "tushare"], {"REPO_ROOT": root})
+    check(rc == 2, "rc=2")
+    check("环境不足" in out and "TUSHARE_TOKEN" in out, "输出明确环境不足")
+    check(not os.path.exists(os.path.join(root, "raw", DATE, "tushare")),
+          "不产生 raw 产物（无空包）")
+
+    print("§2 mock：正常 daily + adj_factor（判据 7 前置：映射与单位）")
+    srv = HTTPServer(("127.0.0.1", 0), MockTS)
+    port = srv.server_address[1]
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{port}"
+    rc, out = run_py("collect.py", ["--date", DATE, "--src", "tushare"],
+                     {"REPO_ROOT": root, "TUSHARE_TOKEN": "tok-mock",
+                      "TUSHARE_API_BASE": base})
+    check(rc == 0, f"rc=0（TUSHARE_API_BASE 覆盖生效，§8）: {out.strip()[-120:]}")
+    raw_f = os.path.join(root, "raw", DATE, "tushare", "kline.ndjson")
+    rows = [json.loads(l) for l in open(raw_f, encoding="utf-8") if l.strip()]
+    check(len(rows) == 3, "3 行落盘")
+    by = {(r["market"], r["code"]): r for r in rows}
+    check(("sz", "000001") in by and ("sh", "600000") in by and ("bj", "920009") in by,
+          "ts_code 后缀映射 SZ→sz/SH→sh/BJ→bj")
+    r1 = by[("sz", "000001")]
+    check(r1["close"] == 8.70, "close 元直取")
+    check(r1["volume"] == 52515277, "vol 手→股 ×100（525152.77→52515277）")
+    check(r1["amount_cents"] == 46069737700, "amount 千元→分 ×100000")
+    af = [json.loads(l) for l in open(os.path.join(root, "raw", DATE, "tushare",
+                                                   "adj_factor.ndjson"), encoding="utf-8") if l.strip()]
+    check(len(af) == 1 and af[0]["adj_factor"] == 108.031, "adj_factor 只采集落 raw/（M2-3 口径）")
+    check(json.load(open(os.path.join(root, "run", DATE, "c1_collect.json")))["src"] == "tushare",
+          "c1_collect.json 记 src=tushare")
+
+    print("§3 mock：daily 后端错误 → 原样报错误码 exit 1（判据 4，不伪造）")
+    MockTS.af_code = 0
+    orig = MockTS.do_POST
+
+    def err_daily(self):
+        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        if body.get("api_name") == "daily":
+            self._send({"code": 401, "msg": "抱歉，您没有访问该接口的权限"})
+            return
+        orig(self)
+    MockTS.do_POST = err_daily
+    rc, out = run_py("collect.py", ["--date", DATE, "--src", "tushare"],
+                     {"REPO_ROOT": root, "TUSHARE_TOKEN": "tok-mock",
+                      "TUSHARE_API_BASE": base})
+    check(rc == 1, "rc=1")
+    check("code=401" in out and "没有访问该接口的权限" in out, "原样报出 code/msg")
+    MockTS.do_POST = orig
+
+    print("§4 mock：adj_factor 后端错误 → WARN 原样报、daily 行保留")
+    MockTS.af_code, MockTS.af_msg = 402, "积分不足"
+    rc, out = run_py("collect.py", ["--date", DATE, "--src", "tushare"],
+                     {"REPO_ROOT": root, "TUSHARE_TOKEN": "tok-mock",
+                      "TUSHARE_API_BASE": base})
+    check(rc == 0, "daily 成功整体 rc=0")
+    check("code=402" in out and "积分不足" in out, "adj_factor 错误原样 WARN")
+    check(sum(1 for l in open(raw_f, encoding="utf-8") if l.strip()) == 3,
+          "daily 行已落盘保留（不伪造因子）")
+    MockTS.af_code, MockTS.af_msg = 0, None
+
+    print("§5 normalize：tushare 行入 staged + 版本化（判据 5）")
+    # staged：tx 200 只 + tushare 同 200 只 + 1 只补缺（bj920009）；
+    # 000001 close 差 1%（进 suspect）、600000 amount 差 0.06%（进 suspect）。
+    # 样本 201 行让 suspect=2 ≤ 1% 比例阻断线（不误杀判据：单条差异不整包拒收）
+    os.makedirs(os.path.join(root, "raw", DATE, "tx"), exist_ok=True)
+    tx_rows, ts_rows = [], []
+    for i in range(1, 201):
+        code = f"60{i:04d}"
+        close, amt = 10.0 + i * 0.1, 1_000_000_00 * i
+        tx_rows.append(kline_row("sh", code, close, amt, "tx"))
+        ts_rows.append(kline_row("sh", code, close, amt, "tushare"))
+    tx_rows[0] = kline_row("sh", "600001", 10.1 * 1.01, 100000000, "tx")   # close 差 1%
+    ts_rows[0] = kline_row("sh", "600001", 10.1, 100000000, "tushare")
+    ts_rows[1] = kline_row("sh", "600002", 10.2, int(200000000 * 1.0006), "tushare")  # amount 差 0.06%
+    ts_rows.append(kline_row("bj", "920009", 20.2, 200050000, "tushare"))  # 补缺
+    def dump(path, rows):
+        with open(path, "w", encoding="utf-8") as f:
+            for r in rows:
+                f.write(json.dumps({k: v for k, v in r.items()
+                                    if k not in ("src", "provider", "normalizer_version")}) + "\n")
+    staged = os.path.join(root, "staged", DATE)
+    dump(os.path.join(root, "raw", DATE, "tx", "kline.ndjson"), tx_rows)
+    dump(raw_f, ts_rows)
+    rc, out = run_py("normalize.py", ["--date", DATE], {"REPO_ROOT": root})
+    check(rc == 0, f"rc=0: {out.strip()[-120:]}")
+    srows = [json.loads(l) for l in open(os.path.join(staged, "kline.ndjson"),
+                                         encoding="utf-8") if l.strip()]
+    check(len(srows) == 401 and srows[0]["src"] == "tx", "401 行且 tx 在前（权威行顺序）")
+    tr = [r for r in srows if r["src"] == "tushare"]
+    check(all(r["provider"] == "tushare" for r in tr), "tushare 行 provider=tushare")
+    check(all(r.get("normalizer_version") for r in srows), "每行带 normalizer_version")
+    meta = json.load(open(os.path.join(staged, "normalize_meta.json"), encoding="utf-8"))
+    check(meta["normalizer_version"] == "1.1.0" and "tushare" in meta["source_field_maps"],
+          "meta 版本号 + 映射表可追溯")
+    check(meta["rows_by_src"] == {"tx": 200, "tushare": 201, "tdx_or_manual": 0}, "rows_by_src 计数")
+
+    print("§6 pack 双源比对：不误杀 + 阈值（判据 1/2）")
+    rc, out = run_py("pack.py", ["--date", DATE], env_pack)
+    check(rc == 0, "close 差 1% 单条差异 → 出包正常（不整包拒收）")
+    c1 = json.load(open(os.path.join(root, "run", DATE, "c4_check1.json"), encoding="utf-8"))
+    sus = [json.loads(l) for l in open(os.path.join(root, "outbox", "pkg", DATE,
+                                                    "suspect.jsonl"), encoding="utf-8") if l.strip()]
+    ids = [tuple(s["id"]) for s in sus if s["reason"].startswith("双源")]
+    check(("sh", "600001") in ids, "close 差 1% → 该品种进 suspect")
+    check(("sh", "600003") not in ids, "一致品种不进 suspect")
+    check(c1["dual_source"]["compared"] == 200, "可比对 200 对（补缺行 920009 不比）")
+    # amount 差 0.06% 进 / 0.04% 不进
+    check(len([s for s in sus if s["reason"] == "双源 amount 差异"]) == 1,
+          "amount 差 0.06% 进 suspect")
+    ts2 = list(ts_rows)
+    ts2[1] = kline_row("sh", "600002", 10.2, int(200000000 * 1.0004), "tushare")  # 0.04% 不进
+    dump(raw_f, ts2)
+    run_py("normalize.py", ["--date", DATE], {"REPO_ROOT": root})
+    rc, out = run_py("pack.py", ["--date", DATE], env_pack)
+    sus = [json.loads(l) for l in open(os.path.join(root, "outbox", "pkg", DATE,
+                                                    "suspect.jsonl"), encoding="utf-8") if l.strip()]
+    amt_sus = [s for s in sus if s["reason"] == "双源 amount 差异"]
+    check(rc == 0 and len(amt_sus) == 0, "amount 差 0.04% 不进 suspect（B10 容差内）")
+    # 完全一致场景
+    ts3 = list(ts_rows)
+    ts3[0] = kline_row("sh", "600001", 10.1 * 1.01, 100000000, "tushare")  # 与 tx 一致
+    ts3[1] = kline_row("sh", "600002", 10.2, 200000000, "tushare")         # 与 tx 一致
+    dump(raw_f, ts3)
+    run_py("normalize.py", ["--date", DATE], {"REPO_ROOT": root})
+    rc, out = run_py("pack.py", ["--date", DATE], env_pack)
+    sus = [json.loads(l) for l in open(os.path.join(root, "outbox", "pkg", DATE,
+                                                    "suspect.jsonl"), encoding="utf-8") if l.strip()]
+    check(rc == 0 and len(sus) == 0, "双源一致场景 suspect=0（判据 1）")
+
+    print("§7 包内容=权威行（tx 优先 + tushare 补缺）")
+    pkg_rows = [json.loads(l) for l in
+                zst_decompress(os.path.join(root, "outbox", "pkg", DATE,
+                                            "kline.ndjson.zst")).splitlines() if l.strip()]
+    keys = [(r["market"], r["code"]) for r in pkg_rows]
+    check(len(pkg_rows) == 201 and ("bj", "920009") in keys,
+          "201 行权威行（含 tushare 补缺 920009）")
+    check(("sh", "600001") in keys and [r["src"] for r in pkg_rows
+                                        if (r["market"], r["code"]) == ("sh", "600001")][0] == "tx",
+          "tx 优先：600001 行 src=tx（tushare 同 key 行不进包）")
+    man = json.load(open(os.path.join(root, "outbox", "pkg", DATE, "manifest.json"),
+                         encoding="utf-8"))
+    check(man["kline"]["rows"] == 201 and set(man["kline"]["srcs"]) == {"tx", "tushare"},
+          "manifest rows/srcs 按权威行")
+
+    srv.shutdown()
+    print(f"\n{'ALL PASS' if not _fails else 'FAIL: ' + '; '.join(_fails)} ({len(_fails)} 失败)")
+    return 0 if not _fails else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
