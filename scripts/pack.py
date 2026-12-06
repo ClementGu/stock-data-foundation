@@ -146,11 +146,17 @@ def authoritative_rows(rows):
     行择优选 src（tx 权威 > tushare > tdx/manual）；同 src 的重复行**保留**——
     重复属 C2 缺陷，须由本地关 R-3d 包内重复拒收兜底，本步不静默吞行。
     与 C3 load 的 PK DO NOTHING 行为一致（normalize 保证 tx 行在前）。
+
+    返回 (权威行列表, filled_by_supplementary 清单)：清单逐 code 记录
+    「主源 tx 无、次源 tushare 补位」的行（openclaw 00:22 裁定：显式留痕，
+    不许静默先到先得；主源恢复供给后人工确认是否换回）。
     """
-    best = {}
+    best, has_tx = {}, set()
     for r in rows:
         key = (r.get("market"), r.get("code"), r.get("date"))
         pri = _SRC_PRIORITY.get(r.get("src"), 3)
+        if r.get("src") == "tx":
+            has_tx.add(key)
         if key not in best or pri < best[key]:
             best[key] = pri
     out = []
@@ -158,7 +164,9 @@ def authoritative_rows(rows):
         key = (r.get("market"), r.get("code"), r.get("date"))
         if _SRC_PRIORITY.get(r.get("src"), 3) == best[key]:
             out.append(r)
-    return out
+    filled = [{"market": k[0], "code": k[1], "provider": "tushare", "date": k[2]}
+              for k in sorted(best) if k not in has_tx and best[k] == 1]
+    return out, filled
 
 
 def load_staged_rows(root, date, name):
@@ -213,7 +221,7 @@ def main():
 
     # 权威行（tx 优先去重，tushare 补缺；与 C3 load PK 行为一致）——
     # 连续性检查/出包/manifest 均按权威行；双源比对按全行（tx vs tushare 各自为证）
-    auth_rows = authoritative_rows(kline_rows)
+    auth_rows, filled_sup = authoritative_rows(kline_rows)
     has_tushare = any(r.get("src") == "tushare" for r in kline_rows)
     if has_tushare and mode == "none":
         mode = "dual"  # staged 有第二源行即自动升级比对（不静默放弃交叉校验）
@@ -317,6 +325,7 @@ def main():
         "generator": {"role": "cloud", "owner": "豆包工作", "owner_app_id": owner_app_id},
         "kline": {"present": True, "rows": len(auth_rows),
                   "srcs": srcs,
+                  "filled_by_supplementary": filled_sup,
                   "sum_amount_cents": sum_amt, "sum_volume": sum_vol,
                   "min_date": min(dates), "max_date": max(dates)},
         "factor": ({"present": True, "rows": len(factor_rows),
@@ -350,6 +359,7 @@ def main():
     with open(os.path.join(run_dir, "c4_pack.json"), "w", encoding="utf-8") as f:
         json.dump({"status": "ok", "date": date, "files": sorted(files),
                    "rows": len(auth_rows), "staged_rows": len(kline_rows),
+                   "filled_by_supplementary": filled_sup,
                    "suspects": len(suspects)},
                   f, ensure_ascii=False, indent=2)
 
@@ -357,6 +367,9 @@ def main():
           f"sign={manifest['sign'][:12]}… out=outbox/pkg/{date}")
     print(f"  check1={check1_meta['check1']} suspects={len(suspects)}"
           f"（suspect.jsonl 已落盘）")
+    if filled_sup:
+        print(f"  filled_by_supplementary={len(filled_sup)}（次源补缺逐 code 清单已落 "
+              f"c4_pack.json 与 manifest；主源恢复后需人工确认是否换回）")
     return 0
 
 

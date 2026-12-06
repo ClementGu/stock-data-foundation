@@ -264,6 +264,27 @@ def main():
                          encoding="utf-8"))
     check(man["kline"]["rows"] == 201 and set(man["kline"]["srcs"]) == {"tx", "tushare"},
           "manifest rows/srcs 按权威行")
+    # openclaw 00:22 裁定：补缺留痕逐 code 可见（c4_pack.json + manifest 双落盘）
+    c4p = json.load(open(os.path.join(root, "run", DATE, "c4_pack.json"), encoding="utf-8"))
+    filled = c4p.get("filled_by_supplementary") or []
+    mfill = man["kline"].get("filled_by_supplementary") or []
+    check({"market": "bj", "code": "920009", "provider": "tushare", "date": DATE} in filled,
+          "c4_pack.json filled_by_supplementary 逐 code 含补缺 bj920009")
+    check({"market": "bj", "code": "920009", "provider": "tushare", "date": DATE} in mfill,
+          "manifest.kline.filled_by_supplementary 同步含 bj920009")
+    # 同 code 主源恢复存在时：清单为空且权威行是 tx（换回确认依据）
+    tx_rows.append(kline_row("bj", "920009", 20.2, 200050000, "tx"))
+    dump(os.path.join(root, "raw", DATE, "tx", "kline.ndjson"), tx_rows)
+    run_py("normalize.py", ["--date", DATE], {"REPO_ROOT": root})
+    rc, out = run_py("pack.py", ["--date", DATE], env_pack)
+    check(rc == 0, "主源补齐 920009 后 pack rc=0")
+    c4p2 = json.load(open(os.path.join(root, "run", DATE, "c4_pack.json"), encoding="utf-8"))
+    pkg2 = [json.loads(l) for l in
+            zst_decompress(os.path.join(root, "outbox", "pkg", DATE,
+                                        "kline.ndjson.zst")).splitlines() if l.strip()]
+    got920 = [r["src"] for r in pkg2 if (r["market"], r["code"]) == ("bj", "920009")][0]
+    check(c4p2.get("filled_by_supplementary") == [] and got920 == "tx",
+          "主源存在时补缺清单为空且权威行 src=tx（换回确认依据）")
 
     print("§8 X 裁定收口：tx 权威不被覆盖 + 独立库 tushare 全链路（openclaw 00:08）")
     import sqlite3
