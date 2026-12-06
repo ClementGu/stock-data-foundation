@@ -60,6 +60,11 @@ REQUIRED_FIELDS = ("sign", "schema_version", "created_at", "files", "kline", "fa
 BOARD_LIMIT = {"main": 0.10, "gem": 0.20, "star": 0.20, "bse": 0.30}  # bse [推断]
 ST_LIMIT = 0.05
 
+# R-3b 边界容差：交易所涨跌停价按 0.01 取整（ROUND_HALF_UP），直接用未取整乘积
+# 会误杀合法取整价（prev=1.35/±10% → raw 1.485，真实涨停 1.49，差 0.005）。
+# 半厘恰好覆盖最大取整误差，且不会跨到下一个非法 tick（±0.01），只救合法价、不放行越界。
+LIMIT_EPS = 0.005
+
 
 def repo_root():
     env = os.environ.get("REPO_ROOT")
@@ -251,11 +256,14 @@ def check3_business_rules(pkg_dir, manifest, kline_rows, db_path):
                 continue
             prev_close = prev[0]
             limit = ST_LIMIT if is_st else BOARD_LIMIT.get(board, 0.10)
-            if not (prev_close * (1 - limit) <= c <= prev_close * (1 + limit)):
+            # 边界按 0.01 取整留半厘容差（见 LIMIT_EPS 注释），只救合法取整价
+            lo = prev_close * (1 - limit) - LIMIT_EPS
+            hi = prev_close * (1 + limit) + LIMIT_EPS
+            if not (lo <= c <= hi):
                 failures.append(
                     f"R-3b 行{ln} {tag[0]}{tag[1]} board={board} is_st={is_st} "
-                    f"close={c} 越界 [{prev_close * (1 - limit):.4f}, "
-                    f"{prev_close * (1 + limit):.4f}]（prev_close={prev_close}）→ 拒收")
+                    f"close={c} 越界 [{lo:.4f}, {hi:.4f}]"
+                    f"（prev_close={prev_close}，限±{limit:.0%}，含 {LIMIT_EPS} 取整容差）→ 拒收")
 
         # R-3e 因子版本连续性（M1 包 factor present=false → skip）
         factor = manifest.get("factor") or {}

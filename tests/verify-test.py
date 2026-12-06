@@ -291,6 +291,43 @@ def main():
     rc, out = run_script(tmp, "verify.py")
     check(rc == 1 and "R-3b" in out and "board=main" in out, "main 涨停破界 11.01 > 11.0 → 拒收")
     shutil.rmtree(tmp, ignore_errors=True)
+    # 取整边界（低价股 prev=1.35，非整分）：真实涨停 1.49 / 跌停 1.22（0.01 ROUND_HALF_UP），
+    # 未取整乘积为 1.485 / 1.215，无半厘容差会把合法收盘误判越界、整包拒收。
+    def _set_prev(t, close):
+        conn = sqlite3.connect(os.path.join(t, "data", "market.db"))
+        try:
+            conn.execute("UPDATE daily_kline SET close = ? WHERE market = 'sh' "
+                         "AND code = '600000' AND date = ?", (close, PREV))
+            conn.commit()
+        finally:
+            conn.close()
+
+    rows = [kline_row("sh", "600000", 1.49, open_=1.45, low=1.45, high=1.50)]
+    tmp, _ = setup_case(rows)
+    _set_prev(tmp, 1.35)
+    rc, out = run_script(tmp, "verify.py")
+    check(rc == 0, "prev=1.35 涨停取整 1.49（raw 1.485）→ pass（半厘容差）")
+    shutil.rmtree(tmp, ignore_errors=True)
+    rows = [kline_row("sh", "600000", 1.50, open_=1.45, low=1.45, high=1.51)]
+    tmp, _ = setup_case(rows)
+    _set_prev(tmp, 1.35)
+    rc, out = run_script(tmp, "verify.py")
+    check(rc == 1 and "R-3b" in out and "board=main" in out,
+          "prev=1.35 涨停破界 1.50 > 1.49 → 拒收（容差不放行越界）")
+    shutil.rmtree(tmp, ignore_errors=True)
+    rows = [kline_row("sh", "600000", 1.22, open_=1.25, low=1.20, high=1.25)]
+    tmp, _ = setup_case(rows)
+    _set_prev(tmp, 1.35)
+    rc, out = run_script(tmp, "verify.py")
+    check(rc == 0, "prev=1.35 跌停取整 1.22（raw 1.215）→ pass（半厘容差）")
+    shutil.rmtree(tmp, ignore_errors=True)
+    rows = [kline_row("sh", "600000", 1.21, open_=1.25, low=1.20, high=1.25)]
+    tmp, _ = setup_case(rows)
+    _set_prev(tmp, 1.35)
+    rc, out = run_script(tmp, "verify.py")
+    check(rc == 1 and "R-3b" in out and "board=main" in out,
+          "prev=1.35 跌停破界 1.21 < 1.22 → 拒收")
+    shutil.rmtree(tmp, ignore_errors=True)
 
     print("== 7 R-3d 包内重复拒收 ==")
     rows = clean_rows(10)
