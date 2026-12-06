@@ -52,6 +52,9 @@ if [ "$rc" = "0" ]; then
   # M3-2 备份回归：单向快照（VACUUM INTO 优先/降级 .backup）+ 锁 30s 跳过 +
   # T10 --reverse 拒绝 + 保留 7 份清理 + backup_personal 重试/告警。
   "$PYTHON_BIN" tests/backup-test.py || { echo "FAILED: tests/backup-test.py"; exit 1; }
+  # M3-3 恢复演练：快照→恢复副本 integrity/行数/关键聚合比对，结果落 run/<D>/drill.json；
+  # 覆盖「副本被破坏→passed=false exit 1」「无快照→exit 2」负例。
+  "$PYTHON_BIN" tests/drill-test.py || { echo "FAILED: tests/drill-test.py"; exit 1; }
 fi
 
 case "$rc" in
