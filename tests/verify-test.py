@@ -272,6 +272,25 @@ def main():
     rc, out = run_script(tmp, "verify.py")
     check(rc == 1 and "R-3b" in out and "board=gem" in out, "gem 非 ST +21% → 拒收")
     shutil.rmtree(tmp, ignore_errors=True)
+    # 精确边界：main ±10%（prev_close=10）→ 跌停 9.0 / 涨停 11.0 含边界放行
+    rows = [kline_row("sh", "600000", 9.0, low=8.9),
+            kline_row("sh", "600001", 11.0)]
+    tmp, _ = setup_case(rows)
+    rc, out = run_script(tmp, "verify.py")
+    check(rc == 0, "main 跌停 9.0 / 涨停 11.0（±10% 含边界）→ pass")
+    shutil.rmtree(tmp, ignore_errors=True)
+    # 拒收侧：main 跌停破界 8.99 < 9.0
+    rows = [kline_row("sh", "600000", 8.99, low=8.8)]
+    tmp, _ = setup_case(rows)
+    rc, out = run_script(tmp, "verify.py")
+    check(rc == 1 and "R-3b" in out and "board=main" in out, "main 跌停破界 8.99 < 9.0 → 拒收")
+    shutil.rmtree(tmp, ignore_errors=True)
+    # 拒收侧：main 涨停破界 11.01 > 11.0
+    rows = [kline_row("sh", "600001", 11.01, high=11.05)]
+    tmp, _ = setup_case(rows)
+    rc, out = run_script(tmp, "verify.py")
+    check(rc == 1 and "R-3b" in out and "board=main" in out, "main 涨停破界 11.01 > 11.0 → 拒收")
+    shutil.rmtree(tmp, ignore_errors=True)
 
     print("== 7 R-3d 包内重复拒收 ==")
     rows = clean_rows(10)
