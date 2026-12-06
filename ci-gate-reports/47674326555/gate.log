@@ -1,0 +1,168 @@
+▸ base=main
+open-code-review v1.14.3 (f6379f71) linux/amd64
+built at: 2026-11-24T08:10:10Z
+https://github.com/alibaba/open-code-review
+▸ 判定脚本来自 origin/main
+▸ provider=deepseek model=deepseek-reasoner（key 由环境变量注入）
+▸ mode=review --from origin/main
+[ocr] 5 file(s) changed, reviewing 5 in /home/runner/work/stock-data-foundation/stock-data-foundation
+[ocr] estimated cost: ~5 file(s), est. 217K input + 26K output ≈ 244K total tokens (rough; agent tool-use inflates this — actual reported after run)
+[ocr] token budget: 2.5M (dispatch stops once exceeded)
+[ocr] Plan completed for group "scripts/collect.py,scripts/normalize.py,scripts/pack.py"
+[ocr]   ▶ file_read file_path=scripts/collect.py start_line=260 end_line=420
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/pack.py start_line=100 end_line=300
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search file_patterns=[scripts/*.py tests/* *.sh] search_text=c1_collect
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=scripts/collect.py start_line=150 end_line=260
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/normalize.py start_line=215 end_line=265
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/normalize.py start_line=100 end_line=160
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read_diff path_array=[tests/run_core.sh tests/sup-source-test.py]
+[ocr]   ✔ file_read_diff (0s)
+[ocr] Plan completed for group "tests/run_core.sh,tests/sup-source-test.py"
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/pack.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/collect.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/normalize.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=normalizer_version file_patterns=[scripts/*.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=scripts/collect.py start_line=1 end_line=60
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/load.py start_line=1 end_line=200
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=105 file_path=scripts/normalize.py start_line=60
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/load.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=mkdtemp file_patterns=[tests/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search use_perl_regexp=true search_text=server_close|shutdown\(\) file_patterns=[tests/]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ file_find query_name=scripts/
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read start_line=1 end_line=120 file_path=scripts/collect.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/pack.py start_line=1 end_line=180
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/factor-swap-test.py start_line=1 end_line=100
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search file_patterns=[tests/] search_text=python3.14|version_info use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read start_line=120 end_line=300 file_path=scripts/collect.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/normalize.py start_line=60 end_line=280
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/pack.py start_line=180 end_line=402
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=src file_patterns=[scripts/migrate.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=daily_kline file_patterns=[scripts/migrate.py scripts/*.sql **/*.sql]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=migrations/0001_init.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read start_line=300 end_line=439 file_path=scripts/collect.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/sup-source-test.py start_line=1 end_line=370
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=INSERT file_patterns=[scripts/load.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=normalizer_version
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ file_read end_line=170 file_path=scripts/load.py start_line=1
+[ocr]   ✔ file_read (2ms)
+[ocr] No tool calls parsed for tests/run_core.sh,tests/sup-source-test.py, retrying...
+[ocr]   ▶ code_search search_text=kline.ndjson.zst file_patterns=[scripts/*.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=normalizer_version|filled_by_supplementary file_patterns=[scripts/*.py]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=scripts/verify.py start_line=100 end_line=260
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read_diff
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/run_day.py start_line=1 end_line=160
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/normalize.py start_line=60 end_line=260
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read file_path=scripts/load.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=260 file_path=scripts/pack.py start_line=1
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read_diff path_array=[tests/run_core.sh]
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ file_read file_path=scripts/reconcile.py start_line=90 end_line=220
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search use_perl_regexp=true search_text=c4_check1|\"blocked\"|'blocked' file_patterns=[scripts/ tests/]
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=normalizer|r\[\"src\"\]|INSERT INTO daily_kline file_patterns=[scripts/apply.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read end_line=120 file_path=scripts/apply.py start_line=1
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/pack-test.py start_line=1 end_line=230
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=add_argument file_patterns=[scripts/migrate.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=SOURCE_CROSSCHECK
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=scripts/migrate.py start_line=70 end_line=130
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search file_patterns=[tests/] search_text=REPO_ROOT
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=scripts/migrate.py start_line=1 end_line=70
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=100 file_path=tests/pack-test.py start_line=40
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=as_of file_patterns=[migrations/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=migrations/0001_init.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/normalize.py start_line=1 end_line=60
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=provider file_patterns=[scripts/migrate.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search file_patterns=[scripts/migrate.py scripts/*.py contracts/] search_text=daily_kline
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=contracts/market/schema.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=contracts/market/field_contract.yaml
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=src file_patterns=[scripts/verify.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=tdx|manual|wind file_patterns=[scripts/verify.py contracts/] use_perl_regexp=true
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] Token budget exceeded (used 2541279 > budget 2500000) for tests/run_core.sh,tests/sup-source-test.py.
+[ocr]   ▶ code_search search_text=r\[\"name\"\]|get\(\"name\"\) file_patterns=[scripts/] use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr] Token budget exceeded (used 2692079 > budget 2500000) for scripts/collect.py,scripts/normalize.py,scripts/pack.py.
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] Results written to ocr-report.json
+▸ 豁免名单取自 origin/main（PR 改不动它）
+────────────────────────────────────────────────────────
+status=partial  files_reviewed=5  comments=14
+severity: low=6, medium=8
+tokens=2789348  elapsed=4m38s
+
+✗ DEGRADED —— ocr 触到 token 预算上限，评审没跑完。
+    已审 5 个文件后截断；缩小 diff 或提高 OCR_MAX_TOKENS 后重跑。
+    这不是「通过」，也不是「代码有问题」——是「没审完」。
+verdict=degraded
+coverage=5
+blocked=0
+────────────────────────────────────────────────────────
+门禁结论：exit 2
