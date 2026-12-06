@@ -104,8 +104,15 @@ def check1_degraded(rows):
 
 
 # --- 双源比对（派单 M2-2 / 设计 §13 B10）：tx vs tushare，只记录不改数 --------
-DUAL_CLOSE_LIMIT = 0.005     # close 相对差 > 0.5% → suspect
-DUAL_AMOUNT_LIMIT = 0.0005   # amount 相对差 > 0.05%（B10 跨源容差）→ suspect
+# 两套计数、两套阈值，不得合并（openclaw 00:36 裁定）：
+#   同源 suspects（连续性/异常值）      → >50 或 >1% 阻断整包（既有口径，零削弱）
+#   跨源 dual_suspects（精度差/单条差异）→ 不参与 blocked；量大且面广
+#     （绝对数 > DUAL_DRIFT_ABS 且占可比对 > DUAL_DRIFT_RATIO）才判
+#     「源疑似整体漂移」独立不出包，与单条精度差分开。
+DUAL_CLOSE_LIMIT = 0.005     # close 相对差 > 0.5% → suspect（只记录）
+DUAL_AMOUNT_LIMIT = 0.0005   # amount 相对差 > 0.05%（B10 跨源容差）→ suspect（只记录）
+DUAL_DRIFT_ABS = 200         # 跨源差异绝对数（与占比同时超才算整体漂移）
+DUAL_DRIFT_RATIO = 0.05      # 跨源差异占可比对比例（>5% 且绝对数>200 → 漂移）
 _SRC_PRIORITY = {"tx": 0, "tushare": 1, "tdx": 2, "manual": 2}  # 多源择优（tx 权威）
 
 
@@ -227,31 +234,40 @@ def main():
         mode = "dual"  # staged 有第二源行即自动升级比对（不静默放弃交叉校验）
         print("▸ 检测到 tushare 补充源行：SOURCE_CROSSCHECK 自动升级 dual")
 
-    # 第 1 关——连续性/异常值按权威行；dual 模式追加双源比对（只记录不改数）
+    # 第 1 关——两套计数分开（openclaw 00:36）：同源 suspects 参与阻断；
+    # 跨源 dual_suspects 只记录落盘，除非量大且面广（整体漂移）才独立不出包
     suspects = check1_degraded(auth_rows)
-    dual_meta = None
+    dual_suspects, compared = [], 0
+    dual_blocked = False
     if mode == "dual":
         dual_suspects, compared = dual_source_compare(kline_rows)
-        suspects += dual_suspects
-        dual_meta = {"compared": compared, "suspects": len(dual_suspects),
-                     "close_limit": DUAL_CLOSE_LIMIT, "amount_limit": DUAL_AMOUNT_LIMIT,
-                     "auto_upgraded": not os.environ.get("SOURCE_CROSSCHECK")}
+        dual_blocked = (compared > 0 and len(dual_suspects) > DUAL_DRIFT_ABS
+                        and len(dual_suspects) / compared > DUAL_DRIFT_RATIO)
         print(f"▸ 双源比对（tx vs tushare）：可比对 {compared} 对，差异 suspect "
-              f"{len(dual_suspects)} 项（只记录不改数，不整包拒收）")
+              f"{len(dual_suspects)} 项（只记录不改数、不参与同源阻断；"
+              f"绝对数>{DUAL_DRIFT_ABS} 且占比>{DUAL_DRIFT_RATIO:.0%} 才判整体漂移）")
     blocked = len(suspects) > 50 or len(suspects) > 0.01 * len(auth_rows)
+    dual_meta = ({"compared": compared, "suspects": len(dual_suspects),
+                  "close_limit": DUAL_CLOSE_LIMIT, "amount_limit": DUAL_AMOUNT_LIMIT,
+                  "drift_abs_limit": DUAL_DRIFT_ABS, "drift_ratio_limit": DUAL_DRIFT_RATIO,
+                  "drift_blocked": dual_blocked,
+                  "auto_upgraded": not os.environ.get("SOURCE_CROSSCHECK")}
+                 if mode == "dual" else None)
     check1_meta = {"check1": "dual" if mode == "dual" else "degraded", "mode": mode,
                     "rows": len(auth_rows), "staged_rows": len(kline_rows),
                     "dual_source": dual_meta,
                     "suspects": len(suspects), "blocked": blocked}
-    print(f"▸ 第1关 check1（{mode}：连续性+异常值"
-          f"{'+双源比对' if mode == 'dual' else ''}）：suspect {len(suspects)} 项")
+    print(f"▸ 第1关 check1（{mode}）：同源 suspect {len(suspects)} 项（>50 或 >1% 阻断）"
+          f"（跨源 {len(dual_suspects)} 项只记录）")
 
-    # C4 阻断（设计 §6）：suspect > 50 或 > 当日 1% → 不发包、告警、清理已写出的包
-    if blocked:
+    # C4 阻断（设计 §6）：同源 suspect > 50 或 > 1% → 不发包；跨源整体漂移
+    # （量大且面广）→ 独立不出包告警。两者都清包目录、明细落 suspect.jsonl
+    if blocked or dual_blocked:
+        reason = ("blocked_check1" if blocked else "blocked_dual_drift")
         pkg_dir = os.path.join(root, "outbox", "pkg", date)
         os.makedirs(pkg_dir, exist_ok=True)
         with open(os.path.join(pkg_dir, "suspect.jsonl"), "w", encoding="utf-8") as f:
-            for s in suspects:
+            for s in suspects + dual_suspects:
                 f.write(json.dumps(s, ensure_ascii=False) + "\n")
         # 清理已写出的包文件（防旧包/半成品被误用）
         for stale in ("kline.ndjson.zst", "factor.ndjson.zst",
@@ -264,10 +280,18 @@ def main():
         with open(os.path.join(run_dir, "c4_check1.json"), "w", encoding="utf-8") as f:
             json.dump(check1_meta, f, ensure_ascii=False, indent=2)
         with open(os.path.join(run_dir, "c4_pack.json"), "w", encoding="utf-8") as f:
-            json.dump({"status": "blocked_check1", "date": date,
-                        "suspects": len(suspects)}, f, ensure_ascii=False, indent=2)
-        print(f"FAIL 第1关阻断：suspect {len(suspects)} 项 > 50 或 > 当日 1%"
-              f"（权威行 {len(auth_rows)} 行）→ 不发包，包目录已清理（设计 §6 C4）")
+            json.dump({"status": reason, "date": date,
+                        "suspects": len(suspects),
+                        "dual_suspects": len(dual_suspects)}, f,
+                      ensure_ascii=False, indent=2)
+        if blocked:
+            print(f"FAIL 第1关阻断：同源 suspect {len(suspects)} 项 > 50 或 > 当日 1%"
+                  f"（权威行 {len(auth_rows)} 行）→ 不发包，包目录已清理（设计 §6 C4）")
+        else:
+            print(f"FAIL 双源整体漂移：跨源 suspect {len(dual_suspects)} 项 "
+                  f"（可比对 {compared} 对，绝对数>{DUAL_DRIFT_ABS} 且占比>"
+                  f"{DUAL_DRIFT_RATIO:.0%}）→ 源疑似整体漂移，不出包告警（独立判据，"
+                  f"与单条精度差分开）")
         return 1
 
     # schema_hash（与 migrate 同算法，同版本自检）
@@ -348,7 +372,7 @@ def main():
             f.write(f"{sha}  {name}\n")
 
     with open(os.path.join(pkg_dir, "suspect.jsonl"), "w", encoding="utf-8") as f:
-        for s in suspects:
+        for s in suspects + dual_suspects:
             f.write(json.dumps(s, ensure_ascii=False) + "\n")
 
     # run/<date>/ 状态（与 c1/c3 同模式）
@@ -360,13 +384,13 @@ def main():
         json.dump({"status": "ok", "date": date, "files": sorted(files),
                    "rows": len(auth_rows), "staged_rows": len(kline_rows),
                    "filled_by_supplementary": filled_sup,
-                   "suspects": len(suspects)},
+                   "suspects": len(suspects), "dual_suspects": len(dual_suspects)},
                   f, ensure_ascii=False, indent=2)
 
     print(f"OK date={date} rows={len(auth_rows)} files={sorted(files)} "
           f"sign={manifest['sign'][:12]}… out=outbox/pkg/{date}")
-    print(f"  check1={check1_meta['check1']} suspects={len(suspects)}"
-          f"（suspect.jsonl 已落盘）")
+    print(f"  check1={check1_meta['check1']} 同源 suspects={len(suspects)}"
+          f" 跨源 dual_suspects={len(dual_suspects)}（明细 suspect.jsonl 已落盘）")
     if filled_sup:
         print(f"  filled_by_supplementary={len(filled_sup)}（次源补缺逐 code 清单已落 "
               f"c4_pack.json 与 manifest；主源恢复后需人工确认是否换回）")

@@ -250,6 +250,42 @@ def main():
                                                     "suspect.jsonl"), encoding="utf-8") if l.strip()]
     check(rc == 0 and len(sus) == 0, "双源一致场景 suspect=0（判据 1）")
 
+    print("§6b 两套计数分开（openclaw 00:36 裁定）：跨源不参与 blocked、同源阻断零削弱")
+    # ① 60 条跨源 amount 差异（0.05% 量级）→ 包正常出、dual_suspects=60、blocked=false
+    ts4 = list(ts_rows)
+    for i in range(60):
+        code = f"60{i:04d}"
+        ts4[i] = kline_row("sh", code, 10.0 + i * 0.1,
+                           int((1_000_000_00 * i) * 1.0006), "tushare")
+    dump(raw_f, ts4)
+    run_py("normalize.py", ["--date", DATE], {"REPO_ROOT": root})
+    rc, out = run_py("pack.py", ["--date", DATE], env_pack)
+    c4b = json.load(open(os.path.join(root, "run", DATE, "c4_check1.json"),
+                         encoding="utf-8"))
+    check(rc == 0 and c4b["dual_source"]["suspects"] == 60 and c4b["blocked"] is False
+          and c4b["suspects"] == 0,
+          "60 条跨源精度差（0.05% 量级）→ 包正常出 dual=60 blocked=false（不整包拒收）")
+    # ② 同源 suspect 60 条（日内涨跌 40% > 30% 上限）→ 仍阻断（原口径零削弱）
+    tx5 = []
+    for i in range(60):
+        r = kline_row("sh", f"60{i:04d}", 14.0, 1_000_000_00 * i, "tx")  # close=14
+        r["open"] = 10.0
+        r["low"], r["high"] = 10.0, 14.0                                   # 涨跌 40%
+        tx5.append(r)
+    dump(os.path.join(root, "raw", DATE, "tx", "kline.ndjson"), tx5)
+    dump(raw_f, [])  # tushare 清空（纯同源场景）
+    run_py("normalize.py", ["--date", DATE], {"REPO_ROOT": root})
+    rc, out = run_py("pack.py", ["--date", DATE], env_pack)
+    c4c = json.load(open(os.path.join(root, "run", DATE, "c4_check1.json"),
+                         encoding="utf-8"))
+    check(rc == 1 and c4c["suspects"] >= 60 and c4c["blocked"] is True,
+          f"同源 suspect 60 条 → 仍阻断（{c4c['suspects']} 项 >50）")
+    # 恢复 §7 数据
+    dump(os.path.join(root, "raw", DATE, "tx", "kline.ndjson"), tx_rows)
+    dump(raw_f, ts_rows)
+    run_py("normalize.py", ["--date", DATE], {"REPO_ROOT": root})
+    run_py("pack.py", ["--date", DATE], env_pack)
+
     print("§7 包内容=权威行（tx 优先 + tushare 补缺）")
     pkg_rows = [json.loads(l) for l in
                 zst_decompress(os.path.join(root, "outbox", "pkg", DATE,
