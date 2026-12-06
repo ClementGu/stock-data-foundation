@@ -1,0 +1,192 @@
+▸ base=main
+open-code-review v1.14.3 (f6379f71) linux/amd64
+built at: 2026-11-24T08:10:10Z
+https://github.com/alibaba/open-code-review
+▸ 判定脚本来自 origin/main
+▸ provider=deepseek model=deepseek-reasoner（key 由环境变量注入）
+▸ mode=review --from origin/main
+[ocr] 5 file(s) changed, reviewing 5 in /home/runner/work/stock-data-foundation/stock-data-foundation
+[ocr] estimated cost: ~5 file(s), est. 202K input + 26K output ≈ 228K total tokens (rough; agent tool-use inflates this — actual reported after run)
+[ocr] token budget: 2.5M (dispatch stops once exceeded)
+[ocr] Plan completed for group "tests/run_core.sh,tests/sup-source-test.py"
+[ocr]   ▶ file_read_diff
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ code_search search_text=zstd file_patterns=[scripts/pack.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_find query_name=test.py
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/pack.py start_line=1 end_line=110
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/pack.py start_line=220 end_line=378
+[ocr]   ✔ file_read (2ms)
+[ocr] Plan completed for group "scripts/collect.py,scripts/normalize.py,scripts/pack.py"
+[ocr]   ▶ file_read file_path=scripts/pack.py start_line=85 end_line=270
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/collect.py start_line=270 end_line=440
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/collect.py start_line=150 end_line=275
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=260 file_path=scripts/normalize.py start_line=220
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=150 file_path=scripts/normalize.py start_line=60
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=60 file_path=scripts/collect.py start_line=1
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read_diff path_array=[tests/run_core.sh tests/sup-source-test.py]
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ file_read file_path=scripts/collect.py start_line=400 end_line=440
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=load.py
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search search_text=INSERT file_patterns=[scripts/load.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read start_line=1 end_line=140 file_path=scripts/load.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search file_patterns=[*.sh *.md scripts/] search_text=collect.py
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=c1_collect
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search file_patterns=[docs/] search_text=双源
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=B10 file_patterns=[docs/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read end_line=130 file_path=scripts/normalize.py start_line=60
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=85 file_path=scripts/pack.py start_line=1
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=def main file_patterns=[scripts/migrate.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search file_patterns=[scripts/migrate.py] search_text=MARKET_DB
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=tests/sup-source-test.py start_line=185 end_line=215
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=300 file_path=tests/sup-source-test.py start_line=215
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/sup-source-test.py start_line=300 end_line=335
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ file_read end_line=120 file_path=scripts/collect.py start_line=1
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/normalize.py start_line=1 end_line=160
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read start_line=148 end_line=180 file_path=scripts/normalize.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/normalize.py start_line=160 end_line=259
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/pack.py start_line=1 end_line=380
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=as_of file_patterns=[scripts/migrate.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=as_of file_patterns=[scripts/*.py]
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ code_search search_text=daily_kline file_patterns=[scripts/migrate.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_find query_name=schema
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=tests/sup-source-test.py start_line=1 end_line=334
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read_diff path_array=[tests/run_core.sh]
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ code_search search_text=as_of file_patterns=[contracts/market/schema.sql]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=contracts/market/schema.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=normalizer_version file_patterns=[scripts/ *.yaml *.sql tests/]
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=INSERT INTO daily_kline file_patterns=[scripts/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=scripts/load.py start_line=1 end_line=110
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/sup-source-test.py start_line=160 end_line=185
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=439 file_path=scripts/collect.py start_line=200
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ file_read file_path=scripts/collect.py start_line=120 end_line=200
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=src file_patterns=[scripts/apply.py scripts/check*.py contracts/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=SOURCE_CROSSCHECK file_patterns=[*]
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read file_path=contracts/market/schema.sql start_line=1 end_line=40
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=src file_patterns=[scripts/apply.py]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ code_search search_text=compression.zstd
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=TUSHARE_API_BASE
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read_diff
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ file_read file_path=scripts/pack.py start_line=60 end_line=115
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/load.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/apply.py start_line=40 end_line=80
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=340 file_path=scripts/apply.py start_line=290
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search file_patterns=[scripts/verify.py] search_text=kline
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=manifest file_patterns=[scripts/verify.py]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=scripts/normalize.py start_line=70 end_line=150
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read start_line=180 end_line=300 file_path=scripts/pack.py
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read file_path=scripts/pack.py start_line=300 end_line=378
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=proxy|PROXY file_patterns=[tests/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=HTTPServer|http.server file_patterns=[tests/ scripts/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=HTTPServer
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read end_line=200 file_path=tests/code-review-test.py start_line=120
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=285 file_path=scripts/verify.py start_line=188
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=contracts/market/field_contract.yaml start_line=1 end_line=40
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search file_patterns=[contracts/ scripts/] search_text=tushare
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=staged file_patterns=[scripts/]
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search file_patterns=[docs/] search_text=三元组
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search file_patterns=[docs/] search_text=tushare
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_find query_name=M2-2
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search file_patterns=[artifacts/ docs/] search_text=补充源
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search file_patterns=[docs/] search_text=B10
+[ocr]   ✔ code_search (3ms)
+[ocr] Token budget exceeded (used 2523755 > budget 2500000) for scripts/collect.py,scripts/normalize.py,scripts/pack.py.
+[ocr]   ▶ file_read file_path=tests/factor-swap-test.py start_line=20 end_line=60
+[ocr]   ✔ file_read (2ms)
+[ocr] Token budget exceeded (used 2569464 > budget 2500000) for tests/run_core.sh,tests/sup-source-test.py.
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] Results written to ocr-report.json
+▸ 豁免名单取自 origin/main（PR 改不动它）
+────────────────────────────────────────────────────────
+status=partial  files_reviewed=5  comments=9
+severity: high=1, low=5, medium=3
+tokens=2702377  elapsed=3m58s
+
+✗ 存在 1 条 fail 级别发现（阈值 critical,high），门禁拦截：
+   [high/bug] scripts/pack.py:234  双源比对结果被并入同一个 C4 阻断口径：`dual_suspects` 追加到 `suspects` 后，`blocked = len(suspects) > 50 or len(suspects) > 0.01 * len(auth_rows)` 会因跨源差异而阻断整包。这与 `dual_source_compare` 文档声明的「只记录不改数，单条差异
+verdict=blocked
+coverage=5
+blocked=1
+────────────────────────────────────────────────────────
+门禁结论：exit 1
