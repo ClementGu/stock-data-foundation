@@ -40,6 +40,9 @@ if [ "$rc" = "0" ]; then
   # M2-1 因子整段替换回归：§5.1 判定/§5.2 独立事务/T07 逐行回滚/T08 只读拒写/
   # 一致率 100% + 100 只复权价抽检 + §5.4 熔断 + 幂等分支补同步。
   "$PYTHON_BIN" tests/factor-swap-test.py || { echo "FAILED: tests/factor-swap-test.py"; exit 1; }
+  # M2-2 补充源回归：TuShare 采集负例（缺 token exit 2 / 后端错误原样报）+
+  # normalizer 版本化 + 双源比对不误杀（close 0.5% / amount 0.05% B10）+ 权威行出包。
+  "$PYTHON_BIN" tests/sup-source-test.py || { echo "FAILED: tests/sup-source-test.py"; exit 1; }
 fi
 
 case "$rc" in
