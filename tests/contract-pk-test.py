@@ -137,6 +137,24 @@ def main():
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
+    # ⑤ daily_kline PK → exdate（跨表同名字段，仅 factor 表有）：必须报错
+    #    （字段收集是全表扁平并集 → 撞上他表列名仍放过 → 假绿）
+    tmp = make_clean_copy()
+    try:
+        line_no = patch_pk(os.path.join(tmp, "contracts", "market",
+                                        "field_contract.yaml"), 0, "exdate")
+        rc, out = run_selfcheck(tmp)
+        ok = rc != 0
+        note = next((l for l in out.splitlines() if "exdate" in l), "")
+        results.append((f"⑤ daily_kline PK→exdate（跨表字段，第 {line_no} 行）",
+                        "exit 非0", f"exit {rc}", ok,
+                        note.strip() or ("缺陷：fields 收集是全表扁平并集"
+                                         "（break 条件对缩进行永不成立），"
+                                         "PK 撞上他表列名即放过 → 假绿"
+                                         if not ok else "")))
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
     print(f"{'用例':<44}{'期望':<34}{'实际':<10}结果")
     print("-" * 110)
     reds = []
@@ -148,7 +166,7 @@ def main():
         if not ok:
             reds.append(case)
 
-    print("\n汇总：4 例中 " + str(len(reds)) + " 例红（" +
+    print(f"\n汇总：{len(results)} 例中 " + str(len(reds)) + " 例红（" +
           ("；".join(c[:6] for c in reds) if reds else "无") + "）。" +
           "红=当前 main 上 check_contract 的真实缺口；修复 selfcheck 后本测试应全绿。")
     if args.strict and reds:
