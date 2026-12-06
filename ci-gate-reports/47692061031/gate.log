@@ -1,0 +1,152 @@
+▸ base=main
+open-code-review v1.14.3 (f6379f71) linux/amd64
+built at: 2026-11-24T08:10:10Z
+https://github.com/alibaba/open-code-review
+▸ 判定脚本来自 origin/main
+▸ provider=deepseek model=deepseek-reasoner（key 由环境变量注入）
+▸ mode=review --from origin/main
+[ocr] 3 file(s) changed, reviewing 3 in /home/runner/work/stock-data-foundation/stock-data-foundation
+[ocr] estimated cost: ~3 file(s), est. 88K input + 16K output ≈ 104K total tokens (rough; agent tool-use inflates this — actual reported after run)
+[ocr] token budget: 5.0M (dispatch stops once exceeded)
+[ocr] Skipping LLM grouping for 3 file(s), 361 changed line(s) — reviewing per file
+[ocr] Skipping plan phase for group "tests/run_core.sh" (1 file(s), max 3 lines, total 3 lines)
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/drill-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/drill.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=scripts/backup.py
+[ocr]   ✔ file_find (1ms)
+[ocr]   ▶ code_search search_text=backup-test.py
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=selfcheck.py file_patterns=[*.sh *.yml *.yaml *.md *.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=add_argument\("--db" file_patterns=[scripts/migrate.py] use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=--snap file_patterns=[scripts/backup.py]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=scripts/backup.py start_line=1 end_line=120
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=231 file_path=scripts/backup.py start_line=120
+[ocr]   ✔ file_read (2ms)
+[ocr] Plan completed for group "scripts/drill.py"
+[ocr]   ▶ file_read file_path=tests/drill-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read_diff path_array=[tests/run_core.sh]
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ file_read file_path=scripts/backup.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=CREATE TABLE file_patterns=[*.sql scripts/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read end_line=66 file_path=tests/run_core.sh start_line=20
+[ocr]   ✔ file_read (2ms)
+[ocr] Plan completed for group "tests/drill-test.py"
+[ocr]   ▶ file_read file_path=scripts/drill.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/backup.py
+[ocr]   ✔ file_read (2ms)
+[ocr] Round 1/2 added no new findings for group "tests/run_core.sh"; stopping early
+[ocr]   ▶ code_search search_text=v_daily_kline
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search file_patterns=[*.sh scripts/ deploy/ docs/] search_text=ln -s
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=scripts/migrate.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=class MarketLock file_patterns=[scripts/load.py]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=scripts/load.py start_line=40 end_line=110
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=migrations/
+[ocr]   ✔ file_find (1ms)
+[ocr]   ▶ file_read file_path=migrations/0001_init.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=migrations/0002_derived.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=v_daily_kline
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read file_path=migrations/0005_sync_applied.sql
+[ocr]   ✔ file_read (1ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ file_read_diff path_array=[tests/drill-test.py tests/run_core.sh]
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ file_find query_name=scripts/
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=scripts/backup.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=CREATE TABLE|CREATE VIEW file_patterns=[scripts/migrate.py] use_perl_regexp=true
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=scripts/migrate.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=migrations/
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search file_patterns=[migrations/] search_text=CREATE (TABLE|VIEW) use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=migrations/0004_restatement.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=drill
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read start_line=480 end_line=520 file_path=docs/design-v5.md
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search file_patterns=[scripts/db.py scripts/load.py scripts/verify.py] search_text=journal_mode|WAL|PRAGMA use_perl_regexp=true
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ file_read file_path=scripts/drill.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/backup.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] No tool calls parsed for scripts/drill.py, retrying...
+[ocr]   ▶ code_search search_text=CREATE TABLE daily_kline file_patterns=[scripts/*.py *.sql migrations/*]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search file_patterns=[scripts/*.py *.sql migrations/*] search_text=CREATE TABLE trade_calendar
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ code_search file_patterns=[scripts/*.py *.sql migrations/*] search_text=v_daily_kline
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=migrations/0001_initial.sql
+[ocr]   ✘ file_read failed: file "migrations/0001_initial.sql" not found: git show bec4dc8d2c5275a4c34bb93584a1d5eb2ab6988d:migrations/0001_initial.sql: exit status 128: fatal: path 'migrations/0001_initial.sql' does not exist in 'bec4dc8d2c5275a4c34bb93584a1d5eb2ab6988d'
+
+[ocr]   ▶ file_read file_path=migrations/0004_restatement.sql
+[ocr]   ✔ file_read (1ms)
+[ocr]   ▶ file_find query_name=migrations/
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=migrations/0001_init.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=trade_calendar file_patterns=[migrations/*.sql]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=migrations/0002_derived.sql
+[ocr]   ✔ file_read (1ms)
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/migrate.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=snaps[-1] file_patterns=[tests/*.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search file_patterns=[tests/*.py] search_text=splitlines()[-1]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ code_search search_text=glob.glob file_patterns=[tests/*.py]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=tests/backup-test.py start_line=1 end_line=80
+[ocr]   ✔ file_read (4ms)
+[ocr]   ▶ code_search search_text=market-\*.db file_patterns=[tests/backup-test.py]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] Results written to ocr-report.json
+▸ 豁免名单取自 origin/main（PR 改不动它）
+────────────────────────────────────────────────────────
+status=complete  files_reviewed=3  comments=10
+severity: low=7, medium=3
+tokens=1025445  elapsed=3m55s
+
+✓ 通过：3 个文件审过，critical,high 级别 0 条。
+  注意口径：这只说明「ocr 没报严重问题」，不等于代码合格——
+  官方承认其大 PR 召回低于通用 agent，是拿召回换精度。
+verdict=pass
+coverage=3
+blocked=0
+────────────────────────────────────────────────────────
+门禁结论：exit 0
