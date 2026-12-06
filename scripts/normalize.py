@@ -225,30 +225,42 @@ def main():
     staged = os.path.join(root, "staged", args.date)
     os.makedirs(staged, exist_ok=True)
     rejects = []
-    rows = normalize_tx(root, args.date, rejects)
-    tx_n = len(rows)
-    rows += normalize_tushare(root, args.date, rejects)
-    tushare_n = len(rows) - tx_n
-    rows += normalize_tdx(root, args.date, "manual" if args.manual else "tdx", rejects)
-    tdx_n = len(rows) - tx_n - tushare_n
-    # 主表单权威行顺序：tx 行在前（load PK 先到先得，生产 tx 保持权威；
-    # tushare 行并存于 staged 供 check1 双源比对，落库语义按 openclaw M2-2 裁定）
+    # 按源分文件（openclaw 00:53 裁定，门禁 critical 修复）：
+    # kline.ndjson 只装权威通道行（tx + tdx/manual），PK 天然唯一；
+    # tushare 行单独落 kline_tushare.ndjson（只供 C4 双源比对），**永不并入
+    # kline.ndjson**——避免同日 tx→tushare 两次采集后包内重复 PK 被
+    # verify R-3d 整包拒收、日对账双份。
+    auth_rows = normalize_tx(root, args.date, rejects)
+    tx_n = len(auth_rows)
+    auth_rows += normalize_tdx(root, args.date, "manual" if args.manual else "tdx", rejects)
+    tdx_n = len(auth_rows) - tx_n
+    ts_rows = normalize_tushare(root, args.date, rejects)
+    tushare_n = len(ts_rows)
     with open(os.path.join(staged, "kline.ndjson"), "w", encoding="utf-8") as f:
-        for r in rows:
+        for r in auth_rows:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
+    if ts_rows:
+        with open(os.path.join(staged, "kline_tushare.ndjson"), "w", encoding="utf-8") as f:
+            for r in ts_rows:
+                f.write(json.dumps(r, ensure_ascii=False) + "\n")
     with open(os.path.join(staged, "reject.jsonl"), "w", encoding="utf-8") as f:
         for r in rejects:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
     meta = {"normalizer_version": NORMALIZER_VERSION,
             "source_field_maps": SOURCE_FIELD_MAPS,
             "rows_by_src": {"tx": tx_n, "tushare": tushare_n, "tdx_or_manual": tdx_n},
+            "authoritative_file": f"staged/{args.date}/kline.ndjson",
+            "supplementary_file": (f"staged/{args.date}/kline_tushare.ndjson"
+                                   if ts_rows else None),
             "rejects": len(rejects)}
     with open(os.path.join(staged, "normalize_meta.json"), "w", encoding="utf-8") as f:
         json.dump(meta, f, ensure_ascii=False, indent=2)
-    print(f"OK v={NORMALIZER_VERSION} date={args.date} rows={len(rows)} "
-          f"(tx={tx_n} tushare={tushare_n} tdx={tdx_n}) rejects={len(rejects)} "
-          f"out=staged/{args.date}/kline.ndjson meta=staged/{args.date}/normalize_meta.json")
-    if not rows and not rejects:
+    print(f"OK v={NORMALIZER_VERSION} date={args.date} rows={len(auth_rows)} "
+          f"(tx={tx_n} tdx={tdx_n}) tushare={tushare_n} rejects={len(rejects)} "
+          f"out=staged/{args.date}/kline.ndjson"
+          f"{f'+kline_tushare.ndjson({tushare_n})' if ts_rows else ''} "
+          f"meta=staged/{args.date}/normalize_meta.json")
+    if not auth_rows and not ts_rows and not rejects:
         print("FAIL raw 目录没有任何可清洗输入（tx/kline.ndjson 与 vipdoc 均缺）")
         return 1
     return 0
