@@ -1,0 +1,68 @@
+# contracts/personal/field_contract.yaml — personal.db 个人库字段契约（唯一事实源）
+# 与 migrations/0003_personal.sql 逐字对齐；任何加字段先改本契约再写迁移。
+#
+# ── 库边界（M3-4，设计 §2.3 / 裁定·一 / PR-M3-1 main b8f5a0a）──────────────────────────────
+#   personal.db 是**独立库文件**，与 market.db **物理分离、绝不 ATTACH 混写** [裁定·一]。
+#   由 scripts/migrate.py --scope personal 分库执行，不进 market.db、不与 daily_kline 同库。
+#   方向性：
+#     · 行情侧只读——market.db（含本仓派生表）不回写、不引用 personal.db；两库互不 ATTACH。
+#     · 个人库为**本地权威**，仅**单向备份**到云端（个人数据出仓）。
+#     · **逆向写回被拒**：云端不得反向写本地 personal.db（T10 负例锁死：只读/拒写连接对个人库
+#       执行写操作应报错且库无变更）。
+#   account 字段是 A/B 双账户标签，**非交易指令**（本契约层不含任何买卖指令 [裁定·四硬约束]）。
+#
+# ── 结构 ───────────────────────────────────────────────────────────────────────────────────
+#   tables 为多表列表；四表建表见 0003_personal.sql，均含 id INTEGER PRIMARY KEY（rowid 别名、自增）。
+#   其余列 DDL 未声明 NOT NULL，故 nullable=true；逐字对齐，不擅自加约束。
+#   注：selfcheck 当前仅 line 解析 contracts/market/field_contract.yaml，未校验本 personal 契约
+#   （属 check_contract 遗留债，M3 收口单独修）；本文件以标准 YAML 组织、可被 yaml.safe_load 解析。
+
+tables:
+  - table: watchlist
+    db: personal
+    primary_key: [id]
+    unique: [market, code]
+    migration: 0003_personal.sql
+    fields:
+      - {name: id,        type: int,  nullable: false, unit: null, source: personal-local, note: "INTEGER PRIMARY KEY, rowid 别名，自增主键"}
+      - {name: market,    type: text, nullable: true,  unit: null, source: personal-local, enum_hint: [sh, sz, bj]}
+      - {name: code,      type: text, nullable: true,  unit: null, source: personal-local, pattern_hint: "^[0-9]{6}$"}
+      - {name: added_at,  type: text, nullable: true,  unit: timestamp, source: personal-local, note: "加入自选时间；DDL 未约束格式"}
+      - {name: note,      type: text, nullable: true,  unit: null, source: personal-local, note: "备注，自由文本"}
+
+  - table: trade_record
+    db: personal
+    primary_key: [id]
+    migration: 0003_personal.sql
+    fields:
+      - {name: id,         type: int,   nullable: false, unit: null, source: personal-local, note: "INTEGER PRIMARY KEY 自增"}
+      - {name: market,     type: text,  nullable: true,  unit: null, source: personal-local, enum_hint: [sh, sz, bj]}
+      - {name: code,       type: text,  nullable: true,  unit: null, source: personal-local, pattern_hint: "^[0-9]{6}$"}
+      - {name: side,       type: text,  nullable: true,  unit: null, source: personal-local, enum: [buy, sell], note: "DDL 有 CHECK(side IN ('buy','sell'))"}
+      - {name: price,      type: real,  nullable: true,  unit: CNY,  source: personal-local, note: "成交价，非指令"}
+      - {name: qty,        type: int,   nullable: true,  unit: share, source: personal-local, note: "数量，非指令"}
+      - {name: trade_date, type: text,  nullable: true,  unit: date, source: personal-local, note: "成交日"}
+      - {name: account,    type: text,  nullable: true,  unit: null, source: personal-local, note: "A/B 双账户标签，非交易指令"}
+      - {name: note,       type: text,  nullable: true,  unit: null, source: personal-local}
+
+  - table: backtest_result
+    db: personal
+    primary_key: [id]
+    migration: 0003_personal.sql
+    fields:
+      - {name: id,           type: int,  nullable: false, unit: null, source: personal-local, note: "INTEGER PRIMARY KEY 自增"}
+      - {name: strategy,     type: text, nullable: true,  unit: null, source: personal-local, note: "策略标识"}
+      - {name: params_json,  type: text, nullable: true,  unit: json, source: personal-local, note: "参数 JSON 文本"}
+      - {name: metric_json,  type: text, nullable: true,  unit: json, source: personal-local, note: "回测指标 JSON 文本"}
+      - {name: data_hash,    type: text, nullable: true,  unit: null, source: personal-local, note: "关联本次回测用的行情快照哈希，保证可复现 [R6]"}
+      - {name: run_at,       type: text, nullable: true,  unit: timestamp, source: personal-local, note: "回测执行时间"}
+
+  - table: note
+    db: personal
+    primary_key: [id]
+    migration: 0003_personal.sql
+    fields:
+      - {name: id,    type: int,  nullable: false, unit: null, source: personal-local, note: "INTEGER PRIMARY KEY 自增"}
+      - {name: ts,    type: text, nullable: true,  unit: timestamp, source: personal-local, note: "笔记时间"}
+      - {name: body,  type: text, nullable: true,  unit: null, source: personal-local, note: "正文"}
+      - {name: tags,  type: text, nullable: true,  unit: null, source: personal-local, note: "标签"}
