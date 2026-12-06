@@ -18,9 +18,10 @@
 （check_contract 遗留债，openclaw 02:31 已列 M3 独立小单）。
 修好 selfcheck 后重跑本测试应四例全绿。
 
-不接 run_core（派单明令）；退出码 0=测试自身执行完成（红绿是判读内容，
-不影响本测试退出码；汇总报告会打印哪几例红）。"""
+不接 run_core（派单明令）；退出码：默认报告模式 exit 0（红绿只判读），
+`--strict` 任一例红 → exit 1（修复后可作回归门禁，届时四例全绿才放行）。"""
 
+import argparse
 import os
 import re
 import shutil
@@ -70,7 +71,14 @@ def patch_pk(path, which, badcol):
 
 
 def main():
-    print("契约 PK 负例测试（红=缺陷复现，只写测试不改 selfcheck）\n")
+    ap = argparse.ArgumentParser(
+        description="契约 PK 负例测试：默认报告模式（exit 0）；"
+                    "--strict 任一例红 exit 1（修复后作回归门禁）")
+    ap.add_argument("--strict", action="store_true",
+                    help="任一例红 → exit 1")
+    args = ap.parse_args()
+    print("契约 PK 负例测试（红=缺陷复现，只写测试不改 selfcheck"
+          + ("，strict 模式" if args.strict else "") + "）\n")
     results = []  # (case, expected, actual_rc, passed, note)
 
     # ① 原契约 → exit 0
@@ -143,6 +151,9 @@ def main():
     print("\n汇总：4 例中 " + str(len(reds)) + " 例红（" +
           ("；".join(c[:6] for c in reds) if reds else "无") + "）。" +
           "红=当前 main 上 check_contract 的真实缺口；修复 selfcheck 后本测试应全绿。")
+    if args.strict and reds:
+        print("strict 模式：存在红例 → exit 1")
+        return 1
     return 0
 
 
