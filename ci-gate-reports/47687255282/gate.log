@@ -1,0 +1,56 @@
+▸ base=main
+open-code-review v1.14.3 (f6379f71) linux/amd64
+built at: 2026-11-24T08:10:10Z
+https://github.com/alibaba/open-code-review
+▸ 判定脚本来自 origin/main
+▸ provider=deepseek model=deepseek-reasoner（key 由环境变量注入）
+▸ mode=review --from origin/main
+[ocr] 4 file(s) changed, reviewing 4 in /home/runner/work/stock-data-foundation/stock-data-foundation
+[ocr] estimated cost: ~4 file(s), est. 132K input + 21K output ≈ 153K total tokens (rough; agent tool-use inflates this — actual reported after run)
+[ocr] token budget: 5.0M (dispatch stops once exceeded)
+[ocr] Plan completed for group "scripts/backup.py,scripts/backup_personal.py,tests/backup-test.py,tests/run_core.sh"
+[ocr]   ▶ file_read file_path=scripts/load.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/backup.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/backup_personal.py
+[ocr]   ✔ file_read (7ms)
+[ocr]   ▶ file_read file_path=tests/backup-test.py
+[ocr]   ✔ file_read (4ms)
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ file_read file_path=scripts/load.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=migrate.py
+[ocr]   ✔ file_find (3ms)
+[ocr]   ▶ code_search search_text=CREATE TABLE file_patterns=[migrations/* scripts/*.sql *.sql]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=migrations/0001_init.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=migrations/0002_derived.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=migrations/0003_personal.sql
+[ocr]   ✔ file_read (1ms)
+[ocr]   ▶ file_read file_path=scripts/migrate.py start_line=1 end_line=120
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] Results written to ocr-report.json
+▸ 豁免名单取自 origin/main（PR 改不动它）
+────────────────────────────────────────────────────────
+status=complete  files_reviewed=4  comments=9
+severity: low=6, medium=3
+tokens=419011  elapsed=4m7s
+
+✓ 通过：4 个文件审过，critical,high 级别 0 条。
+  注意口径：这只说明「ocr 没报严重问题」，不等于代码合格——
+  官方承认其大 PR 召回低于通用 agent，是拿召回换精度。
+verdict=pass
+coverage=4
+blocked=0
+────────────────────────────────────────────────────────
+门禁结论：exit 0
