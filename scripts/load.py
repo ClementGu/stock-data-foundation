@@ -49,11 +49,13 @@ def now_rfc3339():
 
 
 class MarketLock:
-    """locks/market.lock：flock 互斥 + 元数据留痕；超时抛 RuntimeError。"""
+    """locks/market.lock：flock 互斥 + 元数据留痕；超时抛 RuntimeError。
+    owner 参数供共用方（apply.py）留痕，缺省 load.py，行为不变。"""
 
-    def __init__(self, root, timeout=30.0):
+    def __init__(self, root, timeout=30.0, owner="load.py"):
         self.path = os.path.join(root, "locks", "market.lock")
         self.timeout = timeout
+        self.owner = owner
         self.f = None
 
     def __enter__(self):
@@ -71,7 +73,7 @@ class MarketLock:
                 time.sleep(0.5)
         self.f.seek(0)
         self.f.truncate()
-        self.f.write(json.dumps({"domain": "market", "owner": "load.py",
+        self.f.write(json.dumps({"domain": "market", "owner": self.owner,
                                   "pid": os.getpid(), "acquired_at": now_rfc3339()}))
         self.f.flush()
         return self
