@@ -37,6 +37,9 @@ if [ "$rc" = "0" ]; then
   "$PYTHON_BIN" tests/verify-test.py || { echo "FAILED: tests/verify-test.py"; exit 1; }
   # M1-5 reconcile/run_day 回归：C8 三项判据 + noop 防误报 + 调度器 C5→C8 串接（设计 §6/§7.1/§7.4）。
   "$PYTHON_BIN" tests/reconcile-test.py || { echo "FAILED: tests/reconcile-test.py"; exit 1; }
+  # M2-1 因子整段替换回归：§5.1 判定/§5.2 独立事务/T07 逐行回滚/T08 只读拒写/
+  # 一致率 100% + 100 只复权价抽检 + §5.4 熔断 + 幂等分支补同步。
+  "$PYTHON_BIN" tests/factor-swap-test.py || { echo "FAILED: tests/factor-swap-test.py"; exit 1; }
 fi
 
 case "$rc" in
