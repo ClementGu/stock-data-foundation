@@ -265,6 +265,45 @@ def main():
     check(man["kline"]["rows"] == 201 and set(man["kline"]["srcs"]) == {"tx", "tushare"},
           "manifest rows/srcs 按权威行")
 
+    print("§8 X 裁定收口：tx 权威不被覆盖 + 独立库 tushare 全链路（openclaw 00:08）")
+    import sqlite3
+    env_run = {"REPO_ROOT": root}
+    # 8a 独立库 A：tx 先落库，再重放含 tushare 行的 staged → tx 权威行不被覆盖
+    dbA = os.path.join(root, "data", "authA.db")
+    run_py("migrate.py", ["--db", dbA], env_run)
+    txA = [kline_row("sh", "600001", 10.1, 100000000, "tx")]
+    tsA = [kline_row("sh", "600001", 99.9, 999999999, "tushare")]  # 恶意值：若覆盖则暴露
+    stagedA = os.path.join(root, "staged", "2030-01-02")
+    os.makedirs(stagedA, exist_ok=True)
+    with open(os.path.join(stagedA, "kline.ndjson"), "w", encoding="utf-8") as f:
+        for r in txA + tsA:
+            f.write(json.dumps(r) + "\n")
+    MARKET_A = {"REPO_ROOT": root, "MARKET_DB": dbA}
+    rc, out = run_py("load.py", ["--date", "2030-01-02"], MARKET_A)
+    check(rc == 0, f"tx 先落库 rc=0: {out.strip()[-80:]}")
+    # tushare 同 key 行被 PK DO NOTHING 忽略，tx 权威行不被覆盖
+    conn = sqlite3.connect(dbA)
+    row = conn.execute("SELECT src, provider, close FROM daily_kline").fetchone()
+    conn.close()
+    check(row == ("tx", "tx", 10.1), "tushare 行不覆盖 tx 权威行（close 仍 10.1 非 99.9）")
+    # 8b 独立库 B：仅 tushare 行 → SELECT DISTINCT src,provider 含 tushare/tushare
+    dbB = os.path.join(root, "data", "authB.db")
+    run_py("migrate.py", ["--db", dbB], env_run)
+    stagedB = os.path.join(root, "staged", "2030-01-03")
+    os.makedirs(stagedB, exist_ok=True)
+    tsB = [kline_row("sh", "600001", 10.1, 100000000, "tushare")]
+    with open(os.path.join(stagedB, "kline.ndjson"), "w", encoding="utf-8") as f:
+        for r in tsB:
+            f.write(json.dumps(r) + "\n")
+    rc, out = run_py("load.py", ["--date", "2030-01-03"],
+                     {"REPO_ROOT": root, "MARKET_DB": dbB})
+    check(rc == 0, "独立库 tushare 全链路落库 rc=0")
+    conn = sqlite3.connect(dbB)
+    distinct = conn.execute("SELECT DISTINCT src, provider FROM daily_kline").fetchall()
+    conn.close()
+    check(("tushare", "tushare") in distinct,
+          f"SELECT DISTINCT src,provider 含 tushare/tushare（独立库演示）: {distinct}")
+
     srv.shutdown()
     print(f"\n{'ALL PASS' if not _fails else 'FAIL: ' + '; '.join(_fails)} ({len(_fails)} 失败)")
     return 0 if not _fails else 1
