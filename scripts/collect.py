@@ -11,9 +11,14 @@
        腾讯/新浪两域在云、Mac 两端全通。
   tdx  通达信 vipdoc（设计 §6 C1 的人工兜底路径）：不解析（解析在 normalize），
        仅校验 raw/<D>/vipdoc/**/lday/*.day 存在并登记清单。
+  tushare  TuShare Pro（M2-2 补充源，设计 §2.6-8 三元组）：纯 urllib POST，
+       daily(trade_date=) 一次拉全市场当日日线；adj_factor 同日复权因子只采集
+       落 raw/（复权重算属 M2-3，本源不碰 adj_price）。令牌只读 TUSHARE_TOKEN，
+       缺失 exit 2「环境不足」；后端 code≠0 原样报错误码，不伪造不静默。
 
 环境契约（设计 §2.7）：REPO_ROOT 环境变量，缺省用脚本定位的仓库根；
-TX_API_BASE / SINA_API_BASE / SINA_REFERER 环境变量可覆盖默认域名（openclaw 裁定②）。
+TX_API_BASE / SINA_API_BASE / SINA_REFERER / TUSHARE_API_BASE 环境变量可覆盖
+默认域名（openclaw 裁定②）。
 输出：raw/<D>/tx/kline.ndjson（一行一 JSON：market/code/name/date/OHLC/
 volume(股)/amount_cents(分)）+ run/<D>/c1_collect.json 状态。
 退出码：0 成功；1 失败；2 环境/配置不足。
@@ -34,12 +39,14 @@ SINA_LIST_URL = (os.environ.get("SINA_API_BASE",
                   "https://vip.stock.finance.sina.com.cn")
                  + "/quotes_service/api/"
                  "json_v2.php/Market_Center.getHQNodeData")
+TUSHARE_API_BASE = os.environ.get("TUSHARE_API_BASE", "https://api.tushare.pro")
 REQ_TIMEOUT = 30
 HTTP_UA = "Mozilla/5.0 (compatible; stock-collect/1.0)"
 SINA_REFERER = os.environ.get("SINA_REFERER", "https://finance.sina.com.cn")
 BATCH = 50          # qt.gtimg.cn 每请求品种数
 PAGE = 100          # 新浪清单每页品种数
 SLEEP = 0.3         # 请求间隔（免费接口限速保护）
+TS_MARKET = {"SH": "sh", "SZ": "sz", "BJ": "bj"}  # ts_code 后缀 → market
 
 
 def repo_root():
@@ -266,6 +273,131 @@ def cmd_tdx(cfg, args):
     return 0
 
 
+def ts_post(api_name, token, params, retries=3):
+    """TuShare Pro REST：POST JSON → (code, msg, data)。3 次重试（2s/5s 退避）。
+
+    data = {"fields": [...], "items": [[...], ...]}；网络全失败抛 RuntimeError。
+    code≠0（权限/积分不足）不在此抛，原样返回给调用方报出（禁止伪造）。
+    """
+    payload = json.dumps({"api_name": api_name, "token": token,
+                          "params": params, "fields": ""}).encode("utf-8")
+    last = None
+    for attempt in range(retries):
+        try:
+            req = urllib.request.Request(
+                TUSHARE_API_BASE, data=payload,
+                headers={"Content-Type": "application/json", "User-Agent": HTTP_UA})
+            with urllib.request.urlopen(req, timeout=REQ_TIMEOUT) as r:
+                resp = json.loads(r.read().decode("utf-8", "replace"))
+                return int(resp.get("code", -1)), resp.get("msg"), resp.get("data") or {}
+        except (urllib.error.URLError, urllib.error.HTTPError, OSError,
+                json.JSONDecodeError) as e:
+            last = e
+            if attempt < retries - 1:
+                time.sleep(2 * (attempt + 1))
+    raise RuntimeError(f"TuShare 请求失败（{retries} 次重试后）: {api_name} 最后错误: {last}")
+
+
+def ts_rows_to_kline(data, date, limit=None):
+    """daily 接口 data → 契约同构行（market/code/date/OHLC/volume 股/amount_cents 分）。
+
+    单位（派单 M2-2）：open/high/low/close 元；vol 手→股 ×100；
+    amount 千元→分 ×100000；trade_date YYYYMMDD → YYYY-MM-DD。
+    停牌行（接口不提供）天然缺行；vol/amount 空 → 拒采记 errors。
+    """
+    fields = data.get("fields") or []
+    items = data.get("items") or []
+    idx = {f: i for i, f in enumerate(fields)}
+    need = ("ts_code", "trade_date", "open", "high", "low", "close", "vol", "amount")
+    for f in need:
+        if f not in idx:
+            return [], [f"后端响应缺字段 {f}（fields={fields}）"]
+    rows, errors = [], []
+    ymd = date.replace("-", "")
+    if limit:
+        items = items[:limit]
+    for it in items:
+        try:
+            m = re.fullmatch(r"([0-9]{6})\.(SH|SZ|BJ)", str(it[idx["ts_code"]]).upper())
+            if not m:
+                errors.append(f"ts_code 非法: {it[idx['ts_code']]}")
+                continue
+            code, suf = m.group(1), m.group(2)
+            if str(it[idx["trade_date"]]) != ymd:
+                errors.append(f"{code}: trade_date {it[idx['trade_date']]} != {date}")
+                continue
+            o, h = float(it[idx["open"]]), float(it[idx["high"]])
+            low, c = float(it[idx["low"]]), float(it[idx["close"]])
+            if not (o > 0 and h > 0 and low > 0 and c > 0):
+                continue  # 停牌/占位 0 值行：不采不误报
+            rows.append({
+                "market": TS_MARKET[suf], "code": code, "date": date,
+                "open": o, "high": h, "low": low, "close": c,
+                "volume": int(round(float(it[idx["vol"]]) * 100)),        # 手 → 股
+                "amount_cents": int(round(float(it[idx["amount"]]) * 100000)),  # 千元 → 分
+            })
+        except (ValueError, TypeError, IndexError) as e:
+            errors.append(f"{it[idx['ts_code']]}: 解析失败 {e}")
+    return rows, errors
+
+
+def cmd_tushare(cfg, args):
+    date = args.date
+    token = os.environ.get("TUSHARE_TOKEN")
+    if not token:
+        print("FAIL 环境不足：未设置 TUSHARE_TOKEN（TuShare Pro 令牌，注册 "
+              "tushare.pro 获取；按派单 M2-2 缺令牌必须 exit 2，不静默不空跑）")
+        return 2
+    ymd = date.replace("-", "")
+    raw_dir = os.path.join(cfg["root"], "raw", date, "tushare")
+    os.makedirs(raw_dir, exist_ok=True)
+    t0 = time.time()
+    # ① daily 全市场当日行（一次请求；接口说明：交易日 15-16 点入库）
+    code, msg, data = ts_post("daily", token, {"trade_date": ymd})
+    if code != 0:
+        print(f"FAIL TuShare daily 后端错误 code={code} msg={msg}（权限/积分不足按"
+              f"派单原样报出，不伪造数据）")
+        return 1
+    rows, errors = ts_rows_to_kline(data, date, limit=args.limit)
+    out_file = os.path.join(raw_dir, "kline.ndjson")
+    with open(out_file, "w", encoding="utf-8") as f:
+        for r in rows:
+            f.write(json.dumps(r, ensure_ascii=False) + "\n")
+    # ② adj_factor 当日全市场复权因子（只采集落 raw/，重算属 M2-3）
+    time.sleep(SLEEP)
+    af_code, af_msg, af_data = ts_post("adj_factor", token, {"trade_date": ymd})
+    af_file = os.path.join(raw_dir, "adj_factor.ndjson")
+    af_rows = 0
+    if af_code != 0:
+        # daily 已成功先落盘；adj_factor 权限不足（2000 积分起）原样报错退出
+        print(f"WARN TuShare adj_factor 后端错误 code={af_code} msg={af_msg}"
+              f"（只采集失败：按派单原样报出，不伪造；复权重算属 M2-3）")
+    else:
+        af_idx = {f: i for i, f in enumerate(af_data.get("fields") or [])}
+        with open(af_file, "w", encoding="utf-8") as f:
+            for it in af_data.get("items") or []:
+                f.write(json.dumps({
+                    "ts_code": it[af_idx["ts_code"]],
+                    "trade_date": it[af_idx["trade_date"]],
+                    "adj_factor": it[af_idx["adj_factor"]],
+                }, ensure_ascii=False) + "\n")
+                af_rows += 1
+    dt = time.time() - t0
+    write_stage_status(cfg, date, "c1_collect", {
+        "src": "tushare", "status": "ok" if rows else "empty",
+        "duration_ms": int(dt * 1000), "rows": len(rows),
+        "errors": len(errors), "adj_factor_rows": af_rows,
+        "adj_factor_status": "ok" if af_code == 0 else f"backend_error:{af_code}",
+        "out": rel(cfg, out_file),
+    })
+    print(f"OK src=tushare date={date} rows={len(rows)} errors={len(errors)} "
+          f"adj_factor={af_rows}{'(backend_error)' if af_code != 0 else ''} "
+          f"time={dt:.1f}s out={rel(cfg, out_file)}")
+    if errors:
+        print(f"WARN {len(errors)} 条拒采：{errors[:5]}{'…' if len(errors) > 5 else ''}")
+    return 0 if rows else 1
+
+
 def rel(cfg, path):
     return os.path.relpath(path, cfg["root"])
 
@@ -280,18 +412,23 @@ def write_stage_status(cfg, date, stage, payload):
 def main():
     p = argparse.ArgumentParser(description="C1 拉取：当日行情 → raw/<D>/")
     p.add_argument("--date", required=True, help="交易日 YYYY-MM-DD")
-    p.add_argument("--src", choices=["tx", "tdx"], default="tx",
-                   help="数据源：tx=腾讯免费行情（默认）/ tdx=本地 vipdoc")
+    p.add_argument("--src", choices=["tx", "tdx", "tushare"], default="tx",
+                   help="数据源：tx=腾讯免费行情（默认）/ tdx=本地 vipdoc / "
+                        "tushare=TuShare Pro 补充源（M2-2）")
     p.add_argument("--codes", default=None,
                    help="品种清单文件（每行一个，如 sh600519；tx 源用；缺省=全市场）")
-    p.add_argument("--limit", type=int, default=None, help="全市场模式下限制品种数（冒烟用）")
+    p.add_argument("--limit", type=int, default=None, help="全市场模式下限制品种数（冒烟用；tushare=截取响应前 N 行）")
     args = p.parse_args()
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", args.date):
         print("FAIL --date 须为 YYYY-MM-DD")
         return 1
     cfg = {"root": repo_root()}
     try:
-        return cmd_tx(cfg, args) if args.src == "tx" else cmd_tdx(cfg, args)
+        if args.src == "tx":
+            return cmd_tx(cfg, args)
+        if args.src == "tushare":
+            return cmd_tushare(cfg, args)
+        return cmd_tdx(cfg, args)
     except RuntimeError as e:
         print(f"FAIL {e}")
         return 1
