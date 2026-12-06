@@ -43,6 +43,9 @@ if [ "$rc" = "0" ]; then
   # M2-2 补充源回归：TuShare 采集负例（缺 token exit 2 / 后端错误原样报）+
   # normalizer 版本化 + 双源比对不误杀（close 0.5% / amount 0.05% B10）+ 权威行出包。
   "$PYTHON_BIN" tests/sup-source-test.py || { echo "FAILED: tests/sup-source-test.py"; exit 1; }
+  # M2-3 复权重算回归：--since=因子变更生效日（hfq 只重算 date>=D、qfq 整段）+
+  # T07 扩展（断电/磁盘满/因子新价格旧显式标记）+ §5.4 熔断复用。
+  "$PYTHON_BIN" tests/recompute-test.py || { echo "FAILED: tests/recompute-test.py"; exit 1; }
 fi
 
 case "$rc" in
