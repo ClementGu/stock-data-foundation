@@ -16,7 +16,8 @@
   9 apply ×3 幂等：行数/内容不变、sync_applied 恰 1 行、后两次跳过
  10 apply 前置 verify 不过 → 拒收不动库
  11 T06 apply 异常 → ROLLBACK 回应用前状态（kline 不落、sync_applied 空）
- 12 因子留桩：包带 factor → apply 拒绝（不部分应用，M2 接独立事务）
+ 12 因子整段替换（M2-1）：包带 factor → apply 应用 + 替换（M1 拒绝桩已替换；
+    替换细节/原子性/抽检在 tests/factor-swap-test.py）
 
 不硬编码主机路径；临时目录走 tempfile。退出码：0 全过；1 任一失败。
 """
@@ -398,7 +399,7 @@ def main():
     check(n == 0 and sa == 0, "kline 零落库、sync_applied 空（回到应用前状态）")
     shutil.rmtree(tmp, ignore_errors=True)
 
-    print("== 12 因子留桩（M2）==")
+    print("== 12 因子整段替换（M2-1 已实现，M1 拒绝桩已替换）==")
     tmp, _ = setup_case(clean_rows(20))
     fac = os.path.join(tmp, "staged", DATE, "factor.ndjson")
     with open(fac, "w", encoding="utf-8") as f:
@@ -412,10 +413,15 @@ def main():
     rc, out = run_script(tmp, "verify.py")
     check(rc == 0, "带 factor 包 verify 过（R-3e 版本连续无回退）")
     rc, out = run_script(tmp, "apply.py")
-    check(rc == 1 and "留桩" in out and "拒绝应用" in out,
-          "包带 factor → apply 拒绝（不部分应用，M2 接独立事务）")
+    # M2-1：原「留桩拒绝」断言随桩替换同步更新为应用+替换（PR 注明）；
+    # 替换细节/原子性/抽检在 tests/factor-swap-test.py 全覆盖
+    check(rc == 0 and "因子整段替换 1/1" in out,
+          "包带 factor → apply 应用 + 因子整段替换（独立事务，非部分应用）")
+    fv = db_query(tmp, "SELECT last_exdate FROM factor_version "
+                        "WHERE market='sh' AND code='600000'")[0][0]
+    check(fv == DATE, "factor_version.last_exdate=包版本（一致即同步）")
     sa = db_query(tmp, "SELECT COUNT(*) FROM sync_applied")[0][0]
-    check(sa == 0, "拒因子包 → sync_applied 零写入")
+    check(sa == 1, "因子包应用 → sync_applied 恰 1 行")
     shutil.rmtree(tmp, ignore_errors=True)
 
     if _fails:
