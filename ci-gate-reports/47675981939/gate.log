@@ -1,0 +1,130 @@
+▸ base=main
+open-code-review v1.14.3 (f6379f71) linux/amd64
+built at: 2026-11-24T08:10:10Z
+https://github.com/alibaba/open-code-review
+▸ 判定脚本来自 origin/main
+▸ provider=deepseek model=deepseek-reasoner（key 由环境变量注入）
+▸ mode=review --from origin/main
+[ocr] 2 file(s) changed, reviewing 2 in /home/runner/work/stock-data-foundation/stock-data-foundation
+[ocr] estimated cost: ~2 file(s), est. 75K input + 11K output ≈ 86K total tokens (rough; agent tool-use inflates this — actual reported after run)
+[ocr] token budget: 2.5M (dispatch stops once exceeded)
+[ocr] Skipping LLM grouping for 2 file(s), 252 changed line(s) — reviewing per file
+[ocr] Plan completed for group "scripts/normalize.py"
+[ocr]   ▶ file_read file_path=scripts/normalize.py start_line=1 end_line=160
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=280 file_path=scripts/normalize.py start_line=160
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=kline_tushare
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=kline\.ndjson file_patterns=[*.py] use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=scripts/load.py start_line=80 end_line=150
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/pack.py start_line=120 end_line=175
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read_diff path_array=[scripts/collect.py]
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ file_read file_path=scripts/load.py start_line=150 end_line=172
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/run_day.py start_line=1 end_line=130
+[ocr]   ✔ file_read (2ms)
+[ocr] Plan completed for group "scripts/collect.py"
+[ocr]   ▶ file_read file_path=scripts/collect.py start_line=1 end_line=120
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=300 file_path=scripts/collect.py start_line=120
+[ocr]   ✔ file_read (1ms)
+[ocr]   ▶ file_read file_path=scripts/collect.py start_line=300 end_line=439
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read_diff path_array=[scripts/normalize.py]
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ file_read file_path=scripts/normalize.py start_line=60 end_line=145
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ file_read file_path=scripts/normalize.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read_diff path_array=[scripts/collect.py]
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ code_search search_text=kline.ndjson
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_find query_name=scripts
+[ocr]   ✔ file_find (1ms)
+[ocr]   ▶ code_search search_text=kline_tushare
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=normalizer_version
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=scripts/load.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ code_search use_perl_regexp=true search_text=set\(r\.keys|keys\(\)|_REQUIRED|allowed|字段
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_find query_name=field_contract
+[ocr]   ✔ file_find (1ms)
+[ocr]   ▶ file_read file_path=contracts/market/field_contract.yaml
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/pack.py start_line=120 end_line=230
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=260 file_path=scripts/verify.py start_line=80
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/collect.py start_line=1 end_line=120
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read_diff path_array=[scripts/normalize.py]
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ file_read file_path=scripts/collect.py start_line=200 end_line=439
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=normalize file_patterns=[tests/]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=tests/m1-test.py start_line=60 end_line=240
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=field_contract
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=staged
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ code_search search_text=adj_factor
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=c1_collect
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=normalizer_version|M2-2 use_perl_regexp=true
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read start_line=120 end_line=200 file_path=scripts/collect.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/run_day.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/normalize.py start_line=80 end_line=120
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=unknown|extra|allowed|schema_version|normalizer file_patterns=[scripts/apply.py] use_perl_regexp=true
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=scripts/pack.py start_line=30 end_line=120
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=listdir|glob|scandir file_patterns=[scripts/] use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ file_read file_path=docs/design-v5.md start_line=255 end_line=300
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=200 file_path=scripts/reconcile.py start_line=1
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search file_patterns=[tests/] use_perl_regexp=true search_text=\.keys\(\)|set\(r\)|sorted\(r
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=scripts/selfcheck.py start_line=110 end_line=175
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search file_patterns=[contracts/ migrations/] search_text=normalizer
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] Results written to ocr-report.json
+▸ 豁免名单取自 origin/main（PR 改不动它）
+────────────────────────────────────────────────────────
+status=complete  files_reviewed=2  comments=7
+severity: low=2, medium=5
+tokens=1185434  elapsed=2m14s
+
+✓ 通过：2 个文件审过，critical,high 级别 0 条。
+  注意口径：这只说明「ocr 没报严重问题」，不等于代码合格——
+  官方承认其大 PR 召回低于通用 agent，是拿召回换精度。
+verdict=pass
+coverage=2
+blocked=0
+────────────────────────────────────────────────────────
+门禁结论：exit 0
