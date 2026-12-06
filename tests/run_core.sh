@@ -32,6 +32,9 @@ if [ "$rc" = "0" ]; then
     fi
   fi
   "$PYTHON_BIN" tests/pack-test.py || { echo "FAILED: tests/pack-test.py"; exit 1; }
+  # M1-4 verify/apply 回归：第2/3关 + apply 单事务幂等/回滚（设计 §4/§3.4）。
+  # 同一 PYTHON_BIN 机制（≥3.14 才有 stdlib compression.zstd）。
+  "$PYTHON_BIN" tests/verify-test.py || { echo "FAILED: tests/verify-test.py"; exit 1; }
 fi
 
 case "$rc" in
