@@ -348,9 +348,26 @@ def main():
     check(c7.get("rows") == 6, "c7 rows=6")
     c8 = read_json(os.path.join(run_dir, "c8_reconcile.json"))
     check(c8.get("verify") == "差额=0", "c8 verify=差额=0")
+    # openclaw 硬约束②：stage.json 记 mode=inbox_check（与将来 relay_pull 区分）
+    c5 = read_json(os.path.join(run_dir, "c5_transfer.json"))
+    check(c5.get("mode") == "inbox_check",
+          "c5 stage.json 记 mode=inbox_check（openclaw 硬约束②）")
     n = sqlite3.connect(os.path.join(tmp, "data", "market.db")).execute(
         "SELECT COUNT(*) FROM daily_kline WHERE date = ?", (DATE,)).fetchone()[0]
     check(n == 6, "全链后库内当日 6 行（C7 实际应用）")
+    shutil.rmtree(tmp, ignore_errors=True)
+
+    print("== 10a run_day C5 缺包失败（openclaw 硬约束①）==")
+    tmp = setup_case(clean_rows(6))
+    os.remove(os.path.join(tmp, "inbox", DATE, "manifest.json"))  # 缺包
+    rc, out = runday(tmp)
+    check(rc == 1 and "c5_transfer" in out and "即停" in out,
+          "C5 缺包 → exit 1 即停（不静默跳过）")
+    sj = read_json(os.path.join(tmp, "run", DATE, "c5_transfer.json"))
+    check(sj.get("status") == "fail" and sj.get("mode") == "inbox_check",
+          "c5 stage.json status=fail + mode=inbox_check")
+    check(not os.path.isfile(os.path.join(tmp, "run", DATE, "c6_verify.json")),
+          "C5 失败 → C6 不执行")
     shutil.rmtree(tmp, ignore_errors=True)
 
     print("== 10 run_day C6 失败即停 ==")

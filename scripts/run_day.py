@@ -83,20 +83,23 @@ def is_trading_day(db_path, date):
 
 
 def stage_c5(root, date):
-    """C5 本地段：inbox 收包检查（M2 接 Gitee 中继 pull_pkg.py 后替换）。"""
+    """C5 本地段：inbox 收包检查（M2 接 Gitee 中继 pull_pkg.py 后替换 relay_pull）。"""
     pkg_dir = os.environ.get("PKG_DIR", os.path.join(root, "inbox", date))
     required = ("manifest.json", "kline.ndjson.zst")
     missing = [n for n in required if not os.path.isfile(os.path.join(pkg_dir, n))]
     if missing:
-        return False, {"detail": f"收包不完整: 缺 {missing}（pkg={pkg_dir}）"}
+        return False, {"mode": "inbox_check",
+                       "detail": f"收包不完整: 缺 {missing}（pkg={pkg_dir}）"}
     # manifest 里声明的文件逐一在位（半成品包不往下走）
     with open(os.path.join(pkg_dir, "manifest.json"), encoding="utf-8") as f:
         mf = json.load(f)
     files = mf.get("files") or {}
     absent = [n for n in files if not os.path.isfile(os.path.join(pkg_dir, n))]
     if absent:
-        return False, {"detail": f"manifest 声明文件缺失: {absent}"}
-    return True, {"detail": f"收包完整（{sorted(files)}，M2 接 Gitee 中继）",
+        return False, {"mode": "inbox_check",
+                       "detail": f"manifest 声明文件缺失: {absent}"}
+    return True, {"mode": "inbox_check",
+                  "detail": f"收包完整（{sorted(files)}，M2 接 Gitee 中继）",
                   "verify": mf.get("sign", "")[:12]}
 
 
