@@ -1,0 +1,185 @@
+▸ base=main
+open-code-review v1.14.3 (f6379f71) linux/amd64
+built at: 2026-11-24T08:10:10Z
+https://github.com/alibaba/open-code-review
+▸ 判定脚本来自 origin/main
+▸ provider=deepseek model=deepseek-reasoner（key 由环境变量注入）
+▸ mode=review --from origin/main
+[ocr] 5 file(s) changed, reviewing 5 in /home/runner/work/stock-data-foundation/stock-data-foundation
+[ocr] estimated cost: ~5 file(s), est. 205K input + 26K output ≈ 231K total tokens (rough; agent tool-use inflates this — actual reported after run)
+[ocr] token budget: 2.5M (dispatch stops once exceeded)
+[ocr] Plan completed for group "scripts/verify.py,tests/run_core.sh,tests/verify-test.py"
+[ocr]   ▶ file_read file_path=scripts/pack.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/verify.py start_line=120 end_line=260
+[ocr]   ✔ file_read (1ms)
+[ocr]   ▶ file_read file_path=scripts/apply.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/verify.py start_line=260 end_line=375
+[ocr]   ✔ file_read (1ms)
+[ocr] Plan completed for group "scripts/apply.py,scripts/load.py"
+[ocr]   ▶ file_read file_path=scripts/verify.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/migrate.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=factor_version file_patterns=[scripts/migrate.py]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ code_search search_text=CREATE TABLE IF NOT EXISTS factor_version
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read start_line=1 end_line=40 file_path=migrations/0002_derived.sql
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read file_path=scripts/verify.py start_line=1 end_line=120
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/load.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/pack.py
+[ocr]   ✔ file_read (1ms)
+[ocr]   ▶ file_find query_name=migrations/
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search search_text=sync_applied
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=migrations/0001_init.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=migrations/0004_restatement.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=migrations/0005_sync_applied.sql
+[ocr]   ✔ file_read (1ms)
+[ocr]   ▶ file_read end_line=431 file_path=tests/verify-test.py start_line=280
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=migrations/0001_core.sql
+[ocr]   ✘ file_read failed: file "migrations/0001_core.sql" not found: git show 060082ebe40b49831b2de8340a3860016fcd6fa5:migrations/0001_core.sql: exit status 128: fatal: path 'migrations/0001_core.sql' does not exist in '060082ebe40b49831b2de8340a3860016fcd6fa5'
+
+[ocr]   ▶ code_search search_text=restatement file_patterns=[migrations/*.sql]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=migrations/0004_restatement.sql start_line=1 end_line=25
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=migrations/0001_init.sql start_line=1 end_line=80
+[ocr]   ✔ file_read (1ms)
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=c7_apply
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=apply.py file_patterns=[tests/ docs/ *.md *.sh]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ code_search search_text=MarketLock
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=owner file_patterns=[tests/ scripts/]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=tests/verify-test.py start_line=1 end_line=160
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read_diff
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ file_read start_line=295 end_line=340 file_path=docs/design-v5.md
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=flake8|ruff|pylint|py_compile
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=migrations/0002_derived.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=inbox
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=PKG_DIR
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read start_line=240 end_line=290 file_path=docs/design-v5.md
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=applied/&lt;
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=applied file_patterns=[docs/design-v5.md]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=scripts/apply.py start_line=80 end_line=173
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ code_search search_text=M1-4
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=T06 file_patterns=[docs/design-v5.md]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=T04|T05|T14 file_patterns=[docs/design-v5.md] use_perl_regexp=true
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=scripts/pack.py
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read file_path=scripts/apply.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ file_read file_path=scripts/migrate.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/load.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=migrations
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=migrations/0001_init.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=migrations/0002_derived.sql
+[ocr]   ✔ file_read (1ms)
+[ocr]   ▶ file_read file_path=migrations/0004_restatement.sql
+[ocr]   ✔ file_read (1ms)
+[ocr]   ▶ file_read file_path=migrations/0005_sync_applied.sql
+[ocr]   ✔ file_read (1ms)
+[ocr]   ▶ file_read file_path=scripts/verify.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/load.py
+[ocr]   ✔ file_read (1ms)
+[ocr]   ▶ file_read file_path=scripts/migrate.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=sync_applied
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=CREATE TABLE IF NOT EXISTS restatement
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=migrations/0005_sync_applied.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=migrations/0004_restatement.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=migrations/0001_daily_kline.sql
+[ocr]   ✘ file_read failed: file "migrations/0001_daily_kline.sql" not found: git show 060082ebe40b49831b2de8340a3860016fcd6fa5:migrations/0001_daily_kline.sql: exit status 128: fatal: path 'migrations/0001_daily_kline.sql' does not exist in '060082ebe40b49831b2de8340a3860016fcd6fa5'
+
+[ocr]   ▶ file_read file_path=tests/verify-test.py start_line=300 end_line=431
+[ocr]   ✔ file_read (1ms)
+[ocr]   ▶ file_find query_name=migrations/
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=migrations/0001_init.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=old_value file_patterns=[docs/design-v5.md contracts/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read end_line=340 file_path=docs/design-v5.md start_line=280
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/pack.py start_line=1 end_line=90
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read start_line=390 end_line=420 file_path=docs/design-v5.md
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read_diff path_array=[tests/run_core.sh]
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ file_read start_line=1 end_line=150 file_path=tests/verify-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/pack.py start_line=90 end_line=200
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read start_line=200 end_line=283 file_path=scripts/pack.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=pkg_dir file_patterns=[scripts/verify.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=def verify_package file_patterns=[scripts/verify.py]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ code_search search_text=MarketLock(
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] Results written to ocr-report.json
+▸ 豁免名单取自 origin/main（PR 改不动它）
+────────────────────────────────────────────────────────
+status=complete  files_reviewed=5  comments=13
+severity: low=6, medium=7
+tokens=2429905  elapsed=6m2s
+
+✓ 通过：5 个文件审过，critical,high 级别 0 条。
+  注意口径：这只说明「ocr 没报严重问题」，不等于代码合格——
+  官方承认其大 PR 召回低于通用 agent，是拿召回换精度。
+verdict=pass
+coverage=5
+blocked=0
+────────────────────────────────────────────────────────
+门禁结论：exit 0
