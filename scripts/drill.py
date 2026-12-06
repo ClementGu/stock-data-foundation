@@ -3,6 +3,7 @@
 """恢复演练（M3-3，WBS 第 50 行，设计 §8）。
 
   python3 scripts/drill.py [--backup <file>] [--date <D>] [--out <dir>]
+                          [--restore-to <file>] [--compare live|none]
 
 做四件事并把结果落盘：
   1. 把指定快照复制到临时恢复目录（**不覆盖任何业务库**，演练只读快照）；
@@ -14,6 +15,11 @@
 
 判定：integrity=ok 且 row_count_delta=0 且 key_agg_delta=0 → passed=true（exit 0）；
 任一不满足 → passed=false（exit 1），不自动修、不覆盖源库。
+
+**对比基准**：默认 `--compare live`，与**演练时刻**的业务库逐表比行数与关键聚合——
+这正是「当天备份后立即演练」的场景（C9 之后接 M3-3）。若演练的是历史快照，
+业务库早已前进，行数差属正常，请用 `--compare none`：此时只判定
+`integrity_check`（快照自身可恢复性），delta 仅作信息记录、不参与 passed。
 
 环境契约（§2.7）：REPO_ROOT / MARKET_DB / BACKUP_DIR / DRILL_DIR /
 DRILL_OPERATOR_APPID（缺省取 CLOUD_OWNER_APPID），不写死路径。
@@ -97,6 +103,8 @@ def main():
     ap.add_argument("--backup", default="")
     ap.add_argument("--date", default="")
     ap.add_argument("--out", default="")
+    ap.add_argument("--restore-to", default="")
+    ap.add_argument("--compare", choices=("live", "none"), default="live")
     args = ap.parse_args()
 
     src_db = market_db_path()
@@ -109,11 +117,17 @@ def main():
         return 2
 
     date = args.date or os.path.basename(backup).replace("market-", "").replace(".db", "")
-    restore_root = args.out or os.environ.get("DRILL_DIR") or tempfile.mkdtemp(prefix="drill-")
-    os.makedirs(restore_root, exist_ok=True)
-    restored = os.path.join(restore_root, "restored-%s.db" % date)
+    if args.restore_to:
+        restored = args.restore_to
+        os.makedirs(os.path.dirname(os.path.abspath(restored)) or ".", exist_ok=True)
+    else:
+        restore_root = (args.out or os.environ.get("DRILL_DIR")
+                        or tempfile.mkdtemp(prefix="drill-"))
+        os.makedirs(restore_root, exist_ok=True)
+        restored = os.path.join(restore_root, "restored-%s.db" % date)
+    # 硬闸门：恢复目标绝不能是业务库本身（演练不得覆盖源库）
     if os.path.abspath(restored) == os.path.abspath(src_db):
-        print("拒绝：恢复目标与源库相同（演练不得覆盖业务库）")
+        print("拒绝：恢复目标与源库相同（演练不得覆盖业务库，--restore-to 指向了 MARKET_DB）")
         return 2
     shutil.copyfile(backup, restored)
     print("▸ 恢复副本: %s → %s" % (os.path.basename(backup), restored))
@@ -136,10 +150,15 @@ def main():
         rc_conn.close()
         bus_conn.close()
 
-    passed = (itg == "ok" and delta == 0 and agg_delta == 0)
+    if args.compare == "none":
+        # 历史快照：业务库已前进，delta 只作信息；判定只看快照可恢复性
+        passed = (itg == "ok")
+    else:
+        passed = (itg == "ok" and delta == 0 and agg_delta == 0)
     result = {
         "drill_date": date,
         "source_backup": os.path.basename(backup),
+        "compare": args.compare,
         "integrity": itg,
         "row_count_delta": delta,
         "key_agg_delta": agg_delta,

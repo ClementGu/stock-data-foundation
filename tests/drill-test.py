@@ -117,15 +117,40 @@ def main():
     check(src_rows == 5, "源库未被演练改动（仍 5 行）")
     shutil.rmtree(tmp, ignore_errors=True)
 
-    print("== 3 拒绝覆盖源库 ==")
+    print("== 3 拒绝覆盖源库（--restore-to 指向业务库）==")
     tmp = tempfile.mkdtemp(prefix="drilltest-")
     setup(tmp)
     bdir = os.path.join(tmp, "backup")
     run(tmp, "backup.py", extra={"BACKUP_DIR": bdir}, args=["--snap", "market"])
+    src = os.path.join(tmp, "data", "market.db")
+    before = open(src, "rb").read()
     rc, out = run(tmp, "drill.py", extra={"BACKUP_DIR": bdir},
-                  args=["--out", os.path.join(tmp, "data")])
-    check(rc in (0, 2), "演练不写业务库目录（exit=%d）" % rc)
-    check(os.path.isfile(os.path.join(tmp, "data", "market.db")), "源库仍在原位")
+                  args=["--restore-to", src])
+    check(rc == 2, "恢复目标==源库 → exit 2（真走到拒绝分支）")
+    check("拒绝" in out, "输出含拒绝文案")
+    check(open(src, "rb").read() == before, "源库逐字节未被覆盖")
+    shutil.rmtree(tmp, ignore_errors=True)
+
+    print("== 3b 历史快照 --compare none（只看可恢复性）==")
+    tmp = tempfile.mkdtemp(prefix="drilltest-")
+    setup(tmp)
+    bdir = os.path.join(tmp, "backup")
+    run(tmp, "backup.py", extra={"BACKUP_DIR": bdir}, args=["--snap", "market"])
+    # 业务库前进一行，模拟"历史快照 vs 当前库"必然有差
+    conn = sqlite3.connect(os.path.join(tmp, "data", "market.db"))
+    conn.execute("INSERT OR REPLACE INTO daily_kline "
+                 "(market, code, date, open, high, low, close, volume, amount_cents, "
+                 " src, provider, as_of, ingested_at) VALUES "
+                 "('sh','600099',?,10.0,10.2,9.8,10.1,100,101099,'tx','tx',NULL,"
+                 "'2026-12-04T18:00:00+08:00')", (DATE,))
+    conn.commit()
+    conn.close()
+    rc, out = run(tmp, "drill.py", extra={"BACKUP_DIR": bdir},
+                  args=["--date", DATE, "--compare", "none"])
+    check(rc == 0, "--compare none：行数有差仍 exit 0（integrity 决定）")
+    d = json.load(open(os.path.join(tmp, "run", DATE, "drill.json"), encoding="utf-8"))
+    check(d.get("integrity") == "ok" and d.get("compare") == "none", "drill.json 记 compare=none")
+    check(d.get("row_count_delta") == 1, "delta 仅作信息记录（1）")
     shutil.rmtree(tmp, ignore_errors=True)
 
     print("== 4 找不到快照 ==")
