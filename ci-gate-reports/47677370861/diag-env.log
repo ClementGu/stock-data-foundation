@@ -1,0 +1,19 @@
+which=NONE
+--- ls -l  ---
+ls: cannot access '': No such file or directory
+--- readlink -f ---
+/home/runner/work/stock-data-foundation/stock-data-foundation
+--- head -3 target ---
+head: error reading '/home/runner/work/stock-data-foundation/stock-data-foundation': Is a directory
+--- ocr --version ---
+/home/runner/work/_temp/19bfd151-4e03-4370-a7a8-361264b00504.sh: line 17: ocr: command not found
+rc=127
+--- npm ls -g ---
+/opt/hostedtoolcache/node/22.23.5/x64/lib
+├── corepack@0.36.0
+└── npm@10.9.9
+
+--- pkg bin/ ---
+ls: cannot access '/opt/hostedtoolcache/node/22.23.5/x64/lib/node_modules/@alibaba-group/open-code-review/bin': No such file or directory
+--- pkg 下可执行 ---
+--- 平台二进制候选 ---
