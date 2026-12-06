@@ -1,0 +1,173 @@
+▸ base=main
+open-code-review v1.14.3 (f6379f71) linux/amd64
+built at: 2026-11-24T08:10:10Z
+https://github.com/alibaba/open-code-review
+▸ 判定脚本来自 origin/main
+▸ provider=deepseek model=deepseek-reasoner（key 由环境变量注入）
+▸ mode=review --from origin/main
+[ocr] 3 file(s) changed, reviewing 3 in /home/runner/work/stock-data-foundation/stock-data-foundation
+[ocr] estimated cost: ~3 file(s), est. 123K input + 16K output ≈ 139K total tokens (rough; agent tool-use inflates this — actual reported after run)
+[ocr] token budget: 5.0M (dispatch stops once exceeded)
+[ocr] Skipping LLM grouping for 3 file(s), 549 changed line(s) — reviewing per file
+[ocr] Skipping plan phase for group "tests/run_core.sh" (1 file(s), max 3 lines, total 3 lines)
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/recompute-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=RECOMPUTE_CRASH_AT
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_find query_name=scripts/recompute.py
+[ocr]   ✔ file_find (2ms)
+[ocr] Round 1/2 added no new findings for group "tests/run_core.sh"; stopping early
+[ocr] Plan completed for group "scripts/recompute.py"
+[ocr]   ▶ code_search search_text=CREATE TABLE adj_price
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=scripts/apply.py start_line=60 end_line=300
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=adj_price
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=migrations/0002_derived.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=CREATE TABLE IF NOT EXISTS daily_kline
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read file_path=scripts/recompute.py start_line=28 end_line=160
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read start_line=1 end_line=40 file_path=migrations/0001_init.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/recompute-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr] Plan completed for group "tests/recompute-test.py"
+[ocr]   ▶ code_search search_text=MarketLock
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=RECOMPUTE_|recompute.py
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=scripts/recompute.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read_diff path_array=[scripts/recompute.py tests/run_core.sh]
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ code_search search_text=market.lock
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read end_line=120 file_path=scripts/load.py start_line=40
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=重算|§5.4 file_patterns=[docs/design-v5.md]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=scripts/run_day.py start_line=1 end_line=80
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search file_patterns=[docs/design-v5.md] search_text=熔断
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search file_patterns=[scripts/apply.py] search_text=factor_price_inconsistent
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ code_search file_patterns=[docs/design-v5.md] search_text=5\.4 use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=docs/design-v5.md start_line=380 end_line=440
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ code_search file_patterns=[scripts/apply.py] use_perl_regexp=true
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read file_path=scripts/apply.py start_line=70 end_line=100
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/apply.py start_line=225 end_line=255
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=_swap_state_path file_patterns=[scripts/apply.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read end_line=200 file_path=scripts/apply.py start_line=190
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search file_patterns=[scripts/normalize.py] search_text=close
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search file_patterns=[scripts/verify.py] search_text=close
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ file_read file_path=scripts/migrate.py end_line=60 start_line=1
+[ocr]   ✔ file_read (2ms)
+[ocr] No tool calls parsed for scripts/recompute.py, retrying...
+[ocr]   ▶ file_read file_path=scripts/apply.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/recompute.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=adj_price file_patterns=[scripts/migrate.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=trade_calendar file_patterns=[scripts/migrate.py]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ code_search search_text=CREATE TABLE adj_price
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=CREATE TABLE trade_calendar
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_find query_name=migrate
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search search_text=adj_price file_patterns=[*.sql *.py *.md]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=migrations/0002_derived.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/recompute-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ file_find query_name=M2-3
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search search_text=--tables
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read file_path=scripts/recompute.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/recompute-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search file_patterns=[scripts/apply.py] use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search file_patterns=[scripts/migrate.py] use_perl_regexp=true
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=scripts/apply.py start_line=70 end_line=100
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/apply.py start_line=185 end_line=260
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/migrate.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read_diff path_array=[tests/run_core.sh]
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ code_search search_text=is_trading_day file_patterns=[scripts/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=CREATE TABLE file_patterns=[migrations/*.sql]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=recompute file_patterns=[scripts/ *.md tests/]
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read file_path=migrations/0001_init.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=migrations/0002_derived.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=M2-3 file_patterns=[*.md]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_find query_name=docs/
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search search_text=apply.py file_patterns=[scripts/ *.md tests/run_core.sh]
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read file_path=scripts/run_day.py start_line=1 end_line=200
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ code_search search_text=T15 file_patterns=[docs/design-v5.md]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=2.6 file_patterns=[docs/design-v5.md]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ code_search search_text=close REAL file_patterns=[migrations/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=daily_kline file_patterns=[migrations/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=migrations/0001_init.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] Results written to ocr-report.json
+▸ 豁免名单取自 origin/main（PR 改不动它）
+────────────────────────────────────────────────────────
+status=complete  files_reviewed=3  comments=7
+severity: low=4, medium=3
+tokens=1633368  elapsed=4m7s
+
+✓ 通过：3 个文件审过，critical,high 级别 0 条。
+  注意口径：这只说明「ocr 没报严重问题」，不等于代码合格——
+  官方承认其大 PR 召回低于通用 agent，是拿召回换精度。
+verdict=pass
+coverage=3
+blocked=0
+────────────────────────────────────────────────────────
+门禁结论：exit 0
