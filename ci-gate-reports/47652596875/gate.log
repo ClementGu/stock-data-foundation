@@ -1,0 +1,211 @@
+▸ base=main
+open-code-review v1.14.3 (f6379f71) linux/amd64
+built at: 2026-11-24T08:10:10Z
+https://github.com/alibaba/open-code-review
+▸ 判定脚本来自 origin/main
+▸ provider=deepseek model=deepseek-reasoner（key 由环境变量注入）
+▸ mode=review --from origin/main
+[ocr] 2 file(s) changed, reviewing 2 in /home/runner/work/stock-data-foundation/stock-data-foundation
+[ocr] estimated cost: ~2 file(s), est. 77K input + 11K output ≈ 88K total tokens (rough; agent tool-use inflates this — actual reported after run)
+[ocr] token budget: 2.5M (dispatch stops once exceeded)
+[ocr] Skipping LLM grouping for 2 file(s), 239 changed line(s) — reviewing per file
+[ocr] Skipping plan phase for group "tests/verify-test.py" (1 file(s), max 16 lines, total 16 lines)
+[ocr]   ▶ file_read file_path=tests/verify-test.py start_line=1 end_line=140
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read_diff path_array=[scripts/apply.py]
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ file_read file_path=tests/verify-test.py start_line=128 end_line=250
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/verify-test.py start_line=360 end_line=438
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=factor-swap-test
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=scripts/pack.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=tests/
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search search_text=factor-swap|factor_swap use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=factor file_patterns=[scripts/verify.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search file_patterns=[tests/run_core.sh] search_text=test.py
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ file_read file_path=tests/verify-test.py start_line=1 end_line=140
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/verify-test.py start_line=340 end_line=440
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=因子整段替换
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=factor_version
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read start_line=80 end_line=240 file_path=scripts/apply.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/verify-test.py start_line=140 end_line=230
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=factor file_patterns=[scripts/pack.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read start_line=240 end_line=330 file_path=scripts/verify.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=369 file_path=scripts/apply.py start_line=240
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=migrations/0002_derived.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search file_patterns=[tests/run_core.sh tests/*.sh] search_text=verify-test
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read end_line=270 file_path=scripts/pack.py start_line=130
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=留桩
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=factor-swap-test
+[ocr]   ✔ code_search (3ms)
+[ocr] Plan completed for group "scripts/apply.py"
+[ocr]   ▶ file_read file_path=scripts/apply.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=CREATE TABLE daily_kline
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_find query_name=migrate.py
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search search_text=factor_version
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read start_line=370 end_line=480 file_path=docs/design-v5.md
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=migrations/0002_derived.sql
+[ocr]   ✔ file_read (2ms)
+[ocr] Round 2/2 added no new findings for group "tests/verify-test.py"; stopping early
+[ocr]   ▶ code_search search_text=versions file_patterns=[scripts/pack.py scripts/verify.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=daily_kline file_patterns=[migrations/*.sql]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=migrations/0001_init.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read start_line=200 end_line=260 file_path=scripts/pack.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=load_pkg_rows file_patterns=[scripts/verify.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=close file_patterns=[scripts/load.py]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read start_line=60 end_line=120 file_path=scripts/verify.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/verify.py start_line=240 end_line=300
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=240 file_path=scripts/verify.py start_line=130
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=exdate
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=factor.ndjson
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read end_line=200 file_path=scripts/pack.py start_line=130
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=430 file_path=tests/verify-test.py start_line=390
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search file_patterns=[scripts/] search_text="version"
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_find query_name=factor-swap-test
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_find query_name=swap
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_find query_name=recompute
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=scripts/load.py start_line=90 end_line=140
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search file_patterns=[scripts/normalize.py] search_text=close
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ code_search search_text=qfq
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read_diff path_array=[tests/verify-test.py]
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ file_read file_path=scripts/verify.py start_line=118 end_line=132
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/verify.py start_line=300 end_line=375
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ file_read file_path=scripts/apply.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read_diff path_array=[tests/verify-test.py]
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ file_read file_path=scripts/migrate.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/verify.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=migrations/
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_find query_name=pack.py
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=migrations/0002_derived.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=migrations/0005_sync_applied.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=migrations/0001_init.sql
+[ocr]   ✔ file_read (1ms)
+[ocr]   ▶ file_read file_path=scripts/pack.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=factor
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search search_text=factor file_patterns=[docs/ *.md tests/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=tests/verify-test.py start_line=330 end_line=440
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=last_exdate
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=docs/design-v4.md start_line=340 end_line=450
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=swap
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search search_text=factor-swap-test
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=verify-test
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_find query_name=run_day
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/run_day.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=唯一写
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=裁定·一 file_patterns=[docs/design-v4.md]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=scripts/load.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=close_hfq
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=FACTOR_RECALC_MODE
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=factor_swap_state
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=adj_price file_patterns=[scripts/ docs/design-v5.md]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search file_patterns=[docs/wbs.md] search_text=PR-M2
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=apply.py file_patterns=[artifacts/ docs/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=docs/design-v5.md start_line=300 end_line=340
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=c7_apply
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read file_path=tests/reconcile-test.py start_line=320 end_line=410
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=hfq file_patterns=[docs/design-v5.md]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text="close" file_patterns=[scripts/normalize.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] Results written to ocr-report.json
+▸ 豁免名单取自 origin/main（PR 改不动它）
+────────────────────────────────────────────────────────
+status=complete  files_reviewed=2  comments=7
+severity: low=3, medium=4
+tokens=2422509  elapsed=6m30s
+
+✓ 通过：2 个文件审过，critical,high 级别 0 条。
+  注意口径：这只说明「ocr 没报严重问题」，不等于代码合格——
+  官方承认其大 PR 召回低于通用 agent，是拿召回换精度。
+verdict=pass
+coverage=2
+blocked=0
+────────────────────────────────────────────────────────
+门禁结论：exit 0
