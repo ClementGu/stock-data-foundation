@@ -1,0 +1,188 @@
+▸ base=main
+open-code-review v1.14.3 (f6379f71) linux/amd64
+built at: 2026-11-24T08:10:10Z
+https://github.com/alibaba/open-code-review
+▸ 判定脚本来自 origin/main
+▸ provider=deepseek model=deepseek-reasoner（key 由环境变量注入）
+▸ mode=review --from origin/main
+[ocr] 5 file(s) changed, reviewing 5 in /home/runner/work/stock-data-foundation/stock-data-foundation
+[ocr] estimated cost: ~5 file(s), est. 194K input + 26K output ≈ 220K total tokens (rough; agent tool-use inflates this — actual reported after run)
+[ocr] token budget: 2.5M (dispatch stops once exceeded)
+[ocr] Plan completed for group "scripts/apply.py,scripts/load.py,scripts/verify.py"
+[ocr]   ▶ file_read file_path=scripts/pack.py
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read file_path=scripts/migrate.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=migrations/
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=tests/verify-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=migrations/0004_restatement.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=migrations/0005_sync_applied.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=migrations/0001_init.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=migrations/0002_derived.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=R-3b|R-3c|涨跌幅|prev_close use_perl_regexp=true
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_find query_name=.md
+[ocr]   ✔ file_find (2ms)
+[ocr] Plan completed for group "tests/run_core.sh,tests/verify-test.py"
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read start_line=1 end_line=140 file_path=tests/verify-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=docs/design-v4.md start_line=320 end_line=380
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read start_line=140 end_line=376 file_path=tests/verify-test.py
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ code_search use_perl_regexp=true
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=--date file_patterns=[docs/design-v4.md]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=kline.ndjson|min_date|max_date file_patterns=[docs/design-v4.md]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read end_line=320 file_path=docs/design-v4.md start_line=240
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_find query_name=verify.py
+[ocr]   ✔ file_find (3ms)
+[ocr]   ▶ file_find query_name=apply.py
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_find query_name=pack-test.py
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=scripts/verify.py
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read file_path=scripts/apply.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/pack.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=restatement file_patterns=[scripts/migrate.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=CHECK file_patterns=[scripts/migrate.py]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_find query_name=migrate.py
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search file_patterns=[scripts/] search_text=CREATE TABLE
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=scripts/migrate.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=migrations
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search file_patterns=[migrations/] search_text=restatement
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=migrations/0004_restatement.sql
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read file_path=migrations/0001_init.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=MarketLock(
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=market.lock
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read end_line=90 file_path=scripts/load.py start_line=40
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=assert  file_patterns=[tests/verify-test.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (1ms)
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/verify.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/apply.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/pack.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/migrate.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=migrations
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=migrations/0001_init.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=migrations/0002_derived.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=migrations/0004_restatement.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=migrations/0005_sync_applied.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=SUM(close)|sum(close) file_patterns=[tests/*.py] use_perl_regexp=true
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=sys.version_info < (3, 14) file_patterns=[tests/*.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read start_line=1 end_line=90 file_path=tests/pack-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/load.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=2020.0
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ code_search search_text=R-3c file_patterns=[tests/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (1ms)
+[ocr]   ▶ file_read file_path=scripts/migrate.py
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read file_path=scripts/pack.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=migrations
+[ocr]   ✔ file_find (3ms)
+[ocr]   ▶ code_search search_text=factor_version
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read file_path=migrations/0002_derived.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=migrations/0005_sync_applied.sql
+[ocr]   ✔ file_read (4ms)
+[ocr]   ▶ file_read file_path=migrations/0001_init.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=migrations/0004_restatement.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=MarketLock(
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=## 5.1 factor_version
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=docs/design-v5.md start_line=330 end_line=410
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read file_path=scripts/load.py start_line=1 end_line=170
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=factor.ndjson
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=last_exdate
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=meta_symbol
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read file_path=tests/verify-test.py start_line=300 end_line=375
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=INSERT INTO meta_symbol file_patterns=[scripts/ tests/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=board file_patterns=[scripts/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=tests/verify-test.py start_line=1 end_line=300
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=verify_fail
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=### 3.4
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=docs/design-v5.md start_line=260 end_line=330
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read_diff path_array=[tests/run_core.sh]
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] Results written to ocr-report.json
+▸ 豁免名单取自 origin/main（PR 改不动它）
+────────────────────────────────────────────────────────
+status=complete  files_reviewed=5  comments=16
+severity: high=1, low=7, medium=8
+tokens=2074059  elapsed=6m51s
+
+✗ 存在 1 条 fail 级别发现（阈值 critical,high），门禁拦截：
+   [high/bug] scripts/verify.py:254  The lower bound is wrong. A limit-down close is `prev_close * (1 - limit)`, not `prev_close / (1 + limit)`. For prev_close=10 and limit=10%, this computes a floor of 9.09 while the
+verdict=blocked
+coverage=5
+blocked=1
+────────────────────────────────────────────────────────
+门禁结论：exit 1
