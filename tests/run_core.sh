@@ -46,6 +46,9 @@ if [ "$rc" = "0" ]; then
   # M2-3 复权重算回归：--since=因子变更生效日（hfq 只重算 date>=D、qfq 整段）+
   # T07 扩展（断电/磁盘满/因子新价格旧显式标记）+ §5.4 熔断复用。
   "$PYTHON_BIN" tests/recompute-test.py || { echo "FAILED: tests/recompute-test.py"; exit 1; }
+  # M3-1 分库回归：personal.db 分库迁移（0003_personal.sql，--scope personal）+
+  # market 只读连接（query_only=ON）+ T09 写被拒负例。
+  "$PYTHON_BIN" tests/personal-test.py || { echo "FAILED: tests/personal-test.py"; exit 1; }
 fi
 
 case "$rc" in

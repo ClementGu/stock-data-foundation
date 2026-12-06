@@ -20,6 +20,11 @@
 用法：
   python3 scripts/migrate.py                 # 临时库（默认，打印库路径）
   python3 scripts/migrate.py --db <path>     # 指定库
+  python3 scripts/migrate.py --db <path> --scope personal   # 个人库（只跑 *_personal*.sql）
+分库执行（PR-M3-1，设计 §2.3/§564）：迁移文件按命名分域——
+  文件名含 "_personal" 的（如 0003_personal.sql）属 personal 域，只在
+  personal.db 上跑；其余属 market 域，只在 market.db 上跑。--scope 默认
+  market（既有调用零改动：market 库不会被建进 personal 表）。
 退出码：0 成功（含无待应用迁移）；1 失败；2 漂移/损坏。
 """
 import argparse
@@ -84,9 +89,17 @@ def read_applied(conn):
 def main(argv=None):
     ap = argparse.ArgumentParser(description="migrations executor (§10, 历史跟 DB 走)")
     ap.add_argument("--db", default=None, help="目标 SQLite 库；缺省用临时库")
+    ap.add_argument("--scope", default="market", choices=["market", "personal"],
+                    help="迁移域（PR-M3-1 分库）：market=非 *_personal*.sql；"
+                         "personal=只跑 *_personal*.sql。默认 market")
     args = ap.parse_args(argv)
 
     mig_dir = os.path.join(repo_root(), "migrations")
+    all_migs = list_migrations(mig_dir)
+    if args.scope == "personal":
+        migs = [t for t in all_migs if "_personal" in t[1]]
+    else:
+        migs = [t for t in all_migs if "_personal" not in t[1]]
 
     db = args.db
     temp_used = False
@@ -111,7 +124,7 @@ def main(argv=None):
                           max_seq, applied[max_seq][:12], cur[:12]))
                 return 2
 
-        todo = [t for t in list_migrations(mig_dir) if t[0] not in applied]
+        todo = [t for t in migs if t[0] not in applied]
         print("migrate: 本库已记录 seq={} 待应用 seq={}".format(
             sorted(applied) if applied else "[]",
             [t[0] for t in todo] if todo else "[]"))
