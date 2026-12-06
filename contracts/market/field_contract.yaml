@@ -1,19 +1,82 @@
-# contracts/market/field_contract.yaml — daily_kline 字段契约（唯一事实源）
-# 与 contracts/market/schema.sql 保持一致；任何加字段先改本契约再写迁移。
-table: daily_kline
-primary_key: [market, code, date]
-immutable: true
-fields:
-  - {name: market,       type: text, nullable: false, unit: null, source: cloud-normalizer, enum: [sh, sz, bj]}
-  - {name: code,         type: text, nullable: false, unit: null, source: cloud-normalizer, pattern: "^[0-9]{6}$"}
-  - {name: date,         type: text, nullable: false, unit: date, source: cloud-normalizer, format: "YYYY-MM-DD"}
-  - {name: open,         type: real, nullable: true,  unit: CNY,  source: tdx}
-  - {name: high,         type: real, nullable: true,  unit: CNY,  source: tdx}
-  - {name: low,          type: real, nullable: true,  unit: CNY,  source: tdx}
-  - {name: close,        type: real, nullable: true,  unit: CNY,  source: tdx}
-  - {name: volume,       type: int,  nullable: true,  unit: share, source: tdx}
-  - {name: amount_cents, type: int,  nullable: false, unit: CNY-cent, source: tdx, note: "整数分；展示=÷100"}
-  - {name: src,          type: text, nullable: false, default: tdx, unit: null, source: ingest-tag}
-  - {name: provider,     type: text, nullable: false, default: tdx, unit: null, source: provider-tag}
-  - {name: as_of,        type: text, nullable: true,  unit: date, source: provider}
-  - {name: ingested_at,  type: text, nullable: false, unit: timestamp, source: loader}
+# contracts/market/field_contract.yaml — market.db 字段契约（唯一事实源）
+# 与 contracts/market/schema.sql / migrations/*.sql 保持一致；任何加字段先改本契约再写迁移。
+#
+# ── 数据源三元组 src / provider / as_of 语义（M2-4，设计 §2.6-8 / 实现 normalize.py·pack.py）────
+#   src      = 入库通道，枚举 tdx / wind / manual / tx / tushare
+#              （em=东财在 v5.2 曾拟默认，豆包实测本环境双端不可达，暂不启用、保留占位）
+#   provider = 数据商（当前 normalizer 令 provider=src 同值：tx 行 provider=tx、tushare 行 provider=tushare）
+#   as_of    = 该值的数据时点快照日，区别于 date（行情所属日）；可空
+#   同一 (market, code, date) 允许不同 provider × as_of 共存：主表 daily_kline 仅存单权威行
+#   （PK 不动），多源并存走 daily_kline_ext(provider, as_of)；对账按 provider 分列、不互相覆盖。
+#   择优优先级（pack.py _SRC_PRIORITY，tx 权威）：tx > tushare > tdx/manual。
+#
+# ── 金额 amount_cents 跨源容差（M2-4，设计 §13 B10；禁止跨源用「差=0」判等）──────────────────
+#   同源链路（云 tx → 本地 tx 副本，同输入同换算）：amount_cents 逐笔 **差=0** 成立。
+#   跨源（tx vs tushare 等）：tx 成交额以万元计、末位万分位截断 ≈16ppm，故用相对差 **≤0.05%** 判等。
+#   pack.py 双源比对（tx vs tushare）为「记录 suspect、不改数」；容差仅用于 suspect 判定，不落库改值。
+#
+# ── 结构说明 ────────────────────────────────────────────────────────────────────────────────
+#   tables 为多表列表：daily_kline=第1层原始行情（不可变、只追加）；factor/factor_version/adj_price
+#   =§2.2 第2层衍生表（可重算）。三张衍生表已在 migrations/0002_derived.sql 建出（M1-4 已合入），
+#   本 M2-4 仅补字段注册，**不新增迁移、不改 0001–0005**。
+
+tables:
+  # ── 第 1 层 原始行情 ────────────────────────────────────────────────
+  - table: daily_kline
+    layer: raw
+    primary_key: [market, code, date]
+    immutable: true
+    migration: 0001_init.sql
+    fields:
+      - {name: market,       type: text, nullable: false, unit: null, source: cloud-normalizer, enum: [sh, sz, bj]}
+      - {name: code,         type: text, nullable: false, unit: null, source: cloud-normalizer, pattern: "^[0-9]{6}$"}
+      - {name: date,         type: text, nullable: false, unit: date, source: cloud-normalizer, format: "YYYY-MM-DD"}
+      - {name: open,         type: real, nullable: true,  unit: CNY,  source: tdx}
+      - {name: high,         type: real, nullable: true,  unit: CNY,  source: tdx}
+      - {name: low,          type: real, nullable: true,  unit: CNY,  source: tdx}
+      - {name: close,        type: real, nullable: true,  unit: CNY,  source: tdx}
+      - {name: volume,       type: int,  nullable: true,  unit: share, source: tdx}
+      - {name: amount_cents, type: int,  nullable: false, unit: CNY-cent, source: tdx, note: "整数分；展示=÷100；同源差=0、跨源容差≤0.05%（§13 B10）"}
+      - {name: src,          type: text, nullable: false, default: tdx, unit: null, source: ingest-tag, enum: [tdx, wind, manual, tx, tushare]}
+      - {name: provider,     type: text, nullable: false, default: tdx, unit: null, source: provider-tag}
+      - {name: as_of,        type: text, nullable: true,  unit: date, source: provider}
+      - {name: ingested_at,  type: text, nullable: false, unit: timestamp, source: loader}
+
+  # ── 第 2 层 衍生（可重算）§2.2，建表见 migrations/0002_derived.sql ──
+  - table: factor
+    layer: derived
+    recalc: true
+    primary_key: [market, code, exdate]
+    migration: 0002_derived.sql
+    note: "复权因子；(market,code) 对应一个 factor_version，按版本整段替换（DELETE+INSERT 单事务，裁定·二）。本地只读、云端唯一写。"
+    fields:
+      - {name: market, type: text, nullable: false, unit: null, enum: [sh, sz, bj], source: cloud-factor}
+      - {name: code,   type: text, nullable: false, unit: null, pattern: "^[0-9]{6}$", source: cloud-factor}
+      - {name: exdate, type: text, nullable: false, unit: date, format: "YYYY-MM-DD", source: cloud-factor, note: "除权除息日"}
+      - {name: hfq,    type: real, nullable: false, unit: ratio, source: cloud-factor, note: "后复权累计因子"}
+      - {name: qfq,    type: real, nullable: false, unit: ratio, source: cloud-factor, note: "前复权累计因子（相对最新版）"}
+
+  - table: factor_version
+    layer: derived
+    recalc: true
+    primary_key: [market, code]
+    migration: 0002_derived.sql
+    note: "品种级版本指针；last_exdate=该品种最后除权日=版本标识。apply 侧只读判定、禁反向写（裁定·一）。"
+    fields:
+      - {name: market,      type: text, nullable: false, unit: null, enum: [sh, sz, bj], source: cloud-factor}
+      - {name: code,        type: text, nullable: false, unit: null, pattern: "^[0-9]{6}$", source: cloud-factor}
+      - {name: last_exdate, type: text, nullable: false, unit: date, format: "YYYY-MM-DD", source: cloud-factor, note: "该品种最后一个除权日=版本标识"}
+      - {name: updated_at,  type: text, nullable: false, unit: timestamp, source: cloud-factor, note: "RFC3339 +08:00"}
+
+  - table: adj_price
+    layer: derived
+    recalc: true
+    primary_key: [market, code, date]
+    migration: 0002_derived.sql
+    note: "复权价；派生、可 DROP 重建（按需物化、非权威存储）。close_hfq=close×hfq、close_qfq=close×qfq（§5.5 单品种重算）。"
+    fields:
+      - {name: market,    type: text, nullable: false, unit: null, enum: [sh, sz, bj], source: derived-recompute}
+      - {name: code,      type: text, nullable: false, unit: null, pattern: "^[0-9]{6}$", source: derived-recompute}
+      - {name: date,      type: text, nullable: false, unit: date, format: "YYYY-MM-DD", source: derived-recompute}
+      - {name: close_hfq, type: real, nullable: true,  unit: CNY,  source: derived-recompute, note: "后复权收盘=close×hfq"}
+      - {name: close_qfq, type: real, nullable: true,  unit: CNY,  source: derived-recompute, note: "前复权收盘=close×qfq"}
