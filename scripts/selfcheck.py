@@ -13,6 +13,11 @@ import os
 import re
 import sys
 
+try:
+    import yaml
+except ImportError:  # 环境缺 PyYAML：契约校验无法进行，selfcheck 显式失败而非静默放过
+    yaml = None
+
 # 硬编码主机路径黑名单（/tmp 允许）。用切片拼接构造，避免这些字面量成串出现在本文件源码里、被自检命中。
 _BAD_HOST_PATH = ("/U" + "sers", "/h" + "ome", "/o" + "pt", "/r" + "oot")
 
@@ -161,51 +166,54 @@ def check_migrations(root):
     return out
 
 
+def _iter_tables(doc):
+    """从契约文档取表定义列表，兼容两种结构：
+       · tables: [ {table, primary_key, fields:[...]}, ... ]（多表，M2-4 起 market 契约用此）
+       · 顶层 table/primary_key/fields（单表，doc 本身即一张表）"""
+    if not isinstance(doc, dict):
+        return []
+    if isinstance(doc.get("tables"), list):
+        return [t for t in doc["tables"] if isinstance(t, dict)]
+    if "primary_key" in doc or "fields" in doc:
+        return [doc]
+    return []
+
+
 def check_contract(root):
+    """逐表校验「该表 primary_key ⊆ 该表 fields」——不跨表、不做全表并集。
+       遍历 contracts/market 与 contracts/personal 两个契约（缺文件的跳过）。
+       违规文案严格保持：契约 primary_key 列 <col> 未在 fields 中定义：<相对路径>
+       （② 用例断言依赖该前缀，不得改动）。修复 check_contract 三洞（M3 遗留债）。"""
     out = []
-    path = os.path.join(root, "contracts", "market", "field_contract.yaml")
-    if not os.path.isfile(path):
+    if yaml is None:
+        out.append("契约校验环境不足：缺少 PyYAML，无法解析 field_contract.yaml")
         return out
-    with open(path, "r", encoding="utf-8") as f:
-        text = f.read()
-
-    pk_cols = []
-    for line in text.splitlines():
-        s = line.strip()
-        if s.startswith("primary_key:"):
-            rest = s.split(":", 1)[1].strip()
-            if rest.startswith("[") and rest.endswith("]"):
-                inner = rest[1:-1]
-                pk_cols = [c.strip() for c in inner.split(",") if c.strip()]
-            break
-
-    field_names = []
-    in_fields = False
-    for line in text.splitlines():
-        stripped = line.strip()
-        if stripped.startswith("fields:"):
-            in_fields = True
+    relpaths = (
+        os.path.join("contracts", "market", "field_contract.yaml"),
+        os.path.join("contracts", "personal", "field_contract.yaml"),
+    )
+    for rel in relpaths:
+        path = os.path.join(root, rel)
+        if not os.path.isfile(path):
             continue
-        if not in_fields:
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                doc = yaml.safe_load(f)
+        except Exception as e:
+            out.append("契约 YAML 解析失败：" + rel + "（" + str(e) + "）")
             continue
-        if stripped and line == stripped and not stripped.startswith("-") and not stripped.startswith("#"):
-            break
-        if "name:" in line:
-            after = line.split("name:", 1)[1].strip()
-            name = ""
-            for ch in after:
-                if ch.isalnum() or ch == "_":
-                    name += ch
-                else:
-                    break
-            if name:
-                field_names.append(name)
-
-    if not field_names:
-        return out
-    for col in pk_cols:
-        if col not in field_names:
-            out.append("契约 primary_key 列 " + col + " 未在 fields 中定义：contracts/market/field_contract.yaml")
+        for tbl in _iter_tables(doc):
+            pk = tbl.get("primary_key") or []
+            if not isinstance(pk, list):
+                pk = [pk]
+            names = set()
+            for fld in (tbl.get("fields") or []):
+                if isinstance(fld, dict) and fld.get("name") is not None:
+                    names.add(str(fld["name"]))
+            for col in pk:
+                if str(col) not in names:
+                    out.append("契约 primary_key 列 " + str(col) +
+                               " 未在 fields 中定义：" + rel)
     return out
 
 
