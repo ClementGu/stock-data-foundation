@@ -53,6 +53,15 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: PR 正文门禁（改了什么 / 怎么验 / 回滚 三栏必填）
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          # M5（design-v4 §11.6 交接行）：纯文本判据，无网络请求。
+          # 缺「改了什么 / 怎么验 / 回滚」任一栏即 fail（exit 非 0）。
+          python3 scripts/check_pr_body.py
+
       - name: 装 Node
         uses: actions/setup-node@v4
         with:

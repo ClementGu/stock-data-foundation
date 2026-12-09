@@ -57,6 +57,8 @@ if [ "$rc" = "0" ]; then
   # M3-3 恢复演练：快照→恢复副本 integrity/行数/关键聚合比对，结果落 run/<D>/drill.json；
   # 覆盖「副本被破坏→passed=false exit 1」「无快照→exit 2」负例。
   "$PYTHON_BIN" tests/drill-test.py || { echo "FAILED: tests/drill-test.py"; exit 1; }
+  # M5 PR 正文门禁：三栏「改了什么/怎么验/回滚」纯文本判据（design-v4 §11.6）。
+  python3 tests/pr-body-test.py || { echo "FAILED: tests/pr-body-test.py"; exit 1; }
 fi
 
 case "$rc" in
