@@ -56,9 +56,12 @@ _CST = datetime.timezone(datetime.timedelta(hours=8))
 
 REQUIRED_FIELDS = ("sign", "schema_version", "created_at", "files", "kline", "factor")
 
-# R-3b 板别涨跌幅上限（bse 设计未给值，[推断] 30%）；ST 恒 5%（覆盖板别）
+# R-3b 板别×ST 四档交叉（workbuddy 评审口径，openclaw M4 派单裁定）：
+#   main 非 ST ±10% / main ST ±5% / gem·star（含 ST）±20% / bse（含 ST）±30%。
+# ST 只在主板收窄；创业板/科创板/北交所 ST 同板别限幅，不再被 5% 误杀。
+# bse 设计未给值，[推断] 30%。板别/ST 只认 meta_symbol，禁止 code 前缀猜。
 BOARD_LIMIT = {"main": 0.10, "gem": 0.20, "star": 0.20, "bse": 0.30}  # bse [推断]
-ST_LIMIT = 0.05
+MAIN_ST_LIMIT = 0.05
 
 # R-3b 边界容差：交易所涨跌停价按 0.01 取整（ROUND_HALF_UP），直接用未取整乘积
 # 会误杀合法取整价（prev=1.35/±10% → raw 1.485，真实涨停 1.49，差 0.005）。
@@ -255,7 +258,10 @@ def check3_business_rules(pkg_dir, manifest, kline_rows, db_path):
                                            "该品种降级为只校验 OHLC（不误杀）"})
                 continue
             prev_close = prev[0]
-            limit = ST_LIMIT if is_st else BOARD_LIMIT.get(board, 0.10)
+            # 四档交叉：先取板别限幅，仅 main ST 收窄到 5%
+            limit = BOARD_LIMIT.get(board, 0.10)
+            if is_st and board == "main":
+                limit = MAIN_ST_LIMIT
             # 边界按 0.01 取整留半厘容差（见 LIMIT_EPS 注释），只救合法取整价
             lo = prev_close * (1 - limit) - LIMIT_EPS
             hi = prev_close * (1 + limit) + LIMIT_EPS
