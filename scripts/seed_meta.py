@@ -4,8 +4,11 @@
 
 背景：collect 三通道只产 kline 行，两表无采集通道 → R-3c/R-3b 走 degraded 形同虚设。
 本脚本用 TuShare 补：
-  trade_cal (exchange=SSE + SZSE 交叉校验) → trade_calendar（每日一行，以 SSE 为准）
-  stock_basic（上市中 L）        → meta_symbol
+  trade_cal：SSE 主数据（必须成功）+ SZSE 交叉校验（尽力而为）→ trade_calendar。
+    免费档 trade_cal 限频 1次/小时：SSE 40203 → exit 1（提示 1 小时后重跑，
+    脚本幂等）；SZSE 40203 → WARN 跳过校验、以 SSE 为准（两所 A 股交易日历
+    一致是市场事实，校验是防御性的，不阻断首填）。
+  stock_basic（上市中 L）→ meta_symbol
 
 口径（openclaw 04:05 派单）：
   · board 只认 stock_basic.market 字段映射：主板→main、创业板→gem、科创板→star、
@@ -49,8 +52,8 @@ def repo_root():
 def ts_post(api_name, token, params, retries=3):
     """TuShare Pro REST：POST JSON → (code, msg, data)。3 次重试（2s/5s 退避）。
 
-    与 collect.py ts_post 同口径：网络全失败抛 RuntimeError；code≠0 原样返回
-    给调用方报出（禁止伪造、不静默）。
+    与 collect.py ts_post 同口径：网络全失败抛 RuntimeError；code≠0（含
+    40203 限频）原样返回给调用方按场景决策（SSE 主数据→失败，SZSE 校验→可跳过）。
     """
     payload = json.dumps({"api_name": api_name, "token": token,
                           "params": params, "fields": ""}).encode("utf-8")
@@ -77,39 +80,59 @@ def ymd2iso(s):
 
 
 def fetch_calendar(token, start, end):
-    """trade_cal SSE+SZSE 各拉一遍 → 逐日交叉校验 → [(iso_date, is_open)]。
+    """trade_cal：SSE 主数据（必须成功）+ SZSE 交叉校验（尽力而为）。
 
-    两所同日 is_open 不一致 → 返回 None（调用方 exit 1，数据异常不静默）。
+    免费档 trade_cal 限频 1 次/小时 → 两所连调必撞 40203：
+    SSE 拿不到 → None（exit 1，数据异常）；
+    SZSE 拿不到（限频/网络）→ 打 WARN 跳过交叉校验、以 SSE 为准（两所 A 股
+    交易日一致是市场事实，校验是防御性的，不阻断首填）。
+    两所都拿到且同日 is_open 不一致 → None（exit 1，数据异常不静默）。
     """
-    cals = {}
-    for ex in ("SSE", "SZSE"):
+    def call(ex):
         code, msg, data = ts_post("trade_cal", token,
-                                   {"exchange": ex, "start_date": start, "end_date": end})
-        if code != 0:
-            print(f"FAIL trade_cal({ex}) 后端 code={code} msg={msg} → 原样报出，不伪造")
+                                   {"exchange": ex, "start_date": start,
+                                    "end_date": end})
+        return code, msg, data
+
+    code, msg, data = call("SSE")
+    if code == 40203:
+        print("FAIL trade_cal(SSE) 限频（免费档 1次/小时）→ exit 1；"
+              "请 1 小时后重跑（本脚本幂等，重放不涨行）")
+        return None
+    if code != 0:
+        print(f"FAIL trade_cal(SSE) 后端 code={code} msg={msg} → 原样报出，不伪造")
+        return None
+    rows = {}
+    for it in (data.get("items") or []):
+        d = ymd2iso(it[1])
+        if not d or len(it) < 3 or it[2] not in (0, 1):
+            print(f"FAIL trade_cal(SSE) 字段缺失/非法行: {it} → exit 1（数据异常）")
             return None
-        rows = {}
-        for it in (data.get("items") or []):
-            # fields: exchange, cal_date, is_open, pretrade_date（按官方文档顺序）
+        rows[d] = int(it[2])
+    if not rows:
+        print(f"FAIL trade_cal(SSE) 0 行（{start}~{end}）→ exit 1（数据异常，不静默）")
+        return None
+
+    # SZSE 交叉校验（尽力而为：免费档两所连调必限频）
+    code, msg, data2 = call("SZSE")
+    if code == 40203:
+        print("WARN trade_cal(SZSE) 交叉校验因限频跳过（免费档 1次/小时）；"
+              "本次以 SSE 为准，两所 A 股交易日历一致性待有配额时复跑核验")
+    elif code != 0:
+        print(f"WARN trade_cal(SZSE) 交叉校验失败 code={code} msg={msg}，跳过（"
+              f"以 SSE 为准，不阻断）")
+    else:
+        szse = {}
+        for it in (data2.get("items") or []):
             d = ymd2iso(it[1])
-            if not d or len(it) < 3 or it[2] not in (0, 1):
-                print(f"FAIL trade_cal({ex}) 字段缺失/非法行: {it} → exit 1（数据异常）")
+            if d and len(it) >= 3 and it[2] in (0, 1):
+                szse[d] = int(it[2])
+        for d in sorted(set(rows) | set(szse)):
+            a, b = rows.get(d), szse.get(d)
+            if a is None or b is None or a != b:
+                print(f"FAIL 两所日历不一致: {d} SSE={a} SZSE={b} → exit 1（数据异常）")
                 return None
-            rows[d] = int(it[2])
-        if not rows:
-            print(f"FAIL trade_cal({ex}) 0 行（{start}~{end}）→ exit 1（数据异常，不静默）")
-            return None
-        cals[ex] = rows
-    sse, szse = cals["SSE"], cals["SZSE"]
-    days = sorted(set(sse) | set(szse))
-    out = []
-    for d in days:
-        a, b = sse.get(d), szse.get(d)
-        if a is None or b is None or a != b:
-            print(f"FAIL 两所日历不一致: {d} SSE={a} SZSE={b} → exit 1（数据异常）")
-            return None
-        out.append((d, a))
-    return out
+    return sorted(rows.items())
 
 
 def fetch_symbols(token):

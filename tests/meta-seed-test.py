@@ -70,6 +70,7 @@ class MockTS(BaseHTTPRequestHandler):
     """按 api_name 分发；cal_szse_diff=True 时 SZSE 故意与 SSE 差一天。"""
     cal_days = [("2026-01-01", 0), ("2026-01-02", 1), ("2026-01-05", 1)]
     cal_szse_diff = False
+    cal_szse_40203 = False
     basic_unknown = False
 
     def do_POST(self):
@@ -77,6 +78,14 @@ class MockTS(BaseHTTPRequestHandler):
         api = body.get("api_name")
         if api == "trade_cal":
             ex = (body.get("params") or {}).get("exchange")
+            if ex == "SZSE" and self.cal_szse_40203:
+                raw = json.dumps({"code": 40203, "msg": "限频(1次/小时)"}).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+                return
             days = self.cal_days
             if ex == "SZSE" and self.cal_szse_diff:
                 days = [("2026-01-02", 0), ("2026-01-05", 1)]  # 01-02 与 SSE 不一致
@@ -197,6 +206,15 @@ def main():
         rc, out = run_seed(["--start", CAL_START, "--end", CAL_END], env, root)
         check(rc == 1 and "不一致" in out, "SSE/SZSE 日历冲突 → exit 1（数据异常）")
         MockTS.cal_szse_diff = False
+
+        print("== 5b SZSE 限频(40203) → WARN 跳过校验、SSE 数据照常入库 rc=0 ==")
+        MockTS.cal_szse_40203 = True
+        rc, out = run_seed(["--start", CAL_START, "--end", CAL_END], env, root)
+        check(rc == 0 and "WARN" in out and "跳过" in out and "以 SSE 为准" in out,
+              "SZSE 40203 → WARN 交叉校验跳过，不阻断")
+        cal = db_query(root, "SELECT COUNT(*) FROM trade_calendar")[0][0]
+        check(cal == 3, "SZSE 限频时 SSE 日历照常入库（3 日）")
+        MockTS.cal_szse_40203 = False
 
         print("== 6 缺令牌 → exit 2 ==")
         rc, out = run_seed(["--start", CAL_START, "--end", CAL_END],
