@@ -9,8 +9,9 @@
   3 T04 篡改 manifest → sign 失配拒收，verify_fail/<D>/verify.json 落盘
   4 篡改包文件 → sha256 不符拒收；重签 manifest 改求和 → 整数差≠0 拒收（P0-3）
   5 T05 OHLC 违规（R-3a）→ 整包拒收（1/200 不触发云端 check1 阻断，本地关拦）
-  6 T14 板别×ST 边界（R-3b）：main 9.9% 放行 / main 11.1% 拒收 / gem 19% 放行 /
-    ST(gem) 4.9% 放行 / ST(gem) 6% 拒收（ST 5% 覆盖 gem 20%）
+  6 T14 板别×ST 四档边界（R-3b，M4）：main 9.9% 放行 / main 11.1% 拒收 /
+    ST(gem) 19% 放行 / ST(gem) 21% 拒收（gem 含 ST ±20%）/ ST(main) 4.9% 放行 /
+    ST(main) 6% 拒收（main ST ±5%）/ ST(bse) 29% 放行 / ST(bse) 31% 拒收（bse 含 ST ±30%）
   7 R-3d 包内重复 (market,code,date) → 拒收
   8 meta 缺失 → degraded 记录不静默放行（openclaw 派单要求）
   9 apply ×3 幂等：行数/内容不变、sync_applied 恰 1 行、后两次跳过
@@ -79,9 +80,12 @@ def run_script(tmp, script, extra=None):
 
 
 # fixtures 品种（market, code, board, is_st）——板别/ST 判定只认 meta_symbol（M4）
+# 覆盖四档全组合：main(0/1)、gem(0/1)、star(0)、bse(0/1)
 SYMS = [("sh", "600000", "main", 0), ("sh", "600001", "main", 0),
+        ("sh", "600002", "main", 1),
         ("sz", "300001", "gem", 0), ("sz", "300002", "gem", 1),
-        ("sh", "688001", "star", 0), ("sh", "688002", "star", 0)]
+        ("sh", "688001", "star", 0), ("sh", "688002", "star", 0),
+        ("bj", "430001", "bse", 0), ("bj", "430002", "bse", 1)]
 
 # 干净数据用的 main 板品种池（唯一 code，防 R-3d 误触）
 MAIN_POOL = [("sh", f"{600100 + i:06d}") for i in range(250)]
@@ -244,15 +248,21 @@ def main():
           "1/200 OHLC 违规（云端不阻断）→ 本地第3关拒收")
     shutil.rmtree(tmp, ignore_errors=True)
 
-    print("== 6 T14 板别×ST 边界（R-3b，板别只认 meta_symbol）==")
-    # 放行侧：main +9.9% / gem +19% / star +19% / ST(gem) +4.9%
+    print("== 6 T14 板别×ST 边界（R-3b，四档交叉，板别只认 meta_symbol）==")
+    # 放行侧（prev_close=10）：main +9.9% / gem +19% / star +19% /
+    # ST(gem) +19%（ST 不再覆盖 gem ±20%）/ ST(main) +4.9%（main ST ±5%）/
+    # bse +29% / ST(bse) +29%（bse 含 ST ±30%）
     rows = [kline_row("sh", "600000", 10.99, high=11.0),
             kline_row("sz", "300001", 11.90, high=11.95),
             kline_row("sh", "688001", 11.90, high=11.95),
-            kline_row("sz", "300002", 10.49, high=10.5)]
+            kline_row("sz", "300002", 11.90, high=11.95),
+            kline_row("sh", "600002", 10.49, high=10.5),
+            kline_row("bj", "430001", 12.90, high=12.95),
+            kline_row("bj", "430002", 12.90, high=12.95)]
     tmp, _ = setup_case(rows)
     rc, out = run_script(tmp, "verify.py")
-    check(rc == 0, "板别边界放行侧（main 9.9/gem 19/star 19/ST 4.9）→ pass")
+    check(rc == 0, "板别边界放行侧（main 9.9/gem 19/star 19/ST(gem) 19/"
+          "ST(main) 4.9/bse 29/ST(bse) 29）→ pass")
     shutil.rmtree(tmp, ignore_errors=True)
     # 拒收侧 1：main +11.1% > ±10%
     rows = [kline_row("sh", "600000", 11.11, high=11.15)]
@@ -260,12 +270,28 @@ def main():
     rc, out = run_script(tmp, "verify.py")
     check(rc == 1 and "R-3b" in out and "board=main" in out, "main +11.1% → 拒收")
     shutil.rmtree(tmp, ignore_errors=True)
-    # 拒收侧 2：ST(gem) +6% > ST±5%（ST 覆盖 gem ±20%）
-    rows = [kline_row("sz", "300002", 10.60, high=10.65)]
+    # 拒收侧 2：ST(gem) +21% > gem ±20%（ST 不收窄 gem，仍按板别 20%）
+    rows = [kline_row("sz", "300002", 12.10, high=12.15)]
     tmp, _ = setup_case(rows)
     rc, out = run_script(tmp, "verify.py")
-    check(rc == 1 and "R-3b" in out and "is_st=1" in out,
-          "ST(gem) +6% → 拒收（ST 5% 覆盖板别 20%）")
+    check(rc == 1 and "R-3b" in out and "board=gem" in out and "is_st=1" in out,
+          "ST(gem) +21% → 拒收（gem 含 ST ±20%）")
+    shutil.rmtree(tmp, ignore_errors=True)
+    # 拒收侧 2b：ST(main) +6% > main ST ±5%（只有 main 的 ST 收窄到 5%）
+    rows = [kline_row("sh", "600002", 10.60, high=10.65)]
+    tmp, _ = setup_case(rows)
+    rc, out = run_script(tmp, "verify.py")
+    check(rc == 1 and "R-3b" in out and "board=main" in out and "is_st=1" in out,
+          "ST(main) +6% → 拒收（main ST ±5%）")
+    shutil.rmtree(tmp, ignore_errors=True)
+    # 拒收侧 2c：bse +31% > ±30%（含 ST，同板别限幅）。
+    # 高开构造（open=12.9、low=12.7）：日内涨跌 ~1.6%、振幅 ~3.5%，均低于
+    # pack 第 1 关 AMP 50% / CHANGE 30% 阈值——纯测第 3 关 R-3b，不被 C4 阻断。
+    rows = [kline_row("bj", "430002", 13.10, open_=12.9, low=12.7, high=13.15)]
+    tmp, _ = setup_case(rows)
+    rc, out = run_script(tmp, "verify.py")
+    check(rc == 1 and "R-3b" in out and "board=bse" in out and "is_st=1" in out,
+          "ST(bse) +31% → 拒收（bse 含 ST ±30%）")
     shutil.rmtree(tmp, ignore_errors=True)
     # 拒收侧 3：gem 非 ST +21% > ±20%
     rows = [kline_row("sz", "300001", 12.10, high=12.15)]
