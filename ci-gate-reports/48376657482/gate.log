@@ -1,0 +1,125 @@
+▸ base=main
+open-code-review v1.14.3 (f6379f71) linux/amd64
+built at: 2026-11-24T08:10:10Z
+https://github.com/alibaba/open-code-review
+▸ 判定脚本来自 origin/main
+▸ provider=deepseek model=deepseek-reasoner（key 由环境变量注入）
+▸ mode=review --from origin/main
+[ocr] 7 file(s) changed, reviewing 6 in /home/runner/work/stock-data-foundation/stock-data-foundation
+[ocr] Skipping docs/exit-codes.md — filtered by path/extension rules
+[ocr] Filtered 1 file(s) by include/exclude rules
+[ocr] estimated cost: ~6 file(s), est. 132K input + 32K output ≈ 164K total tokens (rough; agent tool-use inflates this — actual reported after run)
+[ocr] token budget: 5.0M (dispatch stops once exceeded)
+[ocr] Skipping plan phase for group "scripts/load.py,scripts/reconcile.py,scripts/verify.py" (3 file(s), max 6 lines, total 10 lines)
+[ocr]   ▶ file_read file_path=scripts/verify.py start_line=1 end_line=120
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read_diff
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ file_read file_path=scripts/verify.py start_line=300 end_line=383
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ code_search search_text=包目录不存在
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read file_path=scripts/apply.py start_line=230 end_line=300
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ code_search search_text=verify.py|returncode|subprocess|verify_package file_patterns=[scripts/apply.py scripts/reconcile.py] use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=verify\.py use_perl_regexp=true
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ code_search search_text=包目录不存在|未审成 file_patterns=[docs/ *.md *.sh]
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read file_path=scripts/run_day.py end_line=180 start_line=95
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read file_path=docs/exit-codes.md
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=select\s+\* use_perl_regexp=true
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ file_read end_line=40 start_line=1 file_path=scripts/load.py
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read file_path=scripts/reconcile.py end_line=110 start_line=60
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/verify-test.py start_line=170 end_line=200
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read file_path=tests/sup-source-test.py start_line=410 end_line=450
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=verify file_patterns=[*.sh Makefile *.md]
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=环境不足 file_patterns=[scripts/ tests/]
+[ocr]   ✔ code_search (4ms)
+[ocr] Plan completed for group "tests/exit-code-test.py,tests/run_core.sh,tests/verify-test.py"
+[ocr]   ▶ file_read file_path=tests/reconcile-test.py
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=全列星
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ code_search search_text=return 1 file_patterns=[scripts/verify.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read_diff
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ code_search search_text=select\s+\* use_perl_regexp=true file_patterns=[scripts/ contracts/]
+[ocr]   ✔ code_search (5ms)
+[ocr] Round 1/2 added no new findings for group "scripts/load.py,scripts/reconcile.py,scripts/verify.py"; stopping early
+[ocr]   ▶ file_read end_line=120 file_path=scripts/reconcile.py start_line=1
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ code_search search_text=remote-json|环境不足|makedirs|--out file_patterns=[scripts/reconcile.py] use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=scripts/reconcile.py start_line=160 end_line=296
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ code_search file_patterns=[scripts/verify.py scripts/apply.py] search_text=R-3b|拒收|环境不足|print\("OK use_perl_regexp=true
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read file_path=tests/verify-test.py start_line=150 end_line=230
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search file_patterns=[scripts/apply.py scripts/verify.py] search_text=OK 
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search use_perl_regexp=true file_patterns=[scripts/apply.py] search_text=print\(
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=scripts/apply.py start_line=240 end_line=280
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ code_search search_text=SELECT \* use_perl_regexp=true
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ file_read file_path=docs/exit-codes.md
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read file_path=scripts/verify.py start_line=300 end_line=385
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ code_search pattern_note=search quality gate lint config search_text=flake8|ruff|pyflakes|F841 use_perl_regexp=true
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ file_find query_name=quality-gate
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ file_read file_path=tests/reconcile-test.py
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read file_path=scripts/verify.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/reconcile.py
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read file_path=scripts/apply.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/verify-test.py start_line=150 end_line=210
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=select\s+\* use_perl_regexp=true file_patterns=[scripts/ contracts/]
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=scan_select_star
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ file_read file_path=tests/verify-test.py start_line=1 end_line=150
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ code_search search_text=包目录不存在 file_patterns=[tests/*.py]
+[ocr]   ✔ code_search (3ms)
+[ocr] Round 2/2 added no new findings for group "tests/exit-code-test.py,tests/run_core.sh,tests/verify-test.py"; stopping early
+[ocr] Results written to ocr-report.json
+▸ 豁免名单取自 origin/main（PR 改不动它）
+────────────────────────────────────────────────────────
+status=complete  files_reviewed=6  comments=2
+severity: low=2
+tokens=874049  elapsed=3m21s
+
+✓ 通过：6 个文件审过，critical,high 级别 0 条。
+  注意口径：这只说明「ocr 没报严重问题」，不等于代码合格——
+  官方承认其大 PR 召回低于通用 agent，是拿召回换精度。
+verdict=pass
+coverage=6
+blocked=0
+────────────────────────────────────────────────────────
+门禁结论：exit 0
