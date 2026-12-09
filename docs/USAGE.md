@@ -13,7 +13,7 @@
 
 ## 2. 环境要求
 
-- Python ≥ 3.9（CI 与本地推荐 3.14；脚本用 `PYTHON_BIN` 指定解释器）。
+- **Python ≥ 3.14**：核心脚本用标准库 `compression.zstd` 处理分片，低于 3.14 会打印「环境不足」并 exit 2（CI 与本地都用 3.14；脚本用 `PYTHON_BIN` 指定解释器）。
 - SQLite 3.35+（需要 `VACUUM INTO` 与 `WITHOUT ROWID`）。
 - 不需要第三方依赖；`selfcheck` 的契约校验用 PyYAML，缺了会显式报错而不是静默跳过。
 
@@ -27,7 +27,6 @@
 | `BACKUP_DIR` | 备份目录 | 备份/演练用 |
 | `DRILL_DIR` | 演练报告目录 | `drill.py` 用，产物 `run/<date>/drill.json` |
 | `DRILL_OPERATOR_APPID` | 演练操作人标识 | 写进报告，便于审计 |
-| `INBOX_DIR` / `OUTBOX_DIR` | 收/发包目录 | 传输链路用 |
 | `PKG_DIR` | 待校验/待应用的包目录 | 不设则用默认收包位置 |
 | `LOCK_TIMEOUT_S` | 抢锁等待秒数 | 缺省 30；测试里会调小 |
 | `PYTHON_BIN` | 指定解释器 | 测试脚本用 |
@@ -51,17 +50,24 @@ bash tests/run_core.sh                                        # 期望 ALL PASS
 
 顺序固定，任一步非 0 就停链告警，**不静默续跑**：
 
+所有步骤都要 `--date`（交易日，`YYYY-MM-DD`），日期决定这次同步哪一天的数据；收发包落在相对目录（`inbox/<date>`、`outbox/pkg/<date>`、`staged/<date>`），不需要额外环境变量。
+
 ```bash
-python3 scripts/collect.py      # 采集原始数据
-python3 scripts/normalize.py    # 规范化（补充源版本化）
-python3 scripts/load.py         # 入库（幂等：DO NOTHING）
-python3 scripts/pack.py         # 打包 + 第一关（manifest/checksums/sign）
-python3 scripts/verify.py       # 第二、三关（完整性 + 业务规则）
-python3 scripts/apply.py        # 应用（单事务；同包重跑 → 幂等跳过）
-python3 scripts/reconcile.py --mode daily   # 日对账，差额应为 0
+D=2026-12-10
+python3 scripts/collect.py   --date $D   # 采集原始数据
+python3 scripts/normalize.py --date $D   # 规范化（补充源版本化）
+python3 scripts/load.py      --date $D   # 入库（幂等：DO NOTHING）
+python3 scripts/pack.py      --date $D   # 打包 + 第一关（manifest/checksums/sign）
+python3 scripts/verify.py    --date $D   # 第二、三关（完整性 + 业务规则）
+python3 scripts/apply.py     --date $D   # 应用（单事务；同包重跑 → 幂等跳过）
+python3 scripts/reconcile.py --date $D --mode daily   # 日对账，差额应为 0
 ```
 
-或直接 `python3 scripts/run_day.py` 串起来跑。
+或一步串起来：
+
+```bash
+python3 scripts/run_day.py --date $D
+```
 
 ## 6. 退出码契约（凭这个判问题）
 
