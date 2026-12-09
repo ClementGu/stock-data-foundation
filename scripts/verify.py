@@ -90,8 +90,13 @@ def load_pkg_rows(pkg_dir, name):
 
 
 def check2_package_integrity(pkg_dir, manifest, db_path):
-    """第 2 关。返回 (passed, failures, kline_rows, notes)。"""
+    """第 2 关。返回 (passed, failures, kline_rows, notes, unreviewable)。
+
+    unreviewable=True 表「未审成/包缺/manifest 坏」（§9.1 → exit 2）：缺必填字段、
+    schema_version 非法/版本过高、缺分片文件、缺 checksums.txt 等结构性缺件；
+    数据校验不过（sign 失配、sha 不符、求和不符、业务规则）→ exit 1。"""
     failures = []
+    unreviewable = []
     notes = {}
 
     # 0. 必填字段（缺任一 → 直接拒收）
@@ -99,19 +104,28 @@ def check2_package_integrity(pkg_dir, manifest, db_path):
         if field not in manifest:
             failures.append(f"R-2.0 缺必填字段 {field} → 直接拒收")
     if failures:
-        return False, failures, None, notes
+        unreviewable.append("缺必填字段")
+        return False, failures, None, notes, bool(unreviewable)
 
     # sign 防篡改（与 pack.py 同算法）
     recalc = hashlib.sha256(
         canonical_no_sign(manifest).encode("utf-8")).hexdigest()
     if recalc != manifest.get("sign"):
         failures.append("R-2.0 sign 校验失败（篡改/损坏）→ 拒收")
-        return False, failures, None, notes
+        return False, failures, None, notes, bool(unreviewable)
 
     sv = manifest.get("schema_version")
     if not isinstance(sv, int) or isinstance(sv, bool):
         failures.append(f"R-2.0 schema_version 须为整数，实为 {type(sv).__name__}")
-        return False, failures, None, notes
+        unreviewable.append("schema_version 非法")
+        return False, failures, None, notes, bool(unreviewable)
+
+    # 版本协商（设计 §9 T14 / M7 T18）：包版本高于本地支持 → 未审成拒收 exit 2
+    if sv > SCHEMA_VERSION:
+        failures.append(f"R-2.0 版本不匹配：包 schema_version={sv} > 本地支持 "
+                        f"{SCHEMA_VERSION} → 未审成拒收")
+        unreviewable.append("版本不匹配")
+        return False, failures, None, notes, bool(unreviewable)
 
     # schema_hash 仅同版本自检（P0-2 不跨版本比）
     if sv == SCHEMA_VERSION:
@@ -131,10 +145,12 @@ def check2_package_integrity(pkg_dir, manifest, db_path):
     files = manifest.get("files") or {}
     if "kline.ndjson.zst" not in files:
         failures.append("R-2.a files 缺 kline.ndjson.zst → 拒收")
+        unreviewable.append("files 缺 kline.ndjson.zst")
     for name, sha in files.items():
         p = os.path.join(pkg_dir, name)
         if not os.path.isfile(p):
             failures.append(f"R-2.a 缺文件 {name} → 拒收")
+            unreviewable.append(f"缺文件 {name}")
         elif sha256_file(p) != sha:
             failures.append(f"R-2.a {name} sha256 不符 → 拒收")
     cs_path = os.path.join(pkg_dir, "checksums.txt")
@@ -150,6 +166,7 @@ def check2_package_integrity(pkg_dir, manifest, db_path):
                 failures.append(f"R-2.a checksums.txt 与 manifest.files 不一致: {name}")
     else:
         failures.append("R-2.a 缺 checksums.txt → 拒收")
+        unreviewable.append("缺 checksums.txt")
 
     # b/c. 行数 + 整数精确求和（P0-3）；解压失败按拒收处理，不抛 traceback
     if "kline.ndjson.zst" in files and os.path.isfile(
@@ -188,7 +205,7 @@ def check2_package_integrity(pkg_dir, manifest, db_path):
             failures.append(f"R-2.b restatement 行数 {len(r_rows)} != manifest "
                             f"{rstat.get('rows')} → 拒收")
 
-    return not failures, failures, kline_rows, notes
+    return not failures, failures, kline_rows, notes, bool(unreviewable)
 
 
 def check3_business_rules(pkg_dir, manifest, kline_rows, db_path):
@@ -298,20 +315,22 @@ def verify_package(root, db_path, date, pkg_dir):
         return False, None, None, {"date": date, "pkg": pkg_dir,
                                   "pass": False, "status": "fail",
                                   "check2": {"pass": False,
-                                             "failures": ["包缺 manifest.json"]},
+                                             "failures": ["包缺 manifest.json"],
+                                             "unreviewable": True},
                                   "check3": {"pass": None, "failures": [],
                                              "skipped": "check2_fail"}}
     with open(manifest_path, encoding="utf-8") as f:
         manifest = json.load(f)
 
     print(f"▸ 第2关 check2 包完整性：{pkg_dir}")
-    ok2, failures2, kline_rows, notes2 = check2_package_integrity(
+    ok2, failures2, kline_rows, notes2, unreviewable = check2_package_integrity(
         pkg_dir, manifest, db_path)
     for msg in failures2:
         print("  " + msg)
     result = {"date": date, "pkg": pkg_dir,
               "manifest_sha": manifest.get("sign"),
-              "check2": {"pass": ok2, "failures": failures2, "notes": notes2}}
+              "check2": {"pass": ok2, "failures": failures2, "notes": notes2,
+                         "unreviewable": unreviewable}}
     if not ok2:
         print("FAIL 第2关不过 → 整包拒收（不跑第 3 关，三关串行）")
         result["check3"] = {"pass": None, "failures": [], "skipped": "check2_fail"}
@@ -374,8 +393,9 @@ def main():
         print(f"OK verify pass date={date} manifest_sha={result['manifest_sha'][:12]}… "
               f"detail={path}")
         return 0
+    unreviewable = bool((result.get("check2") or {}).get("unreviewable"))
     print(f"FAIL verify 拒收 date={date} 明细={path}（整包拒收，绝不部分应用）")
-    return 1
+    return 2 if unreviewable else 1
 
 
 if __name__ == "__main__":
