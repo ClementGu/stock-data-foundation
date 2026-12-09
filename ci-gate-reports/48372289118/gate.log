@@ -1,0 +1,51 @@
+▸ base=main
+open-code-review v1.14.3 (f6379f71) linux/amd64
+built at: 2026-11-24T08:10:10Z
+https://github.com/alibaba/open-code-review
+▸ 判定脚本来自 origin/main
+▸ provider=deepseek model=deepseek-reasoner（key 由环境变量注入）
+▸ mode=review --from origin/main
+[ocr] 3 file(s) changed, reviewing 3 in /home/runner/work/stock-data-foundation/stock-data-foundation
+[ocr] estimated cost: ~3 file(s), est. 67K input + 16K output ≈ 83K total tokens (rough; agent tool-use inflates this — actual reported after run)
+[ocr] token budget: 5.0M (dispatch stops once exceeded)
+[ocr] Skipping LLM grouping for 3 file(s), 168 changed line(s) — reviewing as one group
+[ocr] Plan completed for group "scripts/check_pr_body.py,tests/pr-body-test.py,tests/run_core.sh"
+[ocr]   ▶ file_read file_path=tests/run_core.sh start_line=1 end_line=80
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/check_pr_body.py
+[ocr]   ✔ file_read (1ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] No tool calls parsed for scripts/check_pr_body.py,tests/pr-body-test.py,tests/run_core.sh, retrying...
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/check_pr_body.py
+[ocr]   ✔ file_read (1ms)
+[ocr]   ▶ file_read file_path=tests/pr-body-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=check_pr_body
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=PR_BODY
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=encoding="utf-8" file_patterns=[scripts/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=UnicodeDecodeError
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] No tool calls parsed for scripts/check_pr_body.py,tests/pr-body-test.py,tests/run_core.sh, retrying...
+[ocr] Results written to ocr-report.json
+▸ 豁免名单取自 origin/main（PR 改不动它）
+────────────────────────────────────────────────────────
+status=complete  files_reviewed=3  comments=4
+severity: low=2, medium=2
+tokens=194746  elapsed=1m29s
+
+✓ 通过：3 个文件审过，critical,high 级别 0 条。
+  注意口径：这只说明「ocr 没报严重问题」，不等于代码合格——
+  官方承认其大 PR 召回低于通用 agent，是拿召回换精度。
+verdict=pass
+coverage=3
+blocked=0
+────────────────────────────────────────────────────────
+门禁结论：exit 0
