@@ -57,10 +57,28 @@ jobs:
         if: ${{ github.event_name == 'pull_request' }}
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
+          # 经 env 传入再在 shell 里引用，绝不把 ${{ }} 直接插进命令行（dispatch 输入是用户可控串）。
+          INPUT_BASE: ${{ inputs.base_ref || 'main' }}
         run: |
           # M5（design-v4 §11.6 交接行）：纯文本判据，无网络请求。
           # 缺「改了什么 / 怎么验 / 回滚」任一栏即 fail（exit 非 0）。
-          python3 scripts/check_pr_body.py
+          BASE="${GITHUB_BASE_REF:-}"
+          if [ -z "$BASE" ]; then BASE="${INPUT_BASE}"; fi
+          # 白名单：base_ref 会被拼进 refspec，只允许 ref 名合法字符，挡住 ; $() 反引号等注入。
+          if ! printf '%s' "$BASE" | grep -qE '^[A-Za-z0-9._/-]+$'; then
+            echo "::error::非法 base_ref：${BASE}"; exit 2
+          fi
+          echo "▸ base=$BASE"
+          git fetch --no-tags origin "+refs/heads/${BASE}:refs/remotes/origin/${BASE}"
+          # 判据必须可信：pull_request 下 checkout 的是 merge commit（含 PR 改动），
+          # 若直接跑 PR 工作区的 scripts/check_pr_body.py，被审者把它改成 sys.exit(0) 就能让 required check 永远绿。
+          # 只取 base 分支上的判定脚本到 RUNNER_TEMP 执行；取不到就判红，绝不回退到 PR 工作区副本。
+          if ! git show "origin/${BASE}:scripts/check_pr_body.py" > "$RUNNER_TEMP/check_pr_body.py" 2>/dev/null; then
+            echo "::error::base 分支上没有 scripts/check_pr_body.py，无法用可信判据校验 PR 正文。"
+            exit 2
+          fi
+          echo "▸ 判定脚本来自 origin/${BASE}"
+          python3 "$RUNNER_TEMP/check_pr_body.py"
 
       - name: 装 Node
         uses: actions/setup-node@v4
