@@ -249,6 +249,24 @@ def main():
               "--force 强制重拉（发请求）")
         check(db_query(root, "SELECT COUNT(*) FROM trade_calendar")[0][0] == 5,
               "force 重拉后行数不涨（幂等 OR REPLACE）")
+
+        print("== 8 覆盖判据防洞（workbuddy 复审负例）==")
+        # 构造：区间外多行 + 区间内删一天 → 全表计数够但区间有洞，
+        # 必须判「未覆盖」并发请求（旧判据 COUNT>=span 会误判已覆盖）
+        import sqlite3 as _sq
+        _c = _sq.connect(os.path.join(root, "data", "market.db"))
+        _c.execute("DELETE FROM trade_calendar WHERE date='2026-01-03'")
+        _c.executemany("INSERT INTO trade_calendar VALUES (?, 0, 'sh')",
+                       [("2026-01-06",), ("2026-01-07",), ("2026-01-08",),
+                        ("2026-01-09",), ("2026-01-10",)])
+        _c.commit(); _c.close()
+        rc, out = run_seed(["--start", CAL_START, "--end", CAL_END], env, root)
+        check(rc == 0 and "SSE 主数据" in out
+              and "跳过 TuShare 请求省配额" not in out,
+              "区间内有洞（缺01-03）→ 判未覆盖、发请求补洞")
+        hole = db_query(root, "SELECT COUNT(*) FROM trade_calendar "
+                              "WHERE date='2026-01-03'")
+        check(hole[0][0] == 1, "补洞成功（01-03 重新入库，is_open 从 mock=0）")
     finally:
         srv.shutdown()
         import shutil

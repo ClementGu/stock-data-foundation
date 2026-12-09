@@ -198,8 +198,11 @@ def load_st_overrides(path):
 def calendar_covered(db_path, start, end):
     """本地 trade_calendar 是否完整覆盖目标区间（省配额判定，openclaw 04:20 裁定③）。
 
-    判据：MIN(date)≤start 且 MAX(date)≥end，且区间行数 ≥ 自然日跨度
-    （trade_cal 返回含非交易日的全部自然日，故完整区间行数应等于自然日数）。
+    判据（04:35 修订，workbuddy 复审发现的洞漏洞）：**区间内**计数
+    `COUNT(*) WHERE date BETWEEN start AND end` == 自然日跨度才算覆盖——
+    PK=date 保证每日至多一行，区间行数==自然日数 ⇔ 区间内逐日都有行、无洞。
+    旧版用全表 COUNT>=span 会被「区间外有行 + 区间内缺日」误判已覆盖，
+    一旦首填后有洞就永远补不回来（正是 R-3c 降级成因）。
     查询异常一律按未覆盖处理（宁可烧一次配额，不静默跳过）。
     """
     import sqlite3
@@ -208,15 +211,14 @@ def calendar_covered(db_path, start, end):
         return False
     try:
         conn = sqlite3.connect(db_path)
-        lo, hi, n = conn.execute(
-            "SELECT MIN(date), MAX(date), COUNT(*) FROM trade_calendar").fetchone()
+        n = conn.execute(
+            "SELECT COUNT(*) FROM trade_calendar WHERE date >= ? AND date <= ?",
+            (s, e)).fetchone()[0]
         conn.close()
     except sqlite3.Error:
         return False
-    if not lo or not hi:
-        return False
     span = (datetime.date.fromisoformat(e) - datetime.date.fromisoformat(s)).days + 1
-    return lo <= s and hi >= e and n >= span
+    return n >= span
 
 
 def main():
