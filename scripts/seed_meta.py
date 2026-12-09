@@ -8,6 +8,9 @@
     免费档 trade_cal 限频 1次/小时：SSE 40203 → exit 1（提示 1 小时后重跑，
     脚本幂等）；SZSE 40203 → WARN 跳过校验、以 SSE 为准（两所 A 股交易日历
     一致是市场事实，校验是防御性的，不阻断首填）。
+    trade_calendar 实际为 SSE 单源（PK=date 单列 + 免费档 1次/小时），
+    SZSE 仅校验、绝不落库；将来升积分再恢复双源。
+    省配额：本地已完整覆盖目标区间时跳过请求（--force 强制重拉）。
   stock_basic（上市中 L）→ meta_symbol
 
 口径（openclaw 04:05 派单）：
@@ -117,7 +120,7 @@ def fetch_calendar(token, start, end):
     code, msg, data2 = call("SZSE")
     if code == 40203:
         print("WARN trade_cal(SZSE) 交叉校验因限频跳过（免费档 1次/小时）；"
-              "本次以 SSE 为准，两所 A 股交易日历一致性待有配额时复跑核验")
+              "本次仅 SSE 单源，以 SSE 为准，两所 A 股交易日历一致性待有配额时复跑核验")
     elif code != 0:
         print(f"WARN trade_cal(SZSE) 交叉校验失败 code={code} msg={msg}，跳过（"
               f"以 SSE 为准，不阻断）")
@@ -174,7 +177,10 @@ def fetch_symbols(token):
 
 
 def load_st_overrides(path):
-    """--st-file：每行「market code is_st」（空白分隔，# 注释）→ {(market,code): 0/1}。"""
+    """--st-file：每行「market code is_st」（空白分隔，# 注释）→ {(market,code):(0/1,行号)}。
+
+    行号随值返回，供覆盖时打印「第几行覆盖了哪个 code」可审计（openclaw 04:20 裁定）。
+    """
     overrides = {}
     with open(path, encoding="utf-8") as f:
         for ln, line in enumerate(f, 1):
@@ -185,8 +191,32 @@ def load_st_overrides(path):
                 print(f"环境不足：--st-file 第 {ln} 行格式须为「market code 0|1」: "
                       f"{line.strip()!r}")
                 sys.exit(2)
-            overrides[(s[0], s[1])] = int(s[2])
+            overrides[(s[0], s[1])] = (int(s[2]), ln)
     return overrides
+
+
+def calendar_covered(db_path, start, end):
+    """本地 trade_calendar 是否完整覆盖目标区间（省配额判定，openclaw 04:20 裁定③）。
+
+    判据：MIN(date)≤start 且 MAX(date)≥end，且区间行数 ≥ 自然日跨度
+    （trade_cal 返回含非交易日的全部自然日，故完整区间行数应等于自然日数）。
+    查询异常一律按未覆盖处理（宁可烧一次配额，不静默跳过）。
+    """
+    import sqlite3
+    s, e = ymd2iso(start), ymd2iso(end)
+    if not (len(s) == 10 and len(e) == 10):
+        return False
+    try:
+        conn = sqlite3.connect(db_path)
+        lo, hi, n = conn.execute(
+            "SELECT MIN(date), MAX(date), COUNT(*) FROM trade_calendar").fetchone()
+        conn.close()
+    except sqlite3.Error:
+        return False
+    if not lo or not hi:
+        return False
+    span = (datetime.date.fromisoformat(e) - datetime.date.fromisoformat(s)).days + 1
+    return lo <= s and hi >= e and n >= span
 
 
 def main():
@@ -196,6 +226,8 @@ def main():
     p.add_argument("--end", default=None, help="日历止 YYYYMMDD（缺省=今天）")
     p.add_argument("--st-file", default=None,
                    help="人工覆盖 is_st：每行「market code 0|1」，# 注释")
+    p.add_argument("--force", action="store_true",
+                   help="强制重拉 trade_cal（默认本地已完整覆盖目标区间时跳过请求省配额）")
     args = p.parse_args()
 
     token = os.environ.get("TUSHARE_TOKEN")
@@ -212,15 +244,23 @@ def main():
         print(f"环境不足：目标库不存在（先跑 migrate.py）: {db_path}")
         return 2
 
-    # 1) 日历（SSE+SZSE 交叉校验）
-    print(f"▸ trade_cal SSE+SZSE {start}~{end}（两所逐日交叉校验）")
-    try:
-        cal = fetch_calendar(token, start, end)
-    except RuntimeError as e:
-        print(f"环境不足：{e}")
-        return 2
-    if cal is None:
-        return 1
+    # 1) 日历（SSE 单源落库 + SZSE 交叉校验尽力而为）
+    import sqlite3
+    cal = None
+    if not args.force and calendar_covered(db_path, start, end):
+        print(f"▸ 本地 trade_calendar 已完整覆盖 {start}~{end}，"
+              f"跳过 TuShare 请求省配额（--force 可强制重拉），只补 meta_symbol")
+    else:
+        print(f"▸ trade_cal SSE 主数据 {start}~{end}（SZSE 交叉校验尽力而为；"
+              f"trade_calendar 实际为 SSE 单源——PK=date 单列 + 免费档 1次/小时，"
+              f"SZSE 仅校验、绝不落库，将来升积分再恢复双源）")
+        try:
+            cal = fetch_calendar(token, start, end)
+        except RuntimeError as e:
+            print(f"环境不足：{e}")
+            return 2
+        if cal is None:
+            return 1
 
     # 2) 品种元信息
     print("▸ stock_basic list_status=L（上市中）")
@@ -248,16 +288,19 @@ def main():
     conn = sqlite3.connect(db_path)
     try:
         cur = conn.cursor()
-        cur.executemany(
-            "INSERT OR REPLACE INTO trade_calendar "
-            "(date, is_trading_day, exchange) VALUES (?, ?, 'sh')",
-            cal)
+        if cal is not None:
+            cur.executemany(
+                "INSERT OR REPLACE INTO trade_calendar "
+                "(date, is_trading_day, exchange) VALUES (?, ?, 'sh')",
+                cal)
         rows = []
         n_over = 0
         for mk, code, name, board, is_st, list_date in syms:
             if (mk, code) in st_over:
-                is_st = st_over[(mk, code)]
-                n_over += 1
+                val, ln = st_over[(mk, code)]
+                is_st, n_over = val, n_over + 1
+                print(f"  st-file 第 {ln} 行覆盖 {mk} {code} → is_st={val}"
+                      f"（人工覆盖优先于 name 含 ST 判定）")
             rows.append((mk, code, name, board, is_st, list_date))
         cur.executemany(
             "INSERT OR REPLACE INTO meta_symbol "
@@ -278,8 +321,9 @@ def main():
     finally:
         conn.close()
 
-    print(f"OK seed_meta: trade_calendar +{len(cal)}（区间日 {len(cal)}，其中交易日 "
-          f"{n_trd}；表内共 {n_cal} 行）")
+    print(f"OK seed_meta: trade_calendar "
+          f"{'+' + str(len(cal)) + '（区间日 ' + str(len(cal)) + '）' if cal is not None else '（本地已覆盖，跳过拉取）'}"
+          f"；表内共 {n_cal} 行，其中交易日 {n_trd}")
     print(f"OK meta_symbol +{len(rows)}（表内共 {n_sym} 行；st-file 覆盖 {n_over} 条）")
     print(f"  board 分布: {json.dumps(boards, ensure_ascii=False)}"
           f"（is_st=1 共 {n_st}）")

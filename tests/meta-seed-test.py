@@ -67,8 +67,13 @@ def basic_items(with_unknown=False):
 
 
 class MockTS(BaseHTTPRequestHandler):
-    """按 api_name 分发；cal_szse_diff=True 时 SZSE 故意与 SSE 差一天。"""
-    cal_days = [("2026-01-01", 0), ("2026-01-02", 1), ("2026-01-05", 1)]
+    """按 api_name 分发；cal_szse_diff=True 时 SZSE 故意与 SSE 差一天。
+
+    cal_days 覆盖 CAL_START~CAL_END 全部自然日（TuShare 真实行为：含周末/假日
+    is_open=0），这样才能命中省配额判据「区间行数 ≥ 自然日跨度」。
+    """
+    cal_days = [("2026-01-01", 0), ("2026-01-02", 1), ("2026-01-03", 0),
+                ("2026-01-04", 0), ("2026-01-05", 1)]
     cal_szse_diff = False
     cal_szse_40203 = False
     basic_unknown = False
@@ -161,8 +166,9 @@ def main():
         check(ld.get("600000") == "1999-11-10", "list_date YYYYMMDD→YYYY-MM-DD")
         cal = db_query(root, "SELECT date, is_trading_day FROM trade_calendar "
                              "ORDER BY date")
-        check([c for c, _ in cal] == ["2026-01-01", "2026-01-02", "2026-01-05"],
-              "trade_calendar 三日入库（SSE+SZSE 交叉校验一致）")
+        check([c for c, _ in cal] == ["2026-01-01", "2026-01-02", "2026-01-03",
+                                     "2026-01-04", "2026-01-05"],
+              "trade_calendar 五日入库含非交易日（SSE+SZSE 交叉校验一致）")
         check(dict(cal).get("2026-01-02") == 1 and dict(cal).get("2026-01-01") == 0,
               "is_open 映射 is_trading_day 正确")
 
@@ -170,8 +176,9 @@ def main():
         n_sym = db_query(root, "SELECT COUNT(*) FROM meta_symbol")[0][0]
         n_cal = db_query(root, "SELECT COUNT(*) FROM trade_calendar")[0][0]
         snap = db_query(root, "SELECT * FROM meta_symbol ORDER BY market, code")
-        rc, out = run_seed(["--start", CAL_START, "--end", CAL_END], env, root)
-        check(rc == 0 and "重放" not in out and True, "重放 rc=0")
+        rc, out = run_seed(["--start", CAL_START, "--end", CAL_END, "--force"],
+                           env, root)
+        check(rc == 0, "重放(--force 真重放) rc=0")
         check(db_query(root, "SELECT COUNT(*) FROM meta_symbol")[0][0] == n_sym,
               f"meta_symbol 行数不涨（{n_sym}）")
         check(db_query(root, "SELECT COUNT(*) FROM trade_calendar")[0][0] == n_cal,
@@ -189,6 +196,8 @@ def main():
                             "--st-file", stf], env, root)
         check(rc == 0 and "st-file 覆盖" in out and "2 条" in out,
               "st-file 覆盖生效且日志写明来源与条数")
+        check("第 2 行覆盖 sh 600000" in out and "第 3 行覆盖 sh 600002" in out,
+              "逐条打印「第几行覆盖了哪个 code」（可审计）")
         st = dict((c, s) for _m, c, s in
                   db_query(root, "SELECT market, code, is_st FROM meta_symbol"))
         check(st.get("600000") == 1 and st.get("600002") == 0,
@@ -203,23 +212,43 @@ def main():
 
         print("== 5 两所日历不一致 → exit 1 ==")
         MockTS.cal_szse_diff = True
-        rc, out = run_seed(["--start", CAL_START, "--end", CAL_END], env, root)
+        rc, out = run_seed(["--start", CAL_START, "--end", CAL_END, "--force"],
+                           env, root)
         check(rc == 1 and "不一致" in out, "SSE/SZSE 日历冲突 → exit 1（数据异常）")
         MockTS.cal_szse_diff = False
 
         print("== 5b SZSE 限频(40203) → WARN 跳过校验、SSE 数据照常入库 rc=0 ==")
         MockTS.cal_szse_40203 = True
-        rc, out = run_seed(["--start", CAL_START, "--end", CAL_END], env, root)
-        check(rc == 0 and "WARN" in out and "跳过" in out and "以 SSE 为准" in out,
-              "SZSE 40203 → WARN 交叉校验跳过，不阻断")
+        rc, out = run_seed(["--start", CAL_START, "--end", CAL_END, "--force"],
+                           env, root)
+        check(rc == 0 and "WARN" in out and "跳过" in out and "以 SSE 为准" in out
+              and "本次仅 SSE 单源" in out,
+              "SZSE 40203 → WARN 跳过+记录「本次仅 SSE 单源」，不阻断")
         cal = db_query(root, "SELECT COUNT(*) FROM trade_calendar")[0][0]
-        check(cal == 3, "SZSE 限频时 SSE 日历照常入库（3 日）")
+        check(cal == 5, "SZSE 限频时 SSE 日历照常入库（5 日）")
         MockTS.cal_szse_40203 = False
+
 
         print("== 6 缺令牌 → exit 2 ==")
         rc, out = run_seed(["--start", CAL_START, "--end", CAL_END],
                            {"TUSHARE_API_BASE": base}, root)  # 无 TUSHARE_TOKEN
         check(rc == 2 and "环境不足" in out, "缺 TUSHARE_TOKEN → exit 2（环境不足明示）")
+
+        print("== 7 省配额：本地已覆盖 → 跳过请求；--force 重拉 ==")
+        rc, out = run_seed(["--start", CAL_START, "--end", CAL_END], env, root)
+        check(rc == 0 and "跳过 TuShare 请求省配额" in out
+              and "SSE 主数据" not in out,
+              "本地日历已完整覆盖 → 不发 trade_cal 请求（rc=0）")
+        check(db_query(root, "SELECT COUNT(*) FROM trade_calendar")[0][0] == 5,
+              "跳过路径日历行数不变（5）")
+        check(db_query(root, "SELECT COUNT(*) FROM meta_symbol")[0][0] == 5,
+              "跳过路径仍补 meta_symbol（stock_basic 照常拉）")
+        rc, out = run_seed(["--start", CAL_START, "--end", CAL_END, "--force"],
+                           env, root)
+        check(rc == 0 and "SSE 主数据" in out and "跳过 TuShare 请求省配额" not in out,
+              "--force 强制重拉（发请求）")
+        check(db_query(root, "SELECT COUNT(*) FROM trade_calendar")[0][0] == 5,
+              "force 重拉后行数不涨（幂等 OR REPLACE）")
     finally:
         srv.shutdown()
         import shutil
