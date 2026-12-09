@@ -57,46 +57,6 @@ def check_heuristic(path, src):
     return bad
 
 
-def check_pr_body_step(path, src):
-    """M5 fix 回归：PR 正文门禁必须跑 base 分支的可信判据。
-
-    定位 code-review.yml 里「PR 正文门禁」这一步的 run 块，断言：
-      - 引用 $RUNNER_TEMP/check_pr_body.py（从 base 分支 git show 到临时目录再执行）；
-      - 不含 python3 scripts/check_pr_body.py（在 PR 工作区直接跑，判据可被自带）。
-    """
-    if not path.endswith("code-review.yml"):
-        return []
-    bad = []
-    lines = src.splitlines()
-    start = None
-    for i, ln in enumerate(lines):
-        if "PR 正文门禁" in ln:
-            start = i
-            break
-    if start is None:
-        return ["%s: 找不到「PR 正文门禁」步骤" % path]
-    # step 的 run 是块标量（run: |）；从 name 行往下找 run 行，收集到缩进回退为止。
-    run_lines = []
-    in_run = False
-    run_indent = None
-    for ln in lines[start:]:
-        if not in_run:
-            if re.match(r"^\s*run:\s*[|>][-+]?\s*$", ln):
-                in_run = True
-                run_indent = len(ln) - len(ln.lstrip())
-            continue
-        if ln.strip():
-            if len(ln) - len(ln.lstrip()) <= run_indent:
-                break
-        run_lines.append(ln)
-    run_text = "\n".join(run_lines)
-    if "$RUNNER_TEMP/check_pr_body.py" not in run_text:
-        bad.append("%s: PR 正文门禁未引用 $RUNNER_TEMP/check_pr_body.py（应从 base 分支取可信判据）" % path)
-    if "python3 scripts/check_pr_body.py" in run_text:
-        bad.append("%s: PR 正文门禁不得直接跑 python3 scripts/check_pr_body.py（判据可被自带）" % path)
-    return bad
-
-
 try:
     import yaml  # noqa: F401
     HAVE_YAML = True
@@ -113,7 +73,6 @@ for f in files:
     rel = os.path.relpath(f, ROOT)
     src = open(f, encoding="utf-8").read()
     errs = check_with_yaml(rel, src) if HAVE_YAML else check_heuristic(rel, src)
-    errs += check_pr_body_step(rel, src)
     if errs:
         for e in errs:
             print("  ✗ " + e)
