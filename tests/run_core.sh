@@ -62,6 +62,10 @@ if [ "$rc" = "0" ]; then
   # M6 退出码契约回归：verify/apply/reconcile 三脚本×三情形（干净0/数据1/环境2，§9.1）+
   # T16 SELECT * 检查（大小写不敏感、scripts/+contracts/，剥注释，负例自测）。
   "$PYTHON_BIN" tests/exit-code-test.py || { echo "FAILED: tests/exit-code-test.py"; exit 1; }
+  # M1-meta-seed 回归：seed_meta（TuShare trade_cal 两所交叉校验 + stock_basic board
+  # 四映射/未知值 exit 2、is_st 判定与 st-file 覆盖、重放幂等、缺令牌 exit 2），
+  # 本地 mock 后端不依赖真实令牌/网络。
+  "$PYTHON_BIN" tests/meta-seed-test.py || { echo "FAILED: tests/meta-seed-test.py"; exit 1; }
   "$PYTHON_BIN" tests/negative-test.py || { echo "FAILED: tests/negative-test.py"; exit 1; }  # M7 负例 T17-T20
 fi
 

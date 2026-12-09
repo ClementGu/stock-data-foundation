@@ -1,0 +1,271 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""seed_meta.py — 填 trade_calendar / meta_symbol（openclaw 派单 M1-meta-seed，目标 v1.1.0）。
+
+背景：collect 三通道只产 kline 行，两表无采集通道 → R-3c/R-3b 走 degraded 形同虚设。
+本脚本用 TuShare 补：
+  trade_cal (exchange=SSE + SZSE 交叉校验) → trade_calendar（每日一行，以 SSE 为准）
+  stock_basic（上市中 L）        → meta_symbol
+
+口径（openclaw 04:05 派单）：
+  · board 只认 stock_basic.market 字段映射：主板→main、创业板→gem、科创板→star、
+    北交所→bse；映射不出的值打印 code+原值并 exit 2，绝不默认 main（禁 code 前缀猜）。
+  · is_st 用源字段 name 是否含 "ST" 判定（*ST/S*ST 同判）；--st-file 人工覆盖，
+    覆盖来源写进输出日志。
+  · 幂等可重放：INSERT OR REPLACE 按主键，重复跑行数不涨；只动这两张表，不碰 daily_kline。
+
+环境契约（设计 §2.7，不写死路径）：REPO_ROOT / MARKET_DB 推导库路径；
+TUSHARE_TOKEN 令牌（只从环境读，缺失 exit 2「环境不足」）；
+TUSHARE_API_BASE 可覆盖（测试 mock 用，openclaw 裁定②同款）。
+退出码（§9.1）：0 成功；1 数据异常（后端 code≠0 原样报 / 两所日历不一致 / 0 行）；
+2 环境不足（无令牌 / 无库 / 网络重试全失败 / 字段缺）。
+"""
+import argparse
+import datetime
+import json
+import os
+import sys
+import time
+import urllib.error
+import urllib.request
+
+TUSHARE_API_BASE = os.environ.get("TUSHARE_API_BASE", "https://api.tushare.pro")
+REQ_TIMEOUT = 30
+HTTP_UA = "Mozilla/5.0 (compatible; stock-seedmeta/1.0)"
+
+# board 映射（openclaw 派单第 2 条：只认 stock_basic.market，未知值 exit 2）
+BOARD_MAP = {"主板": "main", "创业板": "gem", "科创板": "star", "北交所": "bse"}
+TS_EXCHANGE = {"SSE": "sh", "SZSE": "sz", "BSE": "bj"}   # trade_cal 交易所 → 本地枚举
+TS_SUFFIX = {".SH": "sh", ".SZ": "sz", ".BJ": "bj"}      # ts_code 后缀 → market
+
+
+def repo_root():
+    env = os.environ.get("REPO_ROOT")
+    if env:
+        return env
+    return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def ts_post(api_name, token, params, retries=3):
+    """TuShare Pro REST：POST JSON → (code, msg, data)。3 次重试（2s/5s 退避）。
+
+    与 collect.py ts_post 同口径：网络全失败抛 RuntimeError；code≠0 原样返回
+    给调用方报出（禁止伪造、不静默）。
+    """
+    payload = json.dumps({"api_name": api_name, "token": token,
+                          "params": params, "fields": ""}).encode("utf-8")
+    last = None
+    for attempt in range(retries):
+        try:
+            req = urllib.request.Request(
+                TUSHARE_API_BASE, data=payload,
+                headers={"Content-Type": "application/json", "User-Agent": HTTP_UA})
+            with urllib.request.urlopen(req, timeout=REQ_TIMEOUT) as r:
+                resp = json.loads(r.read().decode("utf-8", "replace"))
+                return int(resp.get("code", -1)), resp.get("msg"), resp.get("data") or {}
+        except (urllib.error.URLError, urllib.error.HTTPError, OSError,
+                json.JSONDecodeError) as e:
+            last = e
+            if attempt < retries - 1:
+                time.sleep(2 * (attempt + 1))
+    raise RuntimeError(f"TuShare 请求失败（{retries} 次重试后）: {api_name} 最后错误: {last}")
+
+
+def ymd2iso(s):
+    """TuShare YYYYMMDD → YYYY-MM-DD（list_date/cal_date 通用）。"""
+    return f"{s[0:4]}-{s[4:6]}-{s[6:8]}" if s and len(s) == 8 else s
+
+
+def fetch_calendar(token, start, end):
+    """trade_cal SSE+SZSE 各拉一遍 → 逐日交叉校验 → [(iso_date, is_open)]。
+
+    两所同日 is_open 不一致 → 返回 None（调用方 exit 1，数据异常不静默）。
+    """
+    cals = {}
+    for ex in ("SSE", "SZSE"):
+        code, msg, data = ts_post("trade_cal", token,
+                                   {"exchange": ex, "start_date": start, "end_date": end})
+        if code != 0:
+            print(f"FAIL trade_cal({ex}) 后端 code={code} msg={msg} → 原样报出，不伪造")
+            return None
+        rows = {}
+        for it in (data.get("items") or []):
+            # fields: exchange, cal_date, is_open, pretrade_date（按官方文档顺序）
+            d = ymd2iso(it[1])
+            if not d or len(it) < 3 or it[2] not in (0, 1):
+                print(f"FAIL trade_cal({ex}) 字段缺失/非法行: {it} → exit 1（数据异常）")
+                return None
+            rows[d] = int(it[2])
+        if not rows:
+            print(f"FAIL trade_cal({ex}) 0 行（{start}~{end}）→ exit 1（数据异常，不静默）")
+            return None
+        cals[ex] = rows
+    sse, szse = cals["SSE"], cals["SZSE"]
+    days = sorted(set(sse) | set(szse))
+    out = []
+    for d in days:
+        a, b = sse.get(d), szse.get(d)
+        if a is None or b is None or a != b:
+            print(f"FAIL 两所日历不一致: {d} SSE={a} SZSE={b} → exit 1（数据异常）")
+            return None
+        out.append((d, a))
+    return out
+
+
+def fetch_symbols(token):
+    """stock_basic（上市中）→ [(market, code, name, board, is_st, list_date)]。
+
+    board 未知 market 值 → 返回 None 并已打印该 code+原值（调用方 exit 2）。
+    """
+    code, msg, data = ts_post("stock_basic", token, {"list_status": "L"})
+    if code != 0:
+        print(f"FAIL stock_basic 后端 code={code} msg={msg} → 原样报出，不伪造")
+        return None
+    items = data.get("items") or []
+    if not items:
+        print("FAIL stock_basic 0 行 → exit 1（数据异常，不静默）")
+        return None
+    out, unknown = [], []
+    for it in items:
+        # fields: ts_code, symbol, name, area, industry, market, list_date
+        ts_code, symbol, name, _area, _industry, market, list_date = it[:7]
+        suffix = ts_code[ts_code.rfind("."):] if "." in ts_code else ""
+        mk = TS_SUFFIX.get(suffix)
+        if mk is None or (symbol or "").strip() == "":
+            print(f"环境不足：stock_basic 字段缺失/非法: {it} → exit 2（源数据畸形）")
+            return "MALFORMED"
+        board = BOARD_MAP.get(market)
+        if board is None:
+            unknown.append((ts_code, market))
+            continue
+        out.append((mk, symbol.strip(), name or "", board,
+                    1 if "ST" in (name or "") else 0,
+                    ymd2iso(list_date)))
+    if unknown:
+        for ts_code, market in unknown[:20]:
+            print(f"FAIL 未知 board 源值: {ts_code} market={market}（映射表无此值，"
+                  f"不许默认 main，按派单 exit 2）")
+        print(f"FAIL 共 {len(unknown)} 个未知 market 值 → exit 2")
+        return "UNKNOWN_BOARD"
+    return out
+
+
+def load_st_overrides(path):
+    """--st-file：每行「market code is_st」（空白分隔，# 注释）→ {(market,code): 0/1}。"""
+    overrides = {}
+    with open(path, encoding="utf-8") as f:
+        for ln, line in enumerate(f, 1):
+            s = line.split("#", 1)[0].split()
+            if not s:
+                continue
+            if len(s) != 3 or s[0] not in ("sh", "sz", "bj") or s[2] not in ("0", "1"):
+                print(f"环境不足：--st-file 第 {ln} 行格式须为「market code 0|1」: "
+                      f"{line.strip()!r}")
+                sys.exit(2)
+            overrides[(s[0], s[1])] = int(s[2])
+    return overrides
+
+
+def main():
+    p = argparse.ArgumentParser(
+        description="填 trade_calendar / meta_symbol（TuShare trade_cal + stock_basic）")
+    p.add_argument("--start", default=None, help="日历起 YYYYMMDD（缺省=今天-2年）")
+    p.add_argument("--end", default=None, help="日历止 YYYYMMDD（缺省=今天）")
+    p.add_argument("--st-file", default=None,
+                   help="人工覆盖 is_st：每行「market code 0|1」，# 注释")
+    args = p.parse_args()
+
+    token = os.environ.get("TUSHARE_TOKEN")
+    if not token:
+        print("环境不足：TUSHARE_TOKEN 未设置（令牌只从环境读，不写死）")
+        return 2
+    today = datetime.date.today()
+    end = args.end or today.strftime("%Y%m%d")
+    start = args.start or (today.replace(year=today.year - 2)).strftime("%Y%m%d")
+
+    root = repo_root()
+    db_path = os.environ.get("MARKET_DB", os.path.join(root, "data", "market.db"))
+    if not os.path.isfile(db_path):
+        print(f"环境不足：目标库不存在（先跑 migrate.py）: {db_path}")
+        return 2
+
+    # 1) 日历（SSE+SZSE 交叉校验）
+    print(f"▸ trade_cal SSE+SZSE {start}~{end}（两所逐日交叉校验）")
+    try:
+        cal = fetch_calendar(token, start, end)
+    except RuntimeError as e:
+        print(f"环境不足：{e}")
+        return 2
+    if cal is None:
+        return 1
+
+    # 2) 品种元信息
+    print("▸ stock_basic list_status=L（上市中）")
+    try:
+        syms = fetch_symbols(token)
+    except RuntimeError as e:
+        print(f"环境不足：{e}")
+        return 2
+    if syms in ("UNKNOWN_BOARD", "MALFORMED"):
+        return 2          # 派单第 2/5 条：未知 board 源值 / 源字段畸形 → exit 2
+    if syms is None:
+        return 1          # 后端 code≠0 / 0 行 → 数据异常
+
+    # 3) --st-file 人工覆盖（在源判定之后）
+    st_over = {}
+    if args.st_file:
+        if not os.path.isfile(args.st_file):
+            print(f"环境不足：--st-file 不存在: {args.st_file}")
+            return 2
+        st_over = load_st_overrides(args.st_file)
+        print(f"▸ st-file 覆盖来源: {args.st_file}（{len(st_over)} 条，人工覆盖优先于"
+              f"name 含 ST 判定）")
+
+    import sqlite3
+    conn = sqlite3.connect(db_path)
+    try:
+        cur = conn.cursor()
+        cur.executemany(
+            "INSERT OR REPLACE INTO trade_calendar "
+            "(date, is_trading_day, exchange) VALUES (?, ?, 'sh')",
+            cal)
+        rows = []
+        n_over = 0
+        for mk, code, name, board, is_st, list_date in syms:
+            if (mk, code) in st_over:
+                is_st = st_over[(mk, code)]
+                n_over += 1
+            rows.append((mk, code, name, board, is_st, list_date))
+        cur.executemany(
+            "INSERT OR REPLACE INTO meta_symbol "
+            "(market, code, name, board, is_st, list_date) VALUES (?, ?, ?, ?, ?, ?)",
+            rows)
+        conn.commit()
+        # 幂等自证：重放后行数与插入条数一致（OR REPLACE 不涨行）
+        n_cal = cur.execute("SELECT COUNT(*) FROM trade_calendar").fetchone()[0]
+        n_sym = cur.execute("SELECT COUNT(*) FROM meta_symbol").fetchone()[0]
+        n_trd = cur.execute("SELECT COUNT(*) FROM trade_calendar "
+                            "WHERE is_trading_day=1").fetchone()[0]
+        n_st = cur.execute("SELECT COUNT(*) FROM meta_symbol WHERE is_st=1").fetchone()[0]
+        boards = dict(cur.execute("SELECT board, COUNT(*) FROM meta_symbol "
+                                  "GROUP BY board ORDER BY board").fetchall())
+        touched = cur.execute("SELECT COUNT(*) FROM daily_kline").fetchone()[0] \
+            if cur.execute("SELECT name FROM sqlite_master "
+                           "WHERE type='table' AND name='daily_kline'").fetchone() else 0
+    finally:
+        conn.close()
+
+    print(f"OK seed_meta: trade_calendar +{len(cal)}（区间日 {len(cal)}，其中交易日 "
+          f"{n_trd}；表内共 {n_cal} 行）")
+    print(f"OK meta_symbol +{len(rows)}（表内共 {n_sym} 行；st-file 覆盖 {n_over} 条）")
+    print(f"  board 分布: {json.dumps(boards, ensure_ascii=False)}"
+          f"（is_st=1 共 {n_st}）")
+    if touched:
+        print(f"  （daily_kline 未动，仍 {touched} 行）")
+    else:
+        print("  （daily_kline 未动，0 行）")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

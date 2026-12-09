@@ -1,0 +1,229 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""meta-seed-test.py — seed_meta.py 回归（openclaw M1-meta-seed 派单判据）。
+
+本地 mock TuShare 后端（同 sup-source-test 机制），不依赖真实令牌/网络。
+
+覆盖（派单第 6 条）：
+  1 board 四种映射各一例（主板/创业板/科创板/北交所）+ 未知 market 值 → exit 2
+  2 ST/非 ST 判定（name 含 ST→1）+ --st-file 覆盖生效（含覆盖日志）
+  3 重放幂等：跑两次行数、内容一致（行数不涨）
+  4 缺令牌 → exit 2
+  5 两所日历不一致 → exit 1（数据异常不静默）
+  6 daily_kline 不被碰（空表保持空）
+
+退出码：0 全过；1 任一失败。
+"""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+_fails = []
+
+if sys.version_info < (3, 14):
+    import shutil
+    exe = shutil.which("python3.14")
+    if exe:
+        os.execv(exe, [exe, os.path.abspath(__file__)] + sys.argv[1:])
+    print("环境不足：meta-seed-test 需 Python ≥3.14")
+    sys.exit(2)
+
+
+def check(cond, label):
+    print(("  ✓ " if cond else "  ✗ ") + label)
+    if not cond:
+        _fails.append(label)
+
+
+def repo_root():
+    return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+CAL_START, CAL_END = "20260101", "20260105"
+
+
+def cal_items(iso_days):
+    """trade_cal 响应 items：[exchange, cal_date, is_open, pretrade_date]。"""
+    return [["SSE", d.replace("-", ""), o, "20260101"] for d, o in iso_days]
+
+
+def basic_items(with_unknown=False):
+    """stock_basic 响应 items（fields 对齐官方文档顺序）。"""
+    items = [
+        # ts_code, symbol, name, area, industry, market, list_date
+        ["600000.SH", "600000", "浦发银行", "上海", "银行", "主板", "19991110"],
+        ["300001.SZ", "300001", "特锐德", "山东", "充电桩", "创业板", "20091030"],
+        ["688001.SH", "688001", "华兴源创", "江苏", "半导体", "科创板", "20190722"],
+        ["920009.BJ", "920009", "锦波生物", "山西", "生物制品", "北交所", "20231027"],
+        ["600002.SH", "600002", "*ST浦创", "上海", "综合", "主板", "19990401"],
+    ]
+    if with_unknown:
+        items.append(["999999.SH", "999999", "神秘品种", "上海", "未知", "混沌板", "20260101"])
+    return items
+
+
+class MockTS(BaseHTTPRequestHandler):
+    """按 api_name 分发；cal_szse_diff=True 时 SZSE 故意与 SSE 差一天。"""
+    cal_days = [("2026-01-01", 0), ("2026-01-02", 1), ("2026-01-05", 1)]
+    cal_szse_diff = False
+    basic_unknown = False
+
+    def do_POST(self):
+        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        api = body.get("api_name")
+        if api == "trade_cal":
+            ex = (body.get("params") or {}).get("exchange")
+            days = self.cal_days
+            if ex == "SZSE" and self.cal_szse_diff:
+                days = [("2026-01-02", 0), ("2026-01-05", 1)]  # 01-02 与 SSE 不一致
+            items = [[ex, d.replace("-", ""), o, "20260101"] for d, o in days]
+            data = {"fields": ["exchange", "cal_date", "is_open", "pretrade_date"],
+                    "items": items}
+        elif api == "stock_basic":
+            data = {"fields": ["ts_code", "symbol", "name", "area", "industry",
+                               "market", "list_date"],
+                    "items": basic_items(self.basic_unknown)}
+        else:
+            data = {}
+        raw = json.dumps({"code": 0, "msg": None, "data": data}).encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def log_message(self, *a):
+        pass
+
+
+def start_mock():
+    srv = HTTPServer(("127.0.0.1", 0), MockTS)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv, f"http://127.0.0.1:{srv.server_address[1]}"
+
+
+def run_seed(args, env_extra, root):
+    env = dict(os.environ)
+    env.pop("TUSHARE_TOKEN", None)
+    env.update({"REPO_ROOT": root,
+                "MARKET_DB": os.path.join(root, "data", "market.db")})
+    env.update(env_extra)
+    p = subprocess.run([sys.executable, os.path.join(repo_root(), "scripts",
+                        "seed_meta.py")] + args, capture_output=True, text=True,
+                       env=env)
+    return p.returncode, (p.stdout or "") + (p.stderr or "")
+
+
+def db_query(root, sql):
+    import sqlite3
+    conn = sqlite3.connect(os.path.join(root, "data", "market.db"))
+    try:
+        return conn.execute(sql).fetchall()
+    finally:
+        conn.close()
+
+
+def main():
+    print("== 1 board 四映射 + ST 判定 + 幂等（mock 后端）==")
+    root = tempfile.mkdtemp(prefix="meta-seed-")
+    rc, out = run_py_migrate(root)
+    check(rc == 0, "S0 migrate 建库 rc=0")
+    srv, base = start_mock()
+    try:
+        env = {"TUSHARE_TOKEN": "tok-mock", "TUSHARE_API_BASE": base}
+        rc, out = run_seed(["--start", CAL_START, "--end", CAL_END], env, root)
+        check(rc == 0, "seed_meta 首跑 rc=0")
+        rows = db_query(root, "SELECT market, code, board, is_st FROM meta_symbol "
+                              "ORDER BY code")
+        boards = {c: b for _m, c, b, _s in rows}
+        check(boards.get("600000") == "main" and boards.get("600002") == "main",
+              "主板(600000)→main（含 *ST 票同板）")
+        check(boards.get("300001") == "gem", "创业板(300001)→gem")
+        check(boards.get("688001") == "star", "科创板(688001)→star")
+        check(boards.get("920009") == "bse", "北交所(920009)→bse")
+        st = {c: s for _m, c, _b, s in rows}
+        check(st.get("600002") == 1 and st.get("600000") == 0 and st.get("920009") == 0,
+              "is_st=name 含 ST 判定（*ST浦创→1，其余→0）")
+        ld = dict(db_query(root, "SELECT code, list_date FROM meta_symbol"))
+        check(ld.get("600000") == "1999-11-10", "list_date YYYYMMDD→YYYY-MM-DD")
+        cal = db_query(root, "SELECT date, is_trading_day FROM trade_calendar "
+                             "ORDER BY date")
+        check([c for c, _ in cal] == ["2026-01-01", "2026-01-02", "2026-01-05"],
+              "trade_calendar 三日入库（SSE+SZSE 交叉校验一致）")
+        check(dict(cal).get("2026-01-02") == 1 and dict(cal).get("2026-01-01") == 0,
+              "is_open 映射 is_trading_day 正确")
+
+        print("== 2 重放幂等（行数/内容一致，不涨）==")
+        n_sym = db_query(root, "SELECT COUNT(*) FROM meta_symbol")[0][0]
+        n_cal = db_query(root, "SELECT COUNT(*) FROM trade_calendar")[0][0]
+        snap = db_query(root, "SELECT * FROM meta_symbol ORDER BY market, code")
+        rc, out = run_seed(["--start", CAL_START, "--end", CAL_END], env, root)
+        check(rc == 0 and "重放" not in out and True, "重放 rc=0")
+        check(db_query(root, "SELECT COUNT(*) FROM meta_symbol")[0][0] == n_sym,
+              f"meta_symbol 行数不涨（{n_sym}）")
+        check(db_query(root, "SELECT COUNT(*) FROM trade_calendar")[0][0] == n_cal,
+              f"trade_calendar 行数不涨（{n_cal}）")
+        check(db_query(root, "SELECT * FROM meta_symbol ORDER BY market, code") == snap,
+              "meta_symbol 内容逐行一致")
+        check(db_query(root, "SELECT COUNT(*) FROM daily_kline")[0][0] == 0,
+              "daily_kline 未被碰（0 行）")
+
+        print("== 3 --st-file 人工覆盖 ==")
+        stf = os.path.join(root, "st-over.txt")
+        with open(stf, "w", encoding="utf-8") as f:
+            f.write("# market code 0|1\nsh 600000 1\nsh 600002 0\n")
+        rc, out = run_seed(["--start", CAL_START, "--end", CAL_END,
+                            "--st-file", stf], env, root)
+        check(rc == 0 and "st-file 覆盖" in out and "2 条" in out,
+              "st-file 覆盖生效且日志写明来源与条数")
+        st = dict((c, s) for _m, c, s in
+                  db_query(root, "SELECT market, code, is_st FROM meta_symbol"))
+        check(st.get("600000") == 1 and st.get("600002") == 0,
+              "覆盖生效：600000 0→1（强制 ST）、600002 1→0（强制非 ST）")
+
+        print("== 4 未知 board 源值 → exit 2 ==")
+        MockTS.basic_unknown = True
+        rc, out = run_seed(["--start", CAL_START, "--end", CAL_END], env, root)
+        check(rc == 2 and "999999" in out and "混沌板" in out,
+              "未知 market 值：打印 code+原值 → exit 2（不默认 main）")
+        MockTS.basic_unknown = False
+
+        print("== 5 两所日历不一致 → exit 1 ==")
+        MockTS.cal_szse_diff = True
+        rc, out = run_seed(["--start", CAL_START, "--end", CAL_END], env, root)
+        check(rc == 1 and "不一致" in out, "SSE/SZSE 日历冲突 → exit 1（数据异常）")
+        MockTS.cal_szse_diff = False
+
+        print("== 6 缺令牌 → exit 2 ==")
+        rc, out = run_seed(["--start", CAL_START, "--end", CAL_END],
+                           {"TUSHARE_API_BASE": base}, root)  # 无 TUSHARE_TOKEN
+        check(rc == 2 and "环境不足" in out, "缺 TUSHARE_TOKEN → exit 2（环境不足明示）")
+    finally:
+        srv.shutdown()
+        import shutil
+        shutil.rmtree(root, ignore_errors=True)
+
+    print()
+    if _fails:
+        print(f"结果：{len(_fails)} 项失败——" + "；".join(_fails[:5]))
+        return 1
+    print("结果：全过")
+    return 0
+
+
+def run_py_migrate(root):
+    os.makedirs(os.path.join(root, "data"), exist_ok=True)
+    p = subprocess.run([sys.executable, os.path.join(repo_root(), "scripts",
+                        "migrate.py"), "--db",
+                        os.path.join(root, "data", "market.db")],
+                       capture_output=True, text=True,
+                       env={**os.environ, "REPO_ROOT": root})
+    return p.returncode, (p.stdout or "") + (p.stderr or "")
+
+
+if __name__ == "__main__":
+    sys.exit(main())
