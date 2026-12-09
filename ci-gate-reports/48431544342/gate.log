@@ -1,0 +1,157 @@
+▸ base=main
+open-code-review v1.14.3 (f6379f71) linux/amd64
+built at: 2026-11-24T08:10:10Z
+https://github.com/alibaba/open-code-review
+▸ 判定脚本来自 origin/main
+▸ provider=deepseek model=deepseek-reasoner（key 由环境变量注入）
+▸ mode=review --from origin/main
+[ocr] 4 file(s) changed, reviewing 3 in /home/runner/work/stock-data-foundation/stock-data-foundation
+[ocr] Skipping docs/USAGE.md — filtered by path/extension rules
+[ocr] Filtered 1 file(s) by include/exclude rules
+[ocr] estimated cost: ~3 file(s), est. 130K input + 16K output ≈ 146K total tokens (rough; agent tool-use inflates this — actual reported after run)
+[ocr] token budget: 5.0M (dispatch stops once exceeded)
+[ocr] Skipping LLM grouping for 3 file(s), 638 changed line(s) — reviewing per file
+[ocr] Skipping plan phase for group "tests/run_core.sh" (1 file(s), max 4 lines, total 4 lines)
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read_diff path_array=[tests/meta-seed-test.py scripts/seed_meta.py]
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ code_search search_text=exit-code-test.py
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ code_search search_text=meta-seed-test
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=run_core.sh
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ code_search search_text=PYTHON_BIN
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read file_path=scripts/selfcheck.py start_line=1 end_line=90
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] Plan completed for group "tests/meta-seed-test.py"
+[ocr]   ▶ file_read end_line=100 file_path=tests/run_core.sh start_line=1
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/meta-seed-test.py start_line=1 end_line=80
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read_diff path_array=[scripts/seed_meta.py]
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ code_search search_text=cal_items file_patterns=[tests/meta-seed-test.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=run_core.sh
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read file_path=tests/meta-seed-test.py start_line=80 end_line=295
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/selfcheck.py start_line=1 end_line=120
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=run_core|tests/|test-\.py file_patterns=[scripts/selfcheck.py] use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_find query_name=migrate.py
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_find query_name=sup-source-test
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=scripts/migrate.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/sup-source-test.py start_line=1 end_line=80
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read_diff path_array=[tests/run_core.sh]
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ file_find query_name=migrations/0001
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=migrations/0001_init.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=PYTHON_BIN file_patterns=[tests/run_core.sh]
+[ocr]   ✔ code_search (2ms)
+[ocr] Round 2/2 added no new findings for group "tests/run_core.sh"; stopping early
+[ocr] Plan completed for group "scripts/seed_meta.py"
+[ocr]   ▶ file_read file_path=scripts/seed_meta.py start_line=180 end_line=300
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=TS_EXCHANGE file_patterns=[scripts/seed_meta.py]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read end_line=75 file_path=tests/run_core.sh start_line=1
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=migrations/0002
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read start_line=120 end_line=180 file_path=scripts/seed_meta.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=trade_calendar file_patterns=[migrations/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=meta_symbol file_patterns=[migrations/]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=migrations/0002_derived.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ code_search file_patterns=[tests/sup-source-test.py] search_text=in out
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search file_patterns=[tests/sup-source-test.py] search_text=version_info
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ code_search search_text=CREATE TABLE IF NOT EXISTS trade_calendar
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ file_find query_name=migrate.py
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=migrations/0002_derived.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/meta-seed-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=migrations/
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=tests/meta-seed-test.py start_line=150 end_line=200
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=152 file_path=tests/meta-seed-test.py start_line=138
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read start_line=240 end_line=295 file_path=tests/meta-seed-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ code_search search_text=sqlite3.connect file_patterns=[scripts/]
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=CREATE TABLE IF NOT EXISTS daily_kline
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_find query_name=scripts/
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search search_text=def ts_post file_patterns=[scripts/collect.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=scripts/collect.py start_line=230 end_line=340
+[ocr]   ✔ file_read (2ms)
+[ocr] Review filter removed 1 comment(s) for group "tests/meta-seed-test.py"
+[ocr]   ▶ file_read file_path=scripts/seed_meta.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/migrate.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=trade_calendar file_patterns=[*.sql]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=migrations/0002_derived.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ code_search search_text=CREATE TABLE IF NOT EXISTS daily_kline
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ file_find query_name=tests/sup-source-test.py
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read start_line=1 end_line=80 file_path=tests/sup-source-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=migrations/0001_init.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=sys.version_info < (3, 14) file_patterns=[tests/*.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=os.execv(exe file_patterns=[tests/*.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] Results written to ocr-report.json
+▸ 豁免名单取自 origin/main（PR 改不动它）
+────────────────────────────────────────────────────────
+status=complete  files_reviewed=3  comments=8
+severity: low=4, medium=4
+tokens=1147901  elapsed=3m36s
+
+✓ 通过：3 个文件审过，critical,high 级别 0 条。
+  注意口径：这只说明「ocr 没报严重问题」，不等于代码合格——
+  官方承认其大 PR 召回低于通用 agent，是拿召回换精度。
+verdict=pass
+coverage=3
+blocked=0
+────────────────────────────────────────────────────────
+门禁结论：exit 0
