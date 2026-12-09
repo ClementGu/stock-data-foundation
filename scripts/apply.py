@@ -282,8 +282,10 @@ def main():
 
     # 3. 应用（锁内）：integrity_check → 幂等判定（含因子补同步）→ kline 主事务
     #    → 因子独立替换事务（在主事务之后：adj_price 重算含当日新行）
+    #    锁超时（§7.5）默认 30s；LOCK_TIMEOUT_S 可覆盖（测试锁竞争用，不改语义）
+    lock_timeout = float(os.environ.get("LOCK_TIMEOUT_S", "30.0"))
     try:
-        with MarketLock(root, owner="apply.py"):
+        with MarketLock(root, timeout=lock_timeout, owner="apply.py"):
             conn = sqlite3.connect(db_path, timeout=30.0)
             conn.execute("PRAGMA busy_timeout=30000")
             try:
@@ -345,8 +347,9 @@ def main():
             finally:
                 conn.close()
     except RuntimeError as e:
+        # §9.1 契约：锁超时=环境失败 → exit 2（未进事务，零部分写入）
         print(f"FAIL {e}")
-        return 1
+        return 2
 
     result = {"date": date, "status": "ok", "rows": len(kline_rows),
               "inserted": inserted, "ignored": len(kline_rows) - inserted,
