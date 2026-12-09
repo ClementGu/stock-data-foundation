@@ -1,0 +1,140 @@
+▸ base=main
+open-code-review v1.14.3 (f6379f71) linux/amd64
+built at: 2026-11-24T08:10:10Z
+https://github.com/alibaba/open-code-review
+▸ 判定脚本来自 origin/main
+▸ provider=deepseek model=deepseek-reasoner（key 由环境变量注入）
+▸ mode=review --from origin/main
+[ocr] 4 file(s) changed, reviewing 4 in /home/runner/work/stock-data-foundation/stock-data-foundation
+[ocr] estimated cost: ~4 file(s), est. 114K input + 21K output ≈ 136K total tokens (rough; agent tool-use inflates this — actual reported after run)
+[ocr] token budget: 5.0M (dispatch stops once exceeded)
+[ocr] Skipping plan phase for group "scripts/apply.py,scripts/verify.py" (2 file(s), max 38 lines, total 45 lines)
+[ocr]   ▶ file_read file_path=scripts/apply.py start_line=240 end_line=380
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/verify.py start_line=1 end_line=230
+[ocr]   ✔ file_read (1ms)
+[ocr]   ▶ code_search search_text=class MarketLock
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_find query_name=lock
+[ocr]   ✔ file_find (1ms)
+[ocr]   ▶ file_read end_line=140 file_path=scripts/load.py start_line=1
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/verify.py start_line=230 end_line=403
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=120 file_path=scripts/apply.py start_line=1
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/apply.py start_line=120 end_line=240
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read_diff path_array=[tests/negative-test.py tests/run_core.sh]
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ code_search search_text=check2_package_integrity
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=verify_package
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=exit 2 file_patterns=[docs/ contracts/ *.md]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=未审成
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=docs/exit-codes.md
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=check2_package_integrity|verify_package\( file_patterns=[tests/] use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=scripts/verify.py start_line=310 end_line=340
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr] Plan completed for group "tests/negative-test.py,tests/run_core.sh"
+[ocr]   ▶ file_read file_path=scripts/verify.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/apply.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ✔ code_comment (4.523s)
+[ocr]   ▶ file_read file_path=scripts/load.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/migrate.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search file_patterns=[migrations/*.sql] use_perl_regexp=true
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=scripts/pack.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=migrations/0001_init.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=migrations/0002_derived.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read start_line=1 end_line=120 file_path=scripts/apply.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/apply.py start_line=240 end_line=380
+[ocr]   ✔ file_read (1ms)
+[ocr]   ▶ file_read end_line=240 file_path=scripts/apply.py start_line=120
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=raise RuntimeError file_patterns=[scripts/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=migrations/0004_restatement.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=100 file_path=scripts/load.py start_line=30
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=check2_package_integrity
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read start_line=1 end_line=120 file_path=scripts/verify.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/verify.py start_line=120 end_line=420
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=docs/exit-codes.md
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=def base_env|os.environ.copy\(\)|env = \{ file_patterns=[tests/*.py] use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=tests/negative-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/verify-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=unreviewable
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search file_patterns=[*.py *.sh *.md] search_text=check2
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=manifest.json file_patterns=[tests/verify-test.py]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ code_search search_text=schema_version
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read end_line=280 file_path=tests/verify-test.py start_line=180
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=440 file_path=tests/verify-test.py start_line=380
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search file_patterns=[docs/design-v5.md] search_text=版本协商|T18|schema_version use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=10000 file_patterns=[scripts/ tests/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=notes file_patterns=[scripts/ tests/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search use_perl_regexp=true file_patterns=[tests/verify-test.py] search_text=checksums|os.remove|必填
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read_diff path_array=[tests/run_core.sh]
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ code_search file_patterns=[scripts/run_day.py] search_text=apply.py|returncode|rc ==|exit
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_find query_name=run_day
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=tests/exit-code-test.py start_line=1 end_line=120
+[ocr]   ✔ file_read (1ms)
+[ocr]   ▶ file_read file_path=scripts/run_day.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read_diff path_array=[scripts/verify.py scripts/apply.py]
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] Round 1/2 added no new findings for group "tests/negative-test.py,tests/run_core.sh"; stopping early
+[ocr] Results written to ocr-report.json
+▸ 豁免名单取自 origin/main（PR 改不动它）
+────────────────────────────────────────────────────────
+status=complete  files_reviewed=4  comments=5
+severity: low=3, medium=2
+tokens=1257016  elapsed=2m28s
+
+✓ 通过：4 个文件审过，critical,high 级别 0 条。
+  注意口径：这只说明「ocr 没报严重问题」，不等于代码合格——
+  官方承认其大 PR 召回低于通用 agent，是拿召回换精度。
+verdict=pass
+coverage=4
+blocked=0
+────────────────────────────────────────────────────────
+门禁结论：exit 0
