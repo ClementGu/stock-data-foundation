@@ -1,0 +1,5 @@
+event=pull_request
+base_ref=main
+head_sha=da7902041ee17de8b6fb96e0a42cf93725693ee5
+ocr_bin=/opt/hostedtoolcache/node/22.23.5/x64/bin/ocr
+report_exists=yes
