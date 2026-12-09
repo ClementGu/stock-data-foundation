@@ -1,0 +1,122 @@
+▸ base=main
+open-code-review v1.14.3 (f6379f71) linux/amd64
+built at: 2026-11-24T08:10:10Z
+https://github.com/alibaba/open-code-review
+▸ 判定脚本来自 origin/main
+▸ provider=deepseek model=deepseek-reasoner（key 由环境变量注入）
+▸ mode=review --from origin/main
+[ocr] 2 file(s) changed, reviewing 2 in /home/runner/work/stock-data-foundation/stock-data-foundation
+[ocr] estimated cost: ~2 file(s), est. 55K input + 11K output ≈ 66K total tokens (rough; agent tool-use inflates this — actual reported after run)
+[ocr] token budget: 5.0M (dispatch stops once exceeded)
+[ocr] Skipping LLM grouping for 2 file(s), 60 changed line(s) — reviewing as one group
+[ocr] Skipping plan phase for group "scripts/verify.py,tests/verify-test.py" (2 file(s), max 48 lines, total 60 lines)
+[ocr]   ▶ file_read start_line=1 end_line=200 file_path=scripts/verify.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/verify.py start_line=200 end_line=400
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=260 start_line=1 file_path=tests/verify-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=380 start_line=260 file_path=tests/verify-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text="bj"|'bj' file_patterns=[scripts/*.py] use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=bse file_patterns=[scripts/*.py tests/*.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=scripts/pack.py start_line=1 end_line=260
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search file_patterns=[*.py *.md] search_text=ST_LIMIT
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search file_patterns=[scripts/*.py] search_text=is_st
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search file_patterns=[scripts/migrate.py] search_text=market
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search use_perl_regexp=true search_text=CREATE TABLE.*meta_symbol
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read end_line=60 file_path=migrations/0002_derived.sql start_line=30
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ code_search file_patterns=[migrations/*.sql] search_text=CREATE TABLE IF NOT EXISTS daily_kline
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read start_line=1 file_path=migrations/0001_init.sql end_line=35
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search file_patterns=[tests/verify-test.py] search_text=SYMS
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search file_patterns=[docs/*.md contracts/**] search_text=R-3b
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search file_patterns=[scripts/*.py] search_text=board
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search use_perl_regexp=true
+[ocr]   ✘ code_search failed: git grep failed: exit status 128: fatal: -e option, 'INSERT INTO meta_symbol|INSERT OR REPLACE INTO meta_symbol|meta_symbol (': missing closing parenthesis; fix the regular expression (e.g. use \( for a literal opening parenthesis), or set use_perl_regexp=false to search for the entire text literally
+[ocr]   ▶ code_search search_text=meta_symbol
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search file_patterns=[tests/verify-test.py] search_text=688
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search file_patterns=[tests/verify-test.py] search_text=star
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ code_search search_text=v_daily_kline
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read start_line=1 end_line=40 file_path=migrations/0004_restatement.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/verify-test.py start_line=380 end_line=464
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search file_patterns=[scripts/*.py] search_text=0.05
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=board
+[ocr]   ✔ code_search (6ms)
+[ocr]   ▶ file_find query_name=migrations/
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ file_read file_path=scripts/verify.py start_line=1 end_line=120
+[ocr]   ✔ file_read (4ms)
+[ocr]   ▶ file_read file_path=scripts/verify.py start_line=200 end_line=330
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read start_line=1 end_line=260 file_path=tests/verify-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/verify-test.py start_line=260 end_line=464
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/pack.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=meta_symbol file_patterns=[scripts/migrate.py migrations/*]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=CREATE TABLE.*meta_symbol use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=migrations/0002_derived.sql start_line=30 end_line=70
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=ST_LIMIT|MAIN_ST_LIMIT|BOARD_LIMIT
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=ST_LIMIT file_patterns=[*.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=LIMIT file_patterns=[scripts/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=ST±5%|ST 5%|ST_LIMIT|is_st file_patterns=[*.py *.md *.sql]
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=is_st file_patterns=[*.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=ST±5
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=CREATE TABLE IF NOT EXISTS daily_kline
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_find query_name=migrations/0001
+[ocr]   ✔ file_find (1ms)
+[ocr]   ▶ file_read file_path=migrations/0001_init.sql start_line=1 end_line=45
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=v_daily_kline file_patterns=[migrations/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=migrations/0004_restatement.sql
+[ocr]   ✔ file_read (2ms)
+[ocr] Round 2/2 added no new findings for group "scripts/verify.py,tests/verify-test.py"; stopping early
+[ocr] Results written to ocr-report.json
+▸ 豁免名单取自 origin/main（PR 改不动它）
+────────────────────────────────────────────────────────
+status=complete  files_reviewed=2  comments=2
+severity: low=1, medium=1
+tokens=1313645  elapsed=3m50s
+
+✓ 通过：2 个文件审过，critical,high 级别 0 条。
+  注意口径：这只说明「ocr 没报严重问题」，不等于代码合格——
+  官方承认其大 PR 召回低于通用 agent，是拿召回换精度。
+verdict=pass
+coverage=2
+blocked=0
+────────────────────────────────────────────────────────
+门禁结论：exit 0
