@@ -81,7 +81,7 @@ def read_only_conn(db_path):
 
 
 def aggregates_from_db(db_path, date):
-    """本地侧：v_daily_kline WHERE date=D（显式列，禁 SELECT *，§2.6-9）。"""
+    """本地侧：v_daily_kline WHERE date=D（显式列，禁全列星查询，§2.6-9）。"""
     conn = read_only_conn(db_path)
     try:
         rows = conn.execute(

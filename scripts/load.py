@@ -11,7 +11,7 @@
   · 持 locks/market.lock（内容 {domain,owner,pid,acquired_at}，设计 §7）：
     flock 互斥，busy_timeout=30s 超时退出码 1，绝不跳锁硬写；
   · ingested_at = RFC3339 +08:00（契约 source=loader，本步负责）；
-  · 只用标准库 sqlite3；显式列名（禁 SELECT *，设计 §2.6-9）。
+  · 只用标准库 sqlite3；显式列名（禁全列星查询，设计 §2.6-9）。
 
 环境契约（设计 §2.7）：REPO_ROOT（缺省脚本定位仓库根）；MARKET_DB 环境变量
 指定目标库（缺省 <repo>/data/market.db）。

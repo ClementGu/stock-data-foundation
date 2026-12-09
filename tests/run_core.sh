@@ -59,6 +59,9 @@ if [ "$rc" = "0" ]; then
   "$PYTHON_BIN" tests/drill-test.py || { echo "FAILED: tests/drill-test.py"; exit 1; }
   # M5 PR 正文门禁：三栏「改了什么/怎么验/回滚」纯文本判据（design-v4 §11.6）。
   python3 tests/pr-body-test.py || { echo "FAILED: tests/pr-body-test.py"; exit 1; }
+  # M6 退出码契约回归：verify/apply/reconcile 三脚本×三情形（干净0/数据1/环境2，§9.1）+
+  # T16 SELECT * 检查（大小写不敏感、scripts/+contracts/，剥注释，负例自测）。
+  "$PYTHON_BIN" tests/exit-code-test.py || { echo "FAILED: tests/exit-code-test.py"; exit 1; }
 fi
 
 case "$rc" in
