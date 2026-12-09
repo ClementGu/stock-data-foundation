@@ -1,0 +1,25 @@
+▸ base=main
+open-code-review v1.14.3 (f6379f71) linux/amd64
+built at: 2026-11-24T08:10:10Z
+https://github.com/alibaba/open-code-review
+▸ 判定脚本来自 origin/main
+▸ provider=deepseek model=deepseek-reasoner（key 由环境变量注入）
+▸ mode=review --from origin/main
+[ocr] 2 file(s) changed, reviewing 0 in /home/runner/work/stock-data-foundation/stock-data-foundation
+[ocr] Skipping CHANGELOG.md — filtered by path/extension rules
+[ocr] Skipping docs/USAGE.md — filtered by path/extension rules
+[ocr] Filtered 2 file(s) by include/exclude rules
+[ocr] No supported files changed. Skipping review.
+[ocr] Results written to ocr-report.json
+▸ 豁免名单取自 origin/main（PR 改不动它）
+────────────────────────────────────────────────────────
+status=skipped  files_reviewed=0  comments=0
+tokens=0  elapsed=0s
+
+○ NA —— 本次改动没有任何可审文件（selected 为空），按预期豁免。
+    既不是「通过」，也不是「失败」；纯文档 PR 走这一档。
+verdict=na
+coverage=0
+blocked=0
+────────────────────────────────────────────────────────
+门禁结论：exit 0
