@@ -1,0 +1,70 @@
+▸ base=main
+open-code-review v1.14.3 (f6379f71) linux/amd64
+built at: 2026-11-24T08:10:10Z
+https://github.com/alibaba/open-code-review
+▸ 判定脚本来自 origin/main
+▸ provider=deepseek model=deepseek-reasoner（key 由环境变量注入）
+▸ mode=review --from origin/main
+[ocr] 4 file(s) changed, reviewing 4 in /home/runner/work/stock-data-foundation/stock-data-foundation
+[ocr] estimated cost: ~4 file(s), est. 85K input + 21K output ≈ 106K total tokens (rough; agent tool-use inflates this — actual reported after run)
+[ocr] token budget: 5.0M (dispatch stops once exceeded)
+[ocr] Plan completed for group ".github/workflows/code-review.yml,scripts/check_pr_body.py,tests/pr-body-test.py,tests/run_core.sh"
+[ocr]   ▶ file_read start_line=1 end_line=120 file_path=.github/workflows/code-review.yml
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/run_core.sh start_line=1 end_line=90
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=pull_request_template
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search search_text=改了什么
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=.github/pull_request_template.md
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=def main(argv file_patterns=[scripts/*.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=check_pr_body
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=tests/workflow-yaml-test.py start_line=1 end_line=120
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=run_core.sh
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=scripts/selfcheck.py start_line=1 end_line=100
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=252 file_path=scripts/selfcheck.py start_line=100
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/check_pr_body.py start_line=20 end_line=70
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] No tool calls parsed for .github/workflows/code-review.yml,scripts/check_pr_body.py,tests/pr-body-test.py,tests/run_core.sh, retrying...
+[ocr]   ▶ file_read file_path=.github/workflows/code-review.yml
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=pull_request_template
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search search_text=check_pr_body
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=.github/pull_request_template.md
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=scripts/selfcheck.py file_patterns=[*.py *.sh *.md *.json]
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read file_path=tests/workflow-yaml-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/selfcheck.py start_line=1 end_line=120
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] Results written to ocr-report.json
+▸ 豁免名单取自 origin/main（PR 改不动它）
+────────────────────────────────────────────────────────
+status=complete  files_reviewed=4  comments=5
+severity: high=1, low=2, medium=2
+tokens=442014  elapsed=2m9s
+
+✗ 存在 1 条 fail 级别发现（阈值 critical,high），门禁拦截：
+   [high/security] .github/workflows/code-review.yml:63  本步直接在 PR 工作区里跑 `scripts/check_pr_body.py`，而 `pull_request` 下 checkout 的是 merge commit（含 PR 自己的改动）。这与同 job「跑门禁」步第 149–153 行写明的约束（“直接跑 scripts/ 等于让被审者自带判据”）冲突：PR 只要把 `scripts/check_p
+verdict=blocked
+coverage=4
+blocked=1
+────────────────────────────────────────────────────────
+门禁结论：exit 1
