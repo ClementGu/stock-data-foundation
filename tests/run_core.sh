@@ -16,6 +16,8 @@ if [ "$rc" = "0" ]; then
   python3 tests/workflow-yaml-test.py || { echo "FAILED: tests/workflow-yaml-test.py"; exit 1; }
   # migrate.py 回归：历史跟 DB 走 + 重放幂等 + 漂移/损坏 fail-closed（openclaw P1）
   python3 tests/migrate-test.py || { echo "FAILED: tests/migrate-test.py"; exit 1; }
+  # M3: check_contract 逐表 PK 负例回归（修复后 --strict 应全绿，任一红→exit 1）
+  python3 tests/contract-pk-test.py --strict || { echo "FAILED: tests/contract-pk-test.py --strict"; exit 1; }
   # M1-2 C1-C3 回归：单位换算 + tdx .day 解析 + T01/T03 幂等（设计 §9）
   python3 tests/m1-test.py || { echo "FAILED: tests/m1-test.py"; exit 1; }
   # M1-3 pack 回归：manifest/sign/checksums/zstd/check1 降级（设计 §3.2/§4）。
