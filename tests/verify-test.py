@@ -3,7 +3,7 @@
 """verify.py / apply.py 回归（M1-4，openclaw 派单判据：T04/T05/T06/T14 + apply 幂等）。
 
 覆盖（设计 §4 三关 + §3.4 事务边界）：
-  1 环境前置：缺包目录 → verify exit 1；缺库 → exit 2
+  1 环境前置：缺包目录 → verify exit 2（§9.1 未审成）；缺库 → exit 2
   2 verify pass（fixtures：meta_symbol/trade_calendar/prev_close 注入库）：
     run/<D>/verify.json status=pass，schema_hash 同版本自检
   3 T04 篡改 manifest → sign 失配拒收，verify_fail/<D>/verify.json 落盘
@@ -188,7 +188,8 @@ def main():
                     "--db", os.path.join(tmp, "data", "market.db")],
                    capture_output=True, text=True, env=base_env(tmp), check=True)
     rc, out = run_script(tmp, "verify.py")
-    check(rc == 1 and "包目录不存在" in out, "缺包目录 → verify exit 1")
+    check(rc == 2 and "包目录不存在" in out and "未审成" in out,
+          "缺包目录 → verify exit 2（§9.1 未审成，openclaw 12-10 裁定对齐）")
     shutil.rmtree(tmp, ignore_errors=True)
 
     print("== 2 verify pass（fixtures 注入：calendar/meta/prev_close）==")

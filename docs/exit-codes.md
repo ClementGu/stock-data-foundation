@@ -27,8 +27,8 @@
 | apply：verify 不过拒收 | 1 | 1 | 一致 |
 | reconcile：库缺（daily/noop/db-export） | 2 | 2 | 一致 |
 | reconcile：差额≠0 | 1 | 1 | 一致 |
-| verify：**包目录缺** | 2（未审成） | **1** | **偏差**：既有实现按「包侧拒收」返回 1，`tests/verify-test.py` 第 1 节（L191）已锁死该行为。是否对齐契约改 2（需同步改 verify-test 断言）待 openclaw 裁定，裁定前以实现现状为准。 |
-| apply：包目录缺 | （表未列） | 1（上游未出包，拒收不动库） | 与 verify 同口径 |
+| verify：**包目录缺** | 2（未审成） | 2 | 已对齐（openclaw 12-10 裁定，随本单改为 return 2 + 文案「未审成」；verify-test 第 1 节断言同步改 2） |
+| apply：包目录缺 | （表未列） | 1（上游未出包，拒收不动库） | 与 verify 不同口径：apply 的 2=锁/磁盘/rollback，包缺按「verify 未过拒收」归 1（§9.1 表未列，维持现状） |
 
 ## T16：禁 `SELECT *`（大小写不敏感）
 

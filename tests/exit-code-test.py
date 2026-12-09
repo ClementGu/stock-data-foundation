@@ -106,6 +106,11 @@ def main():
     rc, out = run_env(tmp, "verify.py", {"MARKET_DB":
                                          os.path.join(tmp, "data", "nope.db")})
     check(rc == 2 and "环境不足" in out, "verify 库缺 → exit 2（环境不足明示）")
+    # 包缺（PKG_DIR 指向不存在目录）→ 2（§9.1 未审成，openclaw 12-10 裁定对齐）
+    rc, out = run_env(tmp, "verify.py", {"PKG_DIR":
+                                         os.path.join(tmp, "inbox", "nope")})
+    check(rc == 2 and "包目录不存在" in out and "未审成" in out,
+          "verify 包缺 → exit 2（未审成）")
     shutil.rmtree(tmp, ignore_errors=True)
 
     print("== 2 apply：0=应用成功 / 1=数据被拒 / 2=环境（§9.1）==")

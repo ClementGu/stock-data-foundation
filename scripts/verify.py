@@ -361,8 +361,10 @@ def main():
         return 2
     pkg_dir = os.environ.get("PKG_DIR", os.path.join(root, "inbox", date))
     if not os.path.isdir(pkg_dir):
-        print(f"FAIL 包目录不存在: {pkg_dir}（本地收包位置，可用 PKG_DIR 指定）")
-        return 1
+        # §9.1 契约：包缺=未审成 → exit 2（openclaw 12-10 裁定对齐）
+        print(f"FAIL 包目录不存在: {pkg_dir}（未审成，§9.1 exit 2；"
+              f"本地收包位置，可用 PKG_DIR 指定）")
+        return 2
 
     outcome = verify_package(root, db_path, date, pkg_dir)
     passed = outcome[0]
