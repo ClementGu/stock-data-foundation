@@ -46,6 +46,15 @@ bash tests/run_core.sh                                        # 期望 ALL PASS
 
 两个库是**独立文件**，脚本从不 ATTACH 混写；行情侧连接一律 `PRAGMA query_only=ON`。
 
+首次使用还需填元信息表（`trade_calendar` / `meta_symbol`，否则 R-3b/R-3c 走 degraded）：
+
+```bash
+export TUSHARE_TOKEN=<令牌>        # 只从环境读，缺失 exit 2
+python3 scripts/seed_meta.py        # 默认近两年日历 + 上市品种；幂等可重放
+```
+
+注意：`trade_calendar` 实际为 **SSE 单源**（PK=date 单列 + TuShare 免费档 trade_cal 1次/小时），SZSE 仅做交叉校验、绝不落库；本地已完整覆盖目标区间时自动跳过请求省配额（`--force` 强制重拉），将来升积分再恢复双源。
+
 ## 5. 日常同步（一条链）
 
 顺序固定，任一步非 0 就停链告警，**不静默续跑**：
