@@ -1,0 +1,82 @@
+▸ base=main
+open-code-review v1.14.3 (f6379f71) linux/amd64
+built at: 2026-11-24T08:10:10Z
+https://github.com/alibaba/open-code-review
+▸ 判定脚本来自 origin/main
+▸ provider=deepseek model=deepseek-reasoner（key 由环境变量注入）
+▸ mode=review --from origin/main
+[ocr] 2 file(s) changed, reviewing 2 in /home/runner/work/stock-data-foundation/stock-data-foundation
+[ocr] estimated cost: ~2 file(s), est. 89K input + 11K output ≈ 100K total tokens (rough; agent tool-use inflates this — actual reported after run)
+[ocr] token budget: 5.0M (dispatch stops once exceeded)
+[ocr] Skipping LLM grouping for 2 file(s), 302 changed line(s) — reviewing per file
+[ocr] Plan completed for group "tests/meta-seed-test.py"
+[ocr]   ▶ code_search file_patterns=[scripts/seed_meta.py] search_text=本次仅 SSE 单源
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=derived_from_index file_patterns=[scripts/seed_meta.py]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ code_search file_patterns=[scripts/seed_meta.py] use_perl_regexp=true
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=scripts/seed_meta.py start_line=80 end_line=260
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/meta-seed-test.py start_line=1 end_line=160
+[ocr]   ✔ file_read (2ms)
+[ocr] Plan completed for group "scripts/seed_meta.py"
+[ocr]   ▶ file_read file_path=scripts/seed_meta.py start_line=1 end_line=120
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search use_perl_regexp=true search_text=fetch_symbols|MALFORMED file_patterns=[scripts/seed_meta.py]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=scripts/seed_meta.py start_line=120 end_line=340
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=472 file_path=scripts/seed_meta.py start_line=340
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/meta-seed-test.py start_line=160 end_line=330
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=472 file_path=scripts/seed_meta.py start_line=330
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=420 file_path=tests/meta-seed-test.py start_line=330
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=CREATE TABLE IF NOT EXISTS trade_calendar
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ file_read_diff path_array=[tests/meta-seed-test.py]
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ file_read file_path=migrations/0002_derived.sql start_line=20 end_line=60
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search file_patterns=[scripts/seed_meta.py] search_text=TX_KLINE_API_BASE
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] No tool calls parsed for tests/meta-seed-test.py, retrying...
+[ocr]   ▶ file_read file_path=tests/meta-seed-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read_diff path_array=[scripts/seed_meta.py]
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ file_read file_path=scripts/seed_meta.py start_line=1 end_line=160
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/seed_meta.py start_line=160 end_line=500
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/seed_meta.py start_line=330 end_line=460
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read_diff path_array=[tests/meta-seed-test.py]
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] No tool calls parsed for tests/meta-seed-test.py, retrying...
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] Results written to ocr-report.json
+▸ 豁免名单取自 origin/main（PR 改不动它）
+────────────────────────────────────────────────────────
+status=complete  files_reviewed=2  comments=8
+severity: low=5, medium=3
+tokens=613126  elapsed=2m46s
+
+✓ 通过：2 个文件审过，critical,high 级别 0 条。
+  注意口径：这只说明「ocr 没报严重问题」，不等于代码合格——
+  官方承认其大 PR 召回低于通用 agent，是拿召回换精度。
+verdict=pass
+coverage=2
+blocked=0
+────────────────────────────────────────────────────────
+门禁结论：exit 0
