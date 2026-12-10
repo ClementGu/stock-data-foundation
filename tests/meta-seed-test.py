@@ -76,6 +76,7 @@ class MockTS(BaseHTTPRequestHandler):
                 ("2026-01-04", 0), ("2026-01-05", 1)]
     cal_szse_diff = False
     cal_szse_40203 = False
+    cal_szse_missing_cols = False   # SZSE code=0 但 fields 缺 cal_date/is_open
     basic_unknown = False
     # tx 索引日线 bar 日期（--cal-from-index 用；默认与 TuShare 交易日一致）
     tx_days = ("2026-01-02", "2026-01-05")
@@ -85,7 +86,10 @@ class MockTS(BaseHTTPRequestHandler):
         api = body.get("api_name")
         if api == "trade_cal":
             ex = (body.get("params") or {}).get("exchange")
-            if ex == "SZSE" and self.cal_szse_40203:
+            if ex == "SZSE" and self.cal_szse_missing_cols:
+                # 畸形成功响应：code=0 但缺关键列（#43 门禁真 high 场景）
+                data = {"fields": ["exchange", "pretrade_date"], "items": []}
+            elif ex == "SZSE" and self.cal_szse_40203:
                 raw = json.dumps({"code": 40203, "msg": "限频(1次/小时)"}).encode()
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json")
@@ -93,12 +97,13 @@ class MockTS(BaseHTTPRequestHandler):
                 self.end_headers()
                 self.wfile.write(raw)
                 return
-            days = self.cal_days
-            if ex == "SZSE" and self.cal_szse_diff:
-                days = [("2026-01-02", 0), ("2026-01-05", 1)]  # 01-02 与 SSE 不一致
-            items = [[ex, d.replace("-", ""), o, "20260101"] for d, o in days]
-            data = {"fields": ["exchange", "cal_date", "is_open", "pretrade_date"],
-                    "items": items}
+            else:
+                days = self.cal_days
+                if ex == "SZSE" and self.cal_szse_diff:
+                    days = [("2026-01-02", 0), ("2026-01-05", 1)]  # 01-02 与 SSE 不一致
+                items = [[ex, d.replace("-", ""), o, "20260101"] for d, o in days]
+                data = {"fields": ["exchange", "cal_date", "is_open", "pretrade_date"],
+                        "items": items}
         elif api == "stock_basic":
             data = {"fields": ["ts_code", "symbol", "name", "area", "industry",
                                "market", "list_date"],
@@ -240,6 +245,16 @@ def main():
         cal = db_query(root, "SELECT COUNT(*) FROM trade_calendar")[0][0]
         check(cal == 5, "SZSE 限频时 SSE 日历照常入库（5 日）")
         MockTS.cal_szse_40203 = False
+
+        print("== 5c SZSE 畸形成功响应（code=0 缺列）→ WARN 跳过、不误杀 ==")
+        MockTS.cal_szse_missing_cols = True
+        rc, out = run_seed(["--start", CAL_START, "--end", CAL_END, "--force"],
+                           env, root)
+        check(rc == 0 and "WARN" in out and "本次仅 SSE 单源" in out,
+              "SZSE 缺列 → WARN 跳过交叉校验、rc=0（不把尽力而为写成必然失败）")
+        check(db_query(root, "SELECT COUNT(*) FROM trade_calendar")[0][0] == 5,
+              "SZSE 缺列时 SSE 日历照常入库（5 日）")
+        MockTS.cal_szse_missing_cols = False
 
 
         print("== 6 缺令牌 → exit 2 ==")

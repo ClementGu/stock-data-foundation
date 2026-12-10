@@ -190,8 +190,6 @@ def fetch_calendar(token, start, end):
         try:
             ci_cal2, ci_open2 = cols2.index("cal_date"), cols2.index("is_open")
         except ValueError:
-            print(f"WARN trade_cal(SZSE) 返回列缺失（fields={cols2}），跳过交叉校验"
-                  f"（以 SSE 为准）")
             cols2 = None
         szse = {}
         if cols2 is not None:
@@ -199,11 +197,18 @@ def fetch_calendar(token, start, end):
                 d = ymd2iso(str(it[ci_cal2]))
                 if d and len(it) > ci_open2 and it[ci_open2] in (0, 1):
                     szse[d] = int(it[ci_open2])
-        for d in sorted(set(rows) | set(szse)):
-            a, b = rows.get(d), szse.get(d)
-            if a is None or b is None or a != b:
-                print(f"FAIL 两所日历不一致: {d} SSE={a} SZSE={b} → exit 1（数据异常）")
-                return None
+        if cols2 is None or not szse:
+            # 门禁 #43 真 high 修复：SZSE 缺列/0 行有效数据 → 跳过交叉校验
+            # （空 dict 若仍进下方循环会逐日判「不一致」→ exit 1，
+            # 把「尽力而为」写成「必然失败」）；语义与 40203 分支一致
+            print("WARN trade_cal(SZSE) 响应缺 cal_date/is_open 列或无有效行，"
+                  "跳过交叉校验；本次仅 SSE 单源，以 SSE 为准，不阻断")
+        else:
+            for d in sorted(set(rows) | set(szse)):
+                a, b = rows.get(d), szse.get(d)
+                if a is None or b is None or a != b:
+                    print(f"FAIL 两所日历不一致: {d} SSE={a} SZSE={b} → exit 1（数据异常）")
+                    return None
     return sorted(rows.items())
 
 
