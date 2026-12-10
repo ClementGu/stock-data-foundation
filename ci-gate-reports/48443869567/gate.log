@@ -1,0 +1,42 @@
+▸ base=main
+open-code-review v1.14.3 (f6379f71) linux/amd64
+built at: 2026-11-24T08:10:10Z
+https://github.com/alibaba/open-code-review
+▸ 判定脚本来自 origin/main
+▸ provider=deepseek model=deepseek-reasoner（key 由环境变量注入）
+▸ mode=review --from origin/main
+[ocr] 2 file(s) changed, reviewing 2 in /home/runner/work/stock-data-foundation/stock-data-foundation
+[ocr] estimated cost: ~2 file(s), est. 65K input + 11K output ≈ 76K total tokens (rough; agent tool-use inflates this — actual reported after run)
+[ocr] token budget: 5.0M (dispatch stops once exceeded)
+[ocr] Skipping LLM grouping for 2 file(s), 170 changed line(s) — reviewing as one group
+[ocr] Plan completed for group "scripts/seed_meta.py,tests/meta-seed-test.py"
+[ocr]   ▶ file_read file_path=scripts/seed_meta.py start_line=240 end_line=430
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/seed_meta.py start_line=1 end_line=240
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/meta-seed-test.py start_line=1 end_line=200
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/meta-seed-test.py start_line=200 end_line=330
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ file_read file_path=scripts/seed_meta.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/meta-seed-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] Results written to ocr-report.json
+▸ 豁免名单取自 origin/main（PR 改不动它）
+────────────────────────────────────────────────────────
+status=complete  files_reviewed=2  comments=5
+severity: high=1, low=2, medium=2
+tokens=178540  elapsed=1m43s
+
+✗ 存在 1 条 fail 级别发现（阈值 critical,high），门禁拦截：
+   [high/bug] scripts/seed_meta.py:197  When SZSE returns `code==0` but its `fields` lack `cal_date`/`is_open`, `cols2` is set to `None` and a WARN says the cross-check is skipped — but the cross-check loop right below s
+verdict=blocked
+coverage=2
+blocked=1
+────────────────────────────────────────────────────────
+门禁结论：exit 1
