@@ -2,6 +2,29 @@
 
 本项目所有值得记录的变更都在此文件。遵循语义化版本（MAJOR.MINOR.PATCH）。
 
+## [1.1.0] - 2026-12-10
+
+真实数据填入前置：`trade_calendar` / `meta_symbol` 采集通道上线，并补掉派生日历的三个高危口径问题。
+
+### Added
+
+- 新增 `scripts/seed_meta.py`：TuShare `trade_cal` / `stock_basic` 入库（`--start/--end`、幂等、`--st-file` 人工覆盖、字段按接口返回的 `fields` 动态索引）。
+- `--cal-from-index`：tx `sh000001` 指数日线派生日历（标注 `derived_from_index`），不依赖 TuShare 配额；TuShare 可取时仍以官方日历为准并交叉校验。
+- `--skip-calendar` / `--force`：分别用于只填品种、强制重拉。
+- 新增 `tests/meta-seed-test.py`（T 系列），接入 `run_core`。
+
+### Fixed
+
+- **日历派生不再写假 0**：只落 bar 覆盖到的区间，边界外不落行；`start` 早于首 bar 或请求被 `min(800,…)` 截断 → `exit 2`，一行不写。
+- **`end > last_bar`（盘前/盘中的今天、未来日期）**：只写到 `last_bar`，其后不落库，`calendar_covered` 据此判未覆盖，`--force` 可补。
+- **SZSE 畸形成功响应**（`code==0` 但缺 `cal_date/is_open`）不再误判为「两所不一致」阻断，改为 WARN「本次仅 SSE 单源」。
+- **TuShare 返回列序**：`fields=""` 时 `items` 列序与文档不一致，原按位置取列会把 `market` 读成行业缩写；改为按返回 `fields` 动态索引（calendar / stock_basic 全部接口）。
+
+### Verified
+
+- 真实 seed：`trade_calendar` 731 行（486 交易日）/ `meta_symbol` 5583 品种（main 3194 / gem 1412 / star 619 / bse 358，ST 196）；`daily_kline` 零改动。
+- 真实小包 verify：无 `calendar_missing`、无 `meta_missing`，R-3c/R-3b 走真判据（仅剩 prev_close 单日缺失与无 factor 的正常降级）。
+
 ## [1.0.0] - 2026-12-10
 
 首个正式版本：日频增量同步 / 三关校验 / 因子整段替换 / 个人库与单向备份 / 恢复演练 / 门禁与回归测试全套落地。
