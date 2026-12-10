@@ -157,13 +157,22 @@ def fetch_calendar(token, start, end):
     if code != 0:
         print(f"FAIL trade_cal(SSE) 后端 code={code} msg={msg} → 原样报出，不伪造")
         return None
+    # 真实后端列序不保证与文档一致（stock_basic 实测踩坑），按 fields 动态索引
+    cols = data.get("fields") or []
+    try:
+        ci_cal = cols.index("cal_date")
+        ci_open = cols.index("is_open")
+    except ValueError:
+        print(f"环境不足：trade_cal 返回列缺失（fields={cols}，需 cal_date/is_open）"
+              f" → exit 2（源字段畸形）")
+        sys.exit(2)
     rows = {}
     for it in (data.get("items") or []):
-        d = ymd2iso(it[1])
-        if not d or len(it) < 3 or it[2] not in (0, 1):
+        d = ymd2iso(str(it[ci_cal]))
+        if not d or len(it) <= ci_open or it[ci_open] not in (0, 1):
             print(f"FAIL trade_cal(SSE) 字段缺失/非法行: {it} → exit 1（数据异常）")
             return None
-        rows[d] = int(it[2])
+        rows[d] = int(it[ci_open])
     if not rows:
         print(f"FAIL trade_cal(SSE) 0 行（{start}~{end}）→ exit 1（数据异常，不静默）")
         return None
@@ -177,11 +186,19 @@ def fetch_calendar(token, start, end):
         print(f"WARN trade_cal(SZSE) 交叉校验失败 code={code} msg={msg}，跳过（"
               f"以 SSE 为准，不阻断）")
     else:
+        cols2 = data2.get("fields") or cols
+        try:
+            ci_cal2, ci_open2 = cols2.index("cal_date"), cols2.index("is_open")
+        except ValueError:
+            print(f"WARN trade_cal(SZSE) 返回列缺失（fields={cols2}），跳过交叉校验"
+                  f"（以 SSE 为准）")
+            cols2 = None
         szse = {}
-        for it in (data2.get("items") or []):
-            d = ymd2iso(it[1])
-            if d and len(it) >= 3 and it[2] in (0, 1):
-                szse[d] = int(it[2])
+        if cols2 is not None:
+            for it in (data2.get("items") or []):
+                d = ymd2iso(str(it[ci_cal2]))
+                if d and len(it) > ci_open2 and it[ci_open2] in (0, 1):
+                    szse[d] = int(it[ci_open2])
         for d in sorted(set(rows) | set(szse)):
             a, b = rows.get(d), szse.get(d)
             if a is None or b is None or a != b:
@@ -203,10 +220,22 @@ def fetch_symbols(token):
     if not items:
         print("FAIL stock_basic 0 行 → exit 1（数据异常，不静默）")
         return None
+    # 真实后端 fields="" 时列序与文档不一致（实测 market 列拿到的是行业缩写），
+    # 按 fields 动态索引，不假设顺序
+    cols = data.get("fields") or []
+    need = ("ts_code", "symbol", "name", "market", "list_date")
+    try:
+        idx = {c: i for i, c in enumerate(cols)}
+        ci = {c: idx[c] for c in need}
+    except KeyError:
+        print(f"环境不足：stock_basic 返回列缺失（fields={cols}，需 {need}）"
+              f" → exit 2（源字段畸形）")
+        return "MALFORMED"
     out, unknown = [], []
     for it in items:
-        # fields: ts_code, symbol, name, area, industry, market, list_date
-        ts_code, symbol, name, _area, _industry, market, list_date = it[:7]
+        ts_code, symbol = it[ci["ts_code"]], it[ci["symbol"]]
+        name, market = it[ci["name"]], it[ci["market"]]
+        list_date = it[ci["list_date"]]
         suffix = ts_code[ts_code.rfind("."):] if "." in ts_code else ""
         mk = TS_SUFFIX.get(suffix)
         if mk is None or (symbol or "").strip() == "":
