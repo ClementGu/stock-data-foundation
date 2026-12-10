@@ -11,6 +11,8 @@
     trade_calendar 实际为 SSE 单源（PK=date 单列 + 免费档 1次/小时），
     SZSE 仅校验、绝不落库；将来升积分再恢复双源。
     省配额：本地已完整覆盖目标区间时跳过请求（--force 强制重拉）。
+  --cal-from-index：日历改用 tx 腾讯 sh000001 指数日线派生（derived_from_index，
+  有 bar 即交易日，不耗 TuShare 配额）；--skip-calendar：只补 meta_symbol 不碰日历。
   stock_basic（上市中 L）→ meta_symbol
 
 口径（openclaw 04:05 派单）：
@@ -36,6 +38,8 @@ import urllib.error
 import urllib.request
 
 TUSHARE_API_BASE = os.environ.get("TUSHARE_API_BASE", "https://api.tushare.pro")
+TX_KLINE_API_BASE = os.environ.get("TX_KLINE_API_BASE",
+                                   "https://web.ifzq.gtimg.cn/appstock/app/fqkline/get")
 REQ_TIMEOUT = 30
 HTTP_UA = "Mozilla/5.0 (compatible; stock-seedmeta/1.0)"
 
@@ -80,6 +84,54 @@ def ts_post(api_name, token, params, retries=3):
 def ymd2iso(s):
     """TuShare YYYYMMDD → YYYY-MM-DD（list_date/cal_date 通用）。"""
     return f"{s[0:4]}-{s[4:6]}-{s[6:8]}" if s and len(s) == 8 else s
+
+
+def fetch_calendar_from_index(start, end):
+    """tx 腾讯历史日线（sh000001 上证指数）派生 trade_calendar（openclaw 08:45 裁定②）。
+
+    有 bar 的日期即交易日（is_trading_day=1），区间内其余自然日为 0——落库口径
+    与 TuShare trade_cal 一致（全自然日），calendar_covered 判据同样成立。
+    日志注明 derived_from_index；TuShare SSE 恢复后 --force 重跑默认模式即以
+    官方日历覆盖派生行并做两所交叉校验。
+    失败（网络/0 bar/区间 0 交易日）→ None（exit 1，数据异常，不伪造）。
+    """
+    s_iso, e_iso = ymd2iso(start), ymd2iso(end)
+    span = (datetime.date.fromisoformat(e_iso)
+            - datetime.date.fromisoformat(s_iso)).days + 1
+    count = min(800, max(320, int(span * 1.1)))   # 两年约 490 bar，留余量
+    url = f"{TX_KLINE_API_BASE}?param=sh000001,day,,,{count},qfq"
+    try:
+        req = urllib.request.Request(
+            url, headers={"User-Agent": HTTP_UA, "Referer": "https://gu.qq.com/"})
+        with urllib.request.urlopen(req, timeout=REQ_TIMEOUT) as r:
+            resp = json.loads(r.read().decode("utf-8", "replace"))
+    except (urllib.error.URLError, urllib.error.HTTPError, OSError,
+            json.JSONDecodeError) as e:
+        print(f"FAIL tx 索引日线请求失败（sh000001）: {e} → exit 1（数据异常）")
+        return None
+    node = (resp.get("data") or {}).get("sh000001") or {}
+    bars = node.get("qfqday") or node.get("day") or []
+    days = set()
+    for it in bars:
+        if isinstance(it, (list, tuple)) and it and isinstance(it[0], str) \
+                and len(it[0]) == 10:
+            days.add(it[0])
+    if not days:
+        print("FAIL tx 索引日线 0 bar（sh000001）→ exit 1（数据异常，不伪造）")
+        return None
+    out = []
+    d = datetime.date.fromisoformat(s_iso)
+    e_d = datetime.date.fromisoformat(e_iso)
+    while d <= e_d:
+        out.append((d.isoformat(), 1 if d.isoformat() in days else 0))
+        d += datetime.timedelta(days=1)
+    n_trd = sum(f for _, f in out)
+    if n_trd == 0:
+        print(f"FAIL 派生日历区间 {start}~{end} 内 0 个交易日 → exit 1（数据异常）")
+        return None
+    print(f"  derived_from_index：sh000001 取到 {len(days)} bar；区间 {start}~{end} "
+          f"共 {len(out)} 自然日、{n_trd} 交易日（有 bar 即交易日，其余自然日 0）")
+    return out
 
 
 def fetch_calendar(token, start, end):
@@ -230,6 +282,11 @@ def main():
                    help="人工覆盖 is_st：每行「market code 0|1」，# 注释")
     p.add_argument("--force", action="store_true",
                    help="强制重拉 trade_cal（默认本地已完整覆盖目标区间时跳过请求省配额）")
+    p.add_argument("--cal-from-index", action="store_true",
+                   help="日历改用 tx 腾讯 sh000001 指数日线派生（derived_from_index，"
+                        "不耗 TuShare 配额；有 bar 即交易日）")
+    p.add_argument("--skip-calendar", action="store_true",
+                   help="只补 meta_symbol，不碰 trade_calendar（分开验证用）")
     args = p.parse_args()
 
     token = os.environ.get("TUSHARE_TOKEN")
@@ -246,10 +303,22 @@ def main():
         print(f"环境不足：目标库不存在（先跑 migrate.py）: {db_path}")
         return 2
 
-    # 1) 日历（SSE 单源落库 + SZSE 交叉校验尽力而为）
+    # 1) 日历（SSE 单源落库 + SZSE 交叉校验尽力而为 / tx 索引派生兜底）
     import sqlite3
     cal = None
-    if not args.force and calendar_covered(db_path, start, end):
+    if args.skip_calendar:
+        print("▸ --skip-calendar：本次不碰 trade_calendar，只补 meta_symbol")
+    elif args.cal_from_index:
+        print("▸ trade_calendar 由 tx 指数日线派生（sh000001，derived_from_index；"
+              "TuShare SSE 恢复后 --force 重跑默认模式即以官方日历覆盖并交叉校验）")
+        try:
+            cal = fetch_calendar_from_index(start, end)
+        except RuntimeError as e:
+            print(f"环境不足：{e}")
+            return 2
+        if cal is None:
+            return 1
+    elif not args.force and calendar_covered(db_path, start, end):
         print(f"▸ 本地 trade_calendar 已完整覆盖 {start}~{end}，"
               f"跳过 TuShare 请求省配额（--force 可强制重拉），只补 meta_symbol")
     else:

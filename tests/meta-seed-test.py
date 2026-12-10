@@ -77,6 +77,8 @@ class MockTS(BaseHTTPRequestHandler):
     cal_szse_diff = False
     cal_szse_40203 = False
     basic_unknown = False
+    # tx 索引日线 bar 日期（--cal-from-index 用；默认与 TuShare 交易日一致）
+    tx_days = ("2026-01-02", "2026-01-05")
 
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
@@ -104,6 +106,17 @@ class MockTS(BaseHTTPRequestHandler):
         else:
             data = {}
         raw = json.dumps({"code": 0, "msg": None, "data": data}).encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def do_GET(self):
+        # tx fqkline 历史日线（--cal-from-index 派生日历用）
+        raw = json.dumps({"code": 0, "msg": "", "data": {"sh000001": {
+            "qfqday": [[d, "3000", "3010", "3020", "2990", "12345"]
+                       for d in sorted(self.tx_days)]}}}).encode("utf-8")
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(raw)))
@@ -267,6 +280,43 @@ def main():
         hole = db_query(root, "SELECT COUNT(*) FROM trade_calendar "
                               "WHERE date='2026-01-03'")
         check(hole[0][0] == 1, "补洞成功（01-03 重新入库，is_open 从 mock=0）")
+
+        print("== 9 --cal-from-index 索引派生日历 + --skip-calendar ==")
+        env_tx = dict(env)
+        env_tx["TX_KLINE_API_BASE"] = base
+        db_root = os.path.join(root, "data", "market.db")
+        _c = _sq.connect(db_root)
+        _c.execute("DELETE FROM trade_calendar")
+        _c.commit(); _c.close()
+        rc, out = run_seed(["--start", CAL_START, "--end", CAL_END,
+                            "--cal-from-index"], env_tx, root)
+        check(rc == 0 and "derived_from_index" in out,
+              "索引派生日志注明 derived_from_index")
+        cal = db_query(root, "SELECT date, is_trading_day FROM trade_calendar "
+                             "ORDER BY date")
+        check([c for c, _ in cal] == ["2026-01-01", "2026-01-02", "2026-01-03",
+                                      "2026-01-04", "2026-01-05"],
+              "区间全自然日落库（含非交易日，口径同 TuShare）")
+        check(dict(cal).get("2026-01-02") == 1 and dict(cal).get("2026-01-05") == 1,
+              "有 bar 的日子 → 交易日=1")
+        check(dict(cal).get("2026-01-01") == 0 and dict(cal).get("2026-01-03") == 0,
+              "缺 bar 的日子 → 0（非交易日可判，R-3c 真判据）")
+        rc, out = run_seed(["--start", CAL_START, "--end", CAL_END,
+                            "--cal-from-index"], env_tx, root)
+        check(rc == 0 and db_query(root, "SELECT COUNT(*) FROM trade_calendar")[0][0] == 5,
+              "派生日历重放幂等（行数不涨）")
+        # --skip-calendar：清空日历后只补品种
+        _c = _sq.connect(db_root)
+        _c.execute("DELETE FROM trade_calendar")
+        _c.commit(); _c.close()
+        rc, out = run_seed(["--start", CAL_START, "--end", CAL_END,
+                            "--skip-calendar"], env, root)
+        check(rc == 0 and "--skip-calendar" in out,
+              "--skip-calendar 跳过日历（不调 TuShare trade_cal）")
+        check(db_query(root, "SELECT COUNT(*) FROM trade_calendar")[0][0] == 0,
+              "--skip-calendar 日历不动（0 行）")
+        check(db_query(root, "SELECT COUNT(*) FROM meta_symbol")[0][0] == 5,
+              "--skip-calendar 仍补 meta_symbol（5 品种）")
     finally:
         srv.shutdown()
         import shutil
