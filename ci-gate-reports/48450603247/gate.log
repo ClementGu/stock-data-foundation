@@ -1,0 +1,80 @@
+▸ base=main
+open-code-review v1.14.3 (f6379f71) linux/amd64
+built at: 2026-11-24T08:10:10Z
+https://github.com/alibaba/open-code-review
+▸ 判定脚本来自 origin/main
+▸ provider=deepseek model=deepseek-reasoner（key 由环境变量注入）
+▸ mode=review --from origin/main
+[ocr] 2 file(s) changed, reviewing 2 in /home/runner/work/stock-data-foundation/stock-data-foundation
+[ocr] estimated cost: ~2 file(s), est. 74K input + 11K output ≈ 85K total tokens (rough; agent tool-use inflates this — actual reported after run)
+[ocr] token budget: 5.0M (dispatch stops once exceeded)
+[ocr] Skipping LLM grouping for 2 file(s), 214 changed line(s) — reviewing per file
+[ocr] Plan completed for group "scripts/seed_meta.py"
+[ocr]   ▶ file_read file_path=scripts/seed_meta.py start_line=1 end_line=130
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search file_patterns=[scripts/seed_meta.py] search_text=RuntimeError
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=scripts/seed_meta.py start_line=130 end_line=444
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read_diff path_array=[tests/meta-seed-test.py]
+[ocr]   ✔ file_read_diff (0s)
+[ocr] Plan completed for group "tests/meta-seed-test.py"
+[ocr]   ▶ file_read end_line=140 file_path=tests/meta-seed-test.py start_line=1
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read_diff path_array=[scripts/seed_meta.py]
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ file_read file_path=tests/meta-seed-test.py start_line=140 end_line=360
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/seed_meta.py start_line=300 end_line=440
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (1.227s)
+[ocr] No tool calls parsed for scripts/seed_meta.py, retrying...
+[ocr]   ▶ file_read file_path=scripts/seed_meta.py start_line=1 end_line=120
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/seed_meta.py start_line=120 end_line=330
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read start_line=330 end_line=444 file_path=scripts/seed_meta.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=trade_calendar file_patterns=[scripts/migrate.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=is_trading_day
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read file_path=scripts/seed_meta.py start_line=130 end_line=215
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read_diff path_array=[tests/meta-seed-test.py]
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ file_read file_path=tests/meta-seed-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read_diff path_array=[scripts/seed_meta.py]
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ file_read start_line=300 end_line=460 file_path=scripts/seed_meta.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=SSE 主数据 file_patterns=[scripts/seed_meta.py]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ code_search use_perl_regexp=true
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read end_line=200 file_path=scripts/seed_meta.py start_line=86
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] No tool calls parsed for tests/meta-seed-test.py, retrying...
+[ocr] Results written to ocr-report.json
+▸ 豁免名单取自 origin/main（PR 改不动它）
+────────────────────────────────────────────────────────
+status=complete  files_reviewed=2  comments=11
+severity: high=2, low=4, medium=5
+tokens=577483  elapsed=2m21s
+
+✗ 存在 2 条 fail 级别发现（阈值 critical,high），门禁拦截：
+   [high/bug] scripts/seed_meta.py:101  派生日历没有校验取到的 bar 是否真的覆盖 `start~end`，而 `count` 被 `min(800, ...)` 截断：  - `span > 约 800 个交易日`（用户传更早的 `--start`）时，tx 只会返回最近约 800 根 bar，区间前半段的**真实交易日会被静默写成 `is_trading_day=0`**；因为后半段 `n_
+   [high/bug] scripts/seed_meta.py:122  派生模式把「区间内所有没有 bar 的日期」一律写成 0，但 `end` 缺省值是**今天**，而脚本通常在盘中/盘前（派单 04:05）运行，tx 此时还没有生成当天的 bar —— 于是今天（若为交易日）会被静默写成 `is_trading_day=0`，`collect` 的 R-3c 判据会据此把今天当成非交易日跳过；同理用户传未来的 `--end`
+verdict=blocked
+coverage=2
+blocked=2
+────────────────────────────────────────────────────────
+门禁结论：exit 1
