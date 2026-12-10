@@ -76,14 +76,21 @@ class MockTS(BaseHTTPRequestHandler):
                 ("2026-01-04", 0), ("2026-01-05", 1)]
     cal_szse_diff = False
     cal_szse_40203 = False
+    cal_szse_missing_cols = False   # SZSE code=0 但 fields 缺 cal_date/is_open
     basic_unknown = False
+    # tx 索引日线 bar 日期（--cal-from-index 用；默认与 TuShare 交易日一致）
+    tx_days = ("2026-01-02", "2026-01-05")
+    tx_wide_bars = False    # True：按 count 返回等量 bar，模拟 800 根上限截断（§9d）
 
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         api = body.get("api_name")
         if api == "trade_cal":
             ex = (body.get("params") or {}).get("exchange")
-            if ex == "SZSE" and self.cal_szse_40203:
+            if ex == "SZSE" and self.cal_szse_missing_cols:
+                # 畸形成功响应：code=0 但缺关键列（#43 门禁真 high 场景）
+                data = {"fields": ["exchange", "pretrade_date"], "items": []}
+            elif ex == "SZSE" and self.cal_szse_40203:
                 raw = json.dumps({"code": 40203, "msg": "限频(1次/小时)"}).encode()
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json")
@@ -91,12 +98,13 @@ class MockTS(BaseHTTPRequestHandler):
                 self.end_headers()
                 self.wfile.write(raw)
                 return
-            days = self.cal_days
-            if ex == "SZSE" and self.cal_szse_diff:
-                days = [("2026-01-02", 0), ("2026-01-05", 1)]  # 01-02 与 SSE 不一致
-            items = [[ex, d.replace("-", ""), o, "20260101"] for d, o in days]
-            data = {"fields": ["exchange", "cal_date", "is_open", "pretrade_date"],
-                    "items": items}
+            else:
+                days = self.cal_days
+                if ex == "SZSE" and self.cal_szse_diff:
+                    days = [("2026-01-02", 0), ("2026-01-05", 1)]  # 01-02 与 SSE 不一致
+                items = [[ex, d.replace("-", ""), o, "20260101"] for d, o in days]
+                data = {"fields": ["exchange", "cal_date", "is_open", "pretrade_date"],
+                        "items": items}
         elif api == "stock_basic":
             data = {"fields": ["ts_code", "symbol", "name", "area", "industry",
                                "market", "list_date"],
@@ -104,6 +112,36 @@ class MockTS(BaseHTTPRequestHandler):
         else:
             data = {}
         raw = json.dumps({"code": 0, "msg": None, "data": data}).encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def do_GET(self):
+        # tx fqkline 历史日线（--cal-from-index 派生日历用）
+        # tx_wide_bars=True 时按 URL 里的 count 返回等量连续工作日 bar，
+        # 模拟「tx 按 count 根返回、count 被 min(800,…) 封顶」的截断场景（§9d）。
+        from urllib.parse import urlparse, parse_qs
+        import datetime as _dt
+        q = parse_qs(urlparse(self.path).query)
+        param = (q.get("param") or [""])[0]        # sh000001,day,,,<count>,qfq
+        try:
+            cnt = int(param.split(",")[4])
+        except (IndexError, ValueError):
+            cnt = 0
+        if self.tx_wide_bars and cnt > 0:
+            days, d = [], _dt.date(2026, 12, 9)
+            while len(days) < cnt:
+                if d.weekday() < 5:
+                    days.append(d.isoformat())
+                d -= _dt.timedelta(days=1)
+            days = sorted(days)
+        else:
+            days = sorted(self.tx_days)
+        raw = json.dumps({"code": 0, "msg": "", "data": {"sh000001": {
+            "qfqday": [[x, "3000", "3010", "3020", "2990", "12345"]
+                       for x in days]}}}).encode("utf-8")
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(raw)))
@@ -228,6 +266,16 @@ def main():
         check(cal == 5, "SZSE 限频时 SSE 日历照常入库（5 日）")
         MockTS.cal_szse_40203 = False
 
+        print("== 5c SZSE 畸形成功响应（code=0 缺列）→ WARN 跳过、不误杀 ==")
+        MockTS.cal_szse_missing_cols = True
+        rc, out = run_seed(["--start", CAL_START, "--end", CAL_END, "--force"],
+                           env, root)
+        check(rc == 0 and "WARN" in out and "本次仅 SSE 单源" in out,
+              "SZSE 缺列 → WARN 跳过交叉校验、rc=0（不把尽力而为写成必然失败）")
+        check(db_query(root, "SELECT COUNT(*) FROM trade_calendar")[0][0] == 5,
+              "SZSE 缺列时 SSE 日历照常入库（5 日）")
+        MockTS.cal_szse_missing_cols = False
+
 
         print("== 6 缺令牌 → exit 2 ==")
         rc, out = run_seed(["--start", CAL_START, "--end", CAL_END],
@@ -267,6 +315,83 @@ def main():
         hole = db_query(root, "SELECT COUNT(*) FROM trade_calendar "
                               "WHERE date='2026-01-03'")
         check(hole[0][0] == 1, "补洞成功（01-03 重新入库，is_open 从 mock=0）")
+
+        print("== 9 --cal-from-index 索引派生日历 + --skip-calendar ==")
+        env_tx = dict(env)
+        env_tx["TX_KLINE_API_BASE"] = base
+        db_root = os.path.join(root, "data", "market.db")
+        _c = _sq.connect(db_root)
+        _c.execute("DELETE FROM trade_calendar")
+        _c.commit(); _c.close()
+        rc, out = run_seed(["--start", CAL_START, "--end", CAL_END,
+                            "--cal-from-index"], env_tx, root)
+        check(rc == 0 and "derived_from_index" in out,
+              "索引派生日志注明 derived_from_index")
+        cal = db_query(root, "SELECT date, is_trading_day FROM trade_calendar "
+                             "ORDER BY date")
+        check([c for c, _ in cal] == ["2026-01-01", "2026-01-02", "2026-01-03",
+                                      "2026-01-04", "2026-01-05"],
+              "区间全自然日落库（含非交易日，口径同 TuShare）")
+        check(dict(cal).get("2026-01-02") == 1 and dict(cal).get("2026-01-05") == 1,
+              "有 bar 的日子 → 交易日=1")
+        check(dict(cal).get("2026-01-01") == 0 and dict(cal).get("2026-01-03") == 0,
+              "缺 bar 的日子 → 0（非交易日可判，R-3c 真判据）")
+        rc, out = run_seed(["--start", CAL_START, "--end", CAL_END,
+                            "--cal-from-index"], env_tx, root)
+        check(rc == 0 and db_query(root, "SELECT COUNT(*) FROM trade_calendar")[0][0] == 5,
+              "派生日历重放幂等（行数不涨）")
+        # --skip-calendar：清空日历后只补品种
+        _c = _sq.connect(db_root)
+        _c.execute("DELETE FROM trade_calendar")
+        _c.commit(); _c.close()
+        rc, out = run_seed(["--start", CAL_START, "--end", CAL_END,
+                            "--skip-calendar"], env, root)
+        check(rc == 0 and "--skip-calendar" in out,
+              "--skip-calendar 跳过日历（不调 TuShare trade_cal）")
+        check(db_query(root, "SELECT COUNT(*) FROM trade_calendar")[0][0] == 0,
+              "--skip-calendar 日历不动（0 行）")
+        check(db_query(root, "SELECT COUNT(*) FROM meta_symbol")[0][0] == 5,
+              "--skip-calendar 仍补 meta_symbol（5 品种）")
+
+        # 门禁 #43 真 high 两条（openclaw 20:45）：派生边界不许造假 0
+        print("== 9b 派生边界①：--start 早于首 bar 超 10 天 → exit 2 ==")
+        _c = _sq.connect(db_root)
+        _c.execute("DELETE FROM trade_calendar")
+        _c.commit(); _c.close()
+        rc, out = run_seed(["--start", "20251201", "--end", CAL_END,
+                            "--cal-from-index"], env_tx, root)
+        check(rc == 2 and "环境不足：派生日历" in out and "首 bar 2026-01-02" in out,
+              "start 早于首 bar（未截断但空档 32 天）→ exit 2，不静默写 0")
+        check(db_query(root, "SELECT COUNT(*) FROM trade_calendar")[0][0] == 0,
+              "exit 2 时日历一行不写（不留假 0）")
+
+        print("== 9c 派生边界②：--end 晚于末 bar → WARN 且只写到 last_bar ==")
+        rc, out = run_seed(["--start", CAL_START, "--end", "20260115",
+                            "--cal-from-index"], env_tx, root)
+        check(rc == 0 and "WARN 派生日历仅覆盖到 2026-01-05" in out,
+              "end 晚于末 bar → WARN 明示盘前/盘中止于上一交易日")
+        cal = db_query(root, "SELECT date, is_trading_day FROM trade_calendar "
+                             "ORDER BY date")
+        check([c for c, _ in cal] == ["2026-01-01", "2026-01-02", "2026-01-03",
+                                      "2026-01-04", "2026-01-05"],
+              "只写到 last_bar（01-05），01-06~01-15 不落库、不写 0")
+        check(dict(cal).get("2026-01-03") == 0,
+              "区间内无 bar 的周末仍正确写 0（不清空有效判定）")
+
+        print("== 9d 覆盖校验不被 count=min(800,…) 骗过 ==")
+        _c = _sq.connect(db_root)
+        _c.execute("DELETE FROM trade_calendar")
+        _c.commit(); _c.close()
+        MockTS.tx_wide_bars = True
+        try:
+            rc, out = run_seed(["--start", "20200101", "--end", "20261210",
+                                "--cal-from-index"], env_tx, root)
+        finally:
+            MockTS.tx_wide_bars = False
+        check(rc == 2 and "数据被截断" in out,
+              "请求 7 年但 tx 只给 count=800 根 → exit 2（不静默截断成假 0）")
+        check(db_query(root, "SELECT COUNT(*) FROM trade_calendar")[0][0] == 0,
+              "截断场景日历一行不写（cover 判未覆盖，--force 可救）")
     finally:
         srv.shutdown()
         import shutil

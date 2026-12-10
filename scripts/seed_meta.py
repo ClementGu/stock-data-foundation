@@ -11,6 +11,8 @@
     trade_calendar 实际为 SSE 单源（PK=date 单列 + 免费档 1次/小时），
     SZSE 仅校验、绝不落库；将来升积分再恢复双源。
     省配额：本地已完整覆盖目标区间时跳过请求（--force 强制重拉）。
+  --cal-from-index：日历改用 tx 腾讯 sh000001 指数日线派生（derived_from_index，
+  有 bar 即交易日，不耗 TuShare 配额）；--skip-calendar：只补 meta_symbol 不碰日历。
   stock_basic（上市中 L）→ meta_symbol
 
 口径（openclaw 04:05 派单）：
@@ -36,6 +38,8 @@ import urllib.error
 import urllib.request
 
 TUSHARE_API_BASE = os.environ.get("TUSHARE_API_BASE", "https://api.tushare.pro")
+TX_KLINE_API_BASE = os.environ.get("TX_KLINE_API_BASE",
+                                   "https://web.ifzq.gtimg.cn/appstock/app/fqkline/get")
 REQ_TIMEOUT = 30
 HTTP_UA = "Mozilla/5.0 (compatible; stock-seedmeta/1.0)"
 
@@ -82,6 +86,80 @@ def ymd2iso(s):
     return f"{s[0:4]}-{s[4:6]}-{s[6:8]}" if s and len(s) == 8 else s
 
 
+def fetch_calendar_from_index(start, end):
+    """tx 腾讯历史日线（sh000001 上证指数）派生 trade_calendar（openclaw 08:45 裁定②）。
+
+    有 bar 的日期即交易日（is_trading_day=1），区间内其余自然日为 0——落库口径
+    与 TuShare trade_cal 一致（全自然日），calendar_covered 判据同样成立。
+    日志注明 derived_from_index；TuShare SSE 恢复后 --force 重跑默认模式即以
+    官方日历覆盖派生行并做两所交叉校验。
+    失败（网络/0 bar/区间 0 交易日）→ None（exit 1，数据异常，不伪造）。
+    """
+    s_iso, e_iso = ymd2iso(start), ymd2iso(end)
+    span = (datetime.date.fromisoformat(e_iso)
+            - datetime.date.fromisoformat(s_iso)).days + 1
+    count = min(800, max(320, int(span * 1.1)))   # 两年约 490 bar，留余量
+    url = f"{TX_KLINE_API_BASE}?param=sh000001,day,,,{count},qfq"
+    try:
+        req = urllib.request.Request(
+            url, headers={"User-Agent": HTTP_UA, "Referer": "https://gu.qq.com/"})
+        with urllib.request.urlopen(req, timeout=REQ_TIMEOUT) as r:
+            resp = json.loads(r.read().decode("utf-8", "replace"))
+    except (urllib.error.URLError, urllib.error.HTTPError, OSError,
+            json.JSONDecodeError) as e:
+        print(f"FAIL tx 索引日线请求失败（sh000001）: {e} → exit 1（数据异常）")
+        return None
+    node = (resp.get("data") or {}).get("sh000001") or {}
+    bars = node.get("qfqday") or node.get("day") or []
+    days = set()
+    for it in bars:
+        if isinstance(it, (list, tuple)) and it and isinstance(it[0], str) \
+                and len(it[0]) == 10:
+            days.add(it[0])
+    if not days:
+        print("FAIL tx 索引日线 0 bar（sh000001）→ exit 1（数据异常，不伪造）")
+        return None
+    # 门禁 #43 真 high 修复①（seed_meta:101）：tx 按 count 根返回、count 被
+    # min(800, ...) 封顶。请求区间早于首个 bar 时，前半段真实交易日会被静默写成 0；
+    # 后半段有交易日 → n_trd>0、calendar_covered 仍判「已覆盖」，--force 也难纠正。
+    #   · 拿满 count 根（=被截断）或请求起距首 bar 超 10 个自然日 → exit 2，
+    #     明示派生数据不足，不许静默截断；
+    #   · 未截断且边界空档 ≤10 天 → 边界确无 bar（真非交易日），按区间写 0。
+    first_bar, last_bar = min(days), max(days)
+    truncated = len(days) >= count
+    head_gap = (datetime.date.fromisoformat(first_bar)
+                - datetime.date.fromisoformat(s_iso)).days
+    if s_iso < first_bar and (truncated or head_gap > 10):
+        print(f"环境不足：派生日历仅取到 {len(days)} 根 bar（count={count}，"
+              f"首 bar {first_bar}），请求起 {s_iso} 早出 {head_gap} 天"
+              f"{'（已达 count 上限，数据被截断）' if truncated else ''}"
+              f" → exit 2（需更早数据源或 TuShare trade_cal）")
+        return "INSUFFICIENT"
+    if e_iso > last_bar:
+        # 门禁 #43 真 high 修复②（seed_meta:122）：--end 默认今天，脚本常在盘前/
+        # 盘中跑，tx 尚无当天 bar；派生模式不能把「区间内无 bar」一律写 0——
+        # 今天若是交易日会被锁成 0，R-3c 据此跳过真交易日。只写到 last_bar，
+        # 其后不落库（缺失，不写 0 冒充）。
+        print(f"WARN 派生日历仅覆盖到 {last_bar}（{last_bar} 之后 tx 尚无 bar，"
+              f"盘前/盘中止于上一交易日）；请求止 {e_iso} 之后不落库，"
+              f"calendar_covered 判未覆盖，不用 0 冒充")
+    e_cap = min(e_iso, last_bar)
+    out = []
+    d = datetime.date.fromisoformat(s_iso)
+    e_d = datetime.date.fromisoformat(e_cap)
+    while d <= e_d:
+        out.append((d.isoformat(), 1 if d.isoformat() in days else 0))
+        d += datetime.timedelta(days=1)
+    n_trd = sum(f for _, f in out)
+    if n_trd == 0:
+        print(f"FAIL 派生日历区间 {start}~{e_cap} 内 0 个交易日 → exit 1（数据异常）")
+        return None
+    print(f"  derived_from_index：sh000001 取到 {len(days)} bar（{first_bar}~{last_bar}）；"
+          f"落库区间 {s_iso}~{e_cap} 共 {len(out)} 自然日、{n_trd} 交易日"
+          f"（有 bar 即交易日，其余自然日 0）")
+    return out
+
+
 def fetch_calendar(token, start, end):
     """trade_cal：SSE 主数据（必须成功）+ SZSE 交叉校验（尽力而为）。
 
@@ -105,13 +183,22 @@ def fetch_calendar(token, start, end):
     if code != 0:
         print(f"FAIL trade_cal(SSE) 后端 code={code} msg={msg} → 原样报出，不伪造")
         return None
+    # 真实后端列序不保证与文档一致（stock_basic 实测踩坑），按 fields 动态索引
+    cols = data.get("fields") or []
+    try:
+        ci_cal = cols.index("cal_date")
+        ci_open = cols.index("is_open")
+    except ValueError:
+        print(f"环境不足：trade_cal 返回列缺失（fields={cols}，需 cal_date/is_open）"
+              f" → exit 2（源字段畸形）")
+        sys.exit(2)
     rows = {}
     for it in (data.get("items") or []):
-        d = ymd2iso(it[1])
-        if not d or len(it) < 3 or it[2] not in (0, 1):
+        d = ymd2iso(str(it[ci_cal]))
+        if not d or len(it) <= ci_open or it[ci_open] not in (0, 1):
             print(f"FAIL trade_cal(SSE) 字段缺失/非法行: {it} → exit 1（数据异常）")
             return None
-        rows[d] = int(it[2])
+        rows[d] = int(it[ci_open])
     if not rows:
         print(f"FAIL trade_cal(SSE) 0 行（{start}~{end}）→ exit 1（数据异常，不静默）")
         return None
@@ -125,16 +212,29 @@ def fetch_calendar(token, start, end):
         print(f"WARN trade_cal(SZSE) 交叉校验失败 code={code} msg={msg}，跳过（"
               f"以 SSE 为准，不阻断）")
     else:
+        cols2 = data2.get("fields") or cols
+        try:
+            ci_cal2, ci_open2 = cols2.index("cal_date"), cols2.index("is_open")
+        except ValueError:
+            cols2 = None
         szse = {}
-        for it in (data2.get("items") or []):
-            d = ymd2iso(it[1])
-            if d and len(it) >= 3 and it[2] in (0, 1):
-                szse[d] = int(it[2])
-        for d in sorted(set(rows) | set(szse)):
-            a, b = rows.get(d), szse.get(d)
-            if a is None or b is None or a != b:
-                print(f"FAIL 两所日历不一致: {d} SSE={a} SZSE={b} → exit 1（数据异常）")
-                return None
+        if cols2 is not None:
+            for it in (data2.get("items") or []):
+                d = ymd2iso(str(it[ci_cal2]))
+                if d and len(it) > ci_open2 and it[ci_open2] in (0, 1):
+                    szse[d] = int(it[ci_open2])
+        if cols2 is None or not szse:
+            # 门禁 #43 真 high 修复：SZSE 缺列/0 行有效数据 → 跳过交叉校验
+            # （空 dict 若仍进下方循环会逐日判「不一致」→ exit 1，
+            # 把「尽力而为」写成「必然失败」）；语义与 40203 分支一致
+            print("WARN trade_cal(SZSE) 响应缺 cal_date/is_open 列或无有效行，"
+                  "跳过交叉校验；本次仅 SSE 单源，以 SSE 为准，不阻断")
+        else:
+            for d in sorted(set(rows) | set(szse)):
+                a, b = rows.get(d), szse.get(d)
+                if a is None or b is None or a != b:
+                    print(f"FAIL 两所日历不一致: {d} SSE={a} SZSE={b} → exit 1（数据异常）")
+                    return None
     return sorted(rows.items())
 
 
@@ -151,10 +251,22 @@ def fetch_symbols(token):
     if not items:
         print("FAIL stock_basic 0 行 → exit 1（数据异常，不静默）")
         return None
+    # 真实后端 fields="" 时列序与文档不一致（实测 market 列拿到的是行业缩写），
+    # 按 fields 动态索引，不假设顺序
+    cols = data.get("fields") or []
+    need = ("ts_code", "symbol", "name", "market", "list_date")
+    try:
+        idx = {c: i for i, c in enumerate(cols)}
+        ci = {c: idx[c] for c in need}
+    except KeyError:
+        print(f"环境不足：stock_basic 返回列缺失（fields={cols}，需 {need}）"
+              f" → exit 2（源字段畸形）")
+        return "MALFORMED"
     out, unknown = [], []
     for it in items:
-        # fields: ts_code, symbol, name, area, industry, market, list_date
-        ts_code, symbol, name, _area, _industry, market, list_date = it[:7]
+        ts_code, symbol = it[ci["ts_code"]], it[ci["symbol"]]
+        name, market = it[ci["name"]], it[ci["market"]]
+        list_date = it[ci["list_date"]]
         suffix = ts_code[ts_code.rfind("."):] if "." in ts_code else ""
         mk = TS_SUFFIX.get(suffix)
         if mk is None or (symbol or "").strip() == "":
@@ -230,6 +342,11 @@ def main():
                    help="人工覆盖 is_st：每行「market code 0|1」，# 注释")
     p.add_argument("--force", action="store_true",
                    help="强制重拉 trade_cal（默认本地已完整覆盖目标区间时跳过请求省配额）")
+    p.add_argument("--cal-from-index", action="store_true",
+                   help="日历改用 tx 腾讯 sh000001 指数日线派生（derived_from_index，"
+                        "不耗 TuShare 配额；有 bar 即交易日）")
+    p.add_argument("--skip-calendar", action="store_true",
+                   help="只补 meta_symbol，不碰 trade_calendar（分开验证用）")
     args = p.parse_args()
 
     token = os.environ.get("TUSHARE_TOKEN")
@@ -246,10 +363,24 @@ def main():
         print(f"环境不足：目标库不存在（先跑 migrate.py）: {db_path}")
         return 2
 
-    # 1) 日历（SSE 单源落库 + SZSE 交叉校验尽力而为）
+    # 1) 日历（SSE 单源落库 + SZSE 交叉校验尽力而为 / tx 索引派生兜底）
     import sqlite3
     cal = None
-    if not args.force and calendar_covered(db_path, start, end):
+    if args.skip_calendar:
+        print("▸ --skip-calendar：本次不碰 trade_calendar，只补 meta_symbol")
+    elif args.cal_from_index:
+        print("▸ trade_calendar 由 tx 指数日线派生（sh000001，derived_from_index；"
+              "TuShare SSE 恢复后 --force 重跑默认模式即以官方日历覆盖并交叉校验）")
+        try:
+            cal = fetch_calendar_from_index(start, end)
+        except RuntimeError as e:
+            print(f"环境不足：{e}")
+            return 2
+        if cal == "INSUFFICIENT":
+            return 2          # 派生数据被截断/不覆盖请求起点 → 环境不足，不许静默截断
+        if cal is None:
+            return 1
+    elif not args.force and calendar_covered(db_path, start, end):
         print(f"▸ 本地 trade_calendar 已完整覆盖 {start}~{end}，"
               f"跳过 TuShare 请求省配额（--force 可强制重拉），只补 meta_symbol")
     else:
