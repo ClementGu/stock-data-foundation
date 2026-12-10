@@ -119,18 +119,44 @@ def fetch_calendar_from_index(start, end):
     if not days:
         print("FAIL tx 索引日线 0 bar（sh000001）→ exit 1（数据异常，不伪造）")
         return None
+    # 门禁 #43 真 high 修复①（seed_meta:101）：tx 按 count 根返回、count 被
+    # min(800, ...) 封顶。请求区间早于首个 bar 时，前半段真实交易日会被静默写成 0；
+    # 后半段有交易日 → n_trd>0、calendar_covered 仍判「已覆盖」，--force 也难纠正。
+    #   · 拿满 count 根（=被截断）或请求起距首 bar 超 10 个自然日 → exit 2，
+    #     明示派生数据不足，不许静默截断；
+    #   · 未截断且边界空档 ≤10 天 → 边界确无 bar（真非交易日），按区间写 0。
+    first_bar, last_bar = min(days), max(days)
+    truncated = len(days) >= count
+    head_gap = (datetime.date.fromisoformat(first_bar)
+                - datetime.date.fromisoformat(s_iso)).days
+    if s_iso < first_bar and (truncated or head_gap > 10):
+        print(f"环境不足：派生日历仅取到 {len(days)} 根 bar（count={count}，"
+              f"首 bar {first_bar}），请求起 {s_iso} 早出 {head_gap} 天"
+              f"{'（已达 count 上限，数据被截断）' if truncated else ''}"
+              f" → exit 2（需更早数据源或 TuShare trade_cal）")
+        return "INSUFFICIENT"
+    if e_iso > last_bar:
+        # 门禁 #43 真 high 修复②（seed_meta:122）：--end 默认今天，脚本常在盘前/
+        # 盘中跑，tx 尚无当天 bar；派生模式不能把「区间内无 bar」一律写 0——
+        # 今天若是交易日会被锁成 0，R-3c 据此跳过真交易日。只写到 last_bar，
+        # 其后不落库（缺失，不写 0 冒充）。
+        print(f"WARN 派生日历仅覆盖到 {last_bar}（{last_bar} 之后 tx 尚无 bar，"
+              f"盘前/盘中止于上一交易日）；请求止 {e_iso} 之后不落库，"
+              f"calendar_covered 判未覆盖，不用 0 冒充")
+    e_cap = min(e_iso, last_bar)
     out = []
     d = datetime.date.fromisoformat(s_iso)
-    e_d = datetime.date.fromisoformat(e_iso)
+    e_d = datetime.date.fromisoformat(e_cap)
     while d <= e_d:
         out.append((d.isoformat(), 1 if d.isoformat() in days else 0))
         d += datetime.timedelta(days=1)
     n_trd = sum(f for _, f in out)
     if n_trd == 0:
-        print(f"FAIL 派生日历区间 {start}~{end} 内 0 个交易日 → exit 1（数据异常）")
+        print(f"FAIL 派生日历区间 {start}~{e_cap} 内 0 个交易日 → exit 1（数据异常）")
         return None
-    print(f"  derived_from_index：sh000001 取到 {len(days)} bar；区间 {start}~{end} "
-          f"共 {len(out)} 自然日、{n_trd} 交易日（有 bar 即交易日，其余自然日 0）")
+    print(f"  derived_from_index：sh000001 取到 {len(days)} bar（{first_bar}~{last_bar}）；"
+          f"落库区间 {s_iso}~{e_cap} 共 {len(out)} 自然日、{n_trd} 交易日"
+          f"（有 bar 即交易日，其余自然日 0）")
     return out
 
 
@@ -350,6 +376,8 @@ def main():
         except RuntimeError as e:
             print(f"环境不足：{e}")
             return 2
+        if cal == "INSUFFICIENT":
+            return 2          # 派生数据被截断/不覆盖请求起点 → 环境不足，不许静默截断
         if cal is None:
             return 1
     elif not args.force and calendar_covered(db_path, start, end):
