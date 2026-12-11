@@ -46,7 +46,8 @@ import zipfile
 from decimal import ROUND_HALF_UP, Decimal
 
 TDX_RECORD = struct.Struct("<IIIIIfII")
-BATCH = 50000
+BATCH = 100000
+MAX_FILE_BYTES = 64 * 1024 * 1024  # 单个 .day 上限，防异常大文件吃内存
 
 # 正股代码白名单（按市场）
 STOCK_PREFIX = {
@@ -84,6 +85,8 @@ def iter_day_files(zf: zipfile.ZipFile):
         fn = parts[2]
         stem = fn[:-4]
         if len(stem) == 8 and stem[:2] in ("sh", "sz", "bj"):
+            if stem[:2] != market:   # 目录与前缀不一致（如 sh/ 下出现 sz000001.day）→ 跳过
+                continue
             stem = stem[2:]
         if len(stem) != 6 or not stem.isdigit():
             continue
@@ -128,6 +131,9 @@ def main() -> int:
     except ValueError as e:
         print(f"参数错误：--start/--end/--as-of 不是合法日期（{e}）", file=sys.stderr)
         return 2
+    if start and end and start > end:
+        print(f"参数错误：--start（{start}）晚于 --end（{end}）", file=sys.stderr)
+        return 2
     ingested_at = dt.datetime.now().astimezone().isoformat(timespec="seconds")
 
     sql = (
@@ -155,6 +161,14 @@ def main() -> int:
             per_market[market] += 1
             codes.add((market, code))
             data = zf.read(member)
+            if len(data) > MAX_FILE_BYTES:
+                n_bad += 1
+                print(
+                    f"  警告：{member} 体积 {len(data):,} 字节超上限"
+                    f"（{MAX_FILE_BYTES:,}），已跳过",
+                    file=sys.stderr,
+                )
+                continue
             rest = len(data) % 32
             if rest:
                 n_bad += 1
@@ -176,7 +190,7 @@ def main() -> int:
                     continue
                 if end and day > end:
                     continue
-                if not (o and h and low and c):
+                if not (o or h or low or c):
                     n_zero += 1
                     continue
                 if min(o, h, low, c) <= 0:
@@ -185,7 +199,7 @@ def main() -> int:
                 if h < max(o, c) or low > min(o, c):
                     n_bad += 1
                     continue
-                if not math.isfinite(amt) or amt < 0 or vol < 0:
+                if not math.isfinite(amt) or amt < 0:
                     n_bad += 1
                     continue
                 ds = ymd_to_text(d)
@@ -229,10 +243,7 @@ def main() -> int:
         n_planned += len(batch)
         batch.clear()
 
-    if args.dry_run:
-        total_in_db = None
-    else:
-        total_in_db = conn.execute("SELECT COUNT(*) FROM daily_kline").fetchone()[0]
+    total_in_db = conn.execute("SELECT COUNT(*) FROM daily_kline").fetchone()[0]
     conn.close()
 
     print("=" * 66)
@@ -244,7 +255,9 @@ def main() -> int:
     print(f"命中有效 bar          : {n_planned:,}（{'dry-run 未写库' if args.dry_run else '含幂等重放，未去重'}）")
     print(f"停牌占位(OHLC=0)跳过  : {n_zero:,}")
     print(f"契约拒收(OHLC矛盾等)  : {n_bad:,}")
-    if total_in_db is not None:
+    if args.dry_run:
+        print(f"[dry-run] 库内现有行数: {total_in_db:,}（未变）")
+    else:
         print(f"实际新增行            : {inserted:,}")
         print(f"幂等忽略行            : {n_planned - inserted:,}")
         print(f"库内 daily_kline 总行数: {total_in_db:,}")
