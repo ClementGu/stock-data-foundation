@@ -161,6 +161,39 @@ def build_rows(conn):
     return out, unknown, warnings
 
 
+def check_alias_chains(conn, status_by_key):
+    """校验 alias 链：必须终止于 registry 中「非 renamed」的代码。
+
+    环与断链都是映射表的坏数据（映射是权威，不能猜），必须暴露并阻断重建，
+    否则 v_symbol_canon 会把下游引到一个不存在或已归并的代码上。
+    """
+    amap = {(r[0], r[1]): (r[2], r[3]) for r in conn.execute(
+        "SELECT old_market, old_code, new_market, new_code FROM symbol_alias")}
+    problems = []
+    for start in sorted(amap):
+        seen, cur, hit_cycle = {start}, start, False
+        for _ in range(10):
+            nxt = amap.get(cur)
+            if nxt is None:
+                break
+            if nxt in seen:
+                problems.append("环 %s.%s -> %s.%s" % (start[0], start[1], nxt[0], nxt[1]))
+                hit_cycle = True
+                break
+            seen.add(nxt)
+            cur = nxt
+        if hit_cycle:
+            continue
+        st = status_by_key.get(cur)
+        if st is None:
+            problems.append("断链 %s.%s 末端 %s.%s 不在库"
+                            % (start[0], start[1], cur[0], cur[1]))
+        elif st == "renamed":
+            problems.append("断链 %s.%s 末端 %s.%s 仍是 renamed"
+                            % (start[0], start[1], cur[0], cur[1]))
+    return problems
+
+
 SQL_UPSERT = (
     "INSERT INTO symbol_registry"
     " (market, code, name, board, status, kind, first_seen, last_seen, provenance, updated_at)"
@@ -178,6 +211,8 @@ def run(db_path, dry_run):
         return 2
     if dry_run:
         conn = sqlite3.connect("file:%s?mode=ro" % os.path.abspath(db_path), uri=True)
+        conn.execute("PRAGMA busy_timeout=30000")
+        conn.execute("PRAGMA query_only=1")
     else:
         conn = sqlite3.connect(db_path, isolation_level=None)   # 事务由本脚本显式管理
         conn.execute("PRAGMA busy_timeout=30000")
@@ -218,6 +253,15 @@ def run(db_path, dry_run):
         print(f"⚠ unknown {len(bad)} 个待裁定（不进 universe）：{bad[:20]}",
               file=sys.stderr)
 
+    problems = check_alias_chains(conn, {(r[0], r[1]): r[4] for r in rows})
+    if problems:
+        for p in problems[:20]:
+            print(f"⚠ alias 链异常：{p}", file=sys.stderr)
+        conn.close()
+        print(f"数据异常：alias 链异常 {len(problems)} 条（映射表是权威数据，必须先修）",
+              file=sys.stderr)
+        return 1
+
     if dry_run:
         print("[dry-run] 未写库")
         conn.close()
@@ -229,9 +273,13 @@ def run(db_path, dry_run):
         conn.execute("CREATE TEMP TABLE IF NOT EXISTS _keep"
                      " (market TEXT NOT NULL, code TEXT NOT NULL, PRIMARY KEY(market, code))")
         conn.execute("DELETE FROM _keep")
-        conn.executemany("INSERT INTO _keep(market, code) VALUES (?,?)",
-                         [(r[0], r[1]) for r in rows])
-        conn.executemany(SQL_UPSERT, rows)
+        # 分批写入：真实库 6 千行级别，1k/批可把单条语句峰值与持锁抖动压到可忽略
+        BATCH = 1000
+        for i in range(0, len(rows), BATCH):
+            chunk = rows[i:i + BATCH]
+            conn.executemany("INSERT INTO _keep(market, code) VALUES (?,?)",
+                             [(r[0], r[1]) for r in chunk])
+            conn.executemany(SQL_UPSERT, chunk)
         deleted = conn.execute(
             "DELETE FROM symbol_registry WHERE NOT EXISTS ("
             " SELECT 1 FROM _keep k"
