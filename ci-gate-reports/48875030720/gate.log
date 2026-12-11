@@ -1,0 +1,141 @@
+▸ base=main
+open-code-review v1.14.3 (f6379f71) linux/amd64
+built at: 2026-11-24T08:10:10Z
+https://github.com/alibaba/open-code-review
+▸ 判定脚本来自 origin/main
+▸ provider=deepseek model=deepseek-reasoner（key 由环境变量注入）
+▸ mode=review --from origin/main
+[ocr] 5 file(s) changed, reviewing 5 in /home/runner/work/stock-data-foundation/stock-data-foundation
+[ocr] estimated cost: ~5 file(s), est. 167K input + 26K output ≈ 194K total tokens (rough; agent tool-use inflates this — actual reported after run)
+[ocr] token budget: 5.0M (dispatch stops once exceeded)
+[ocr] Plan completed for group "scripts/build_registry.py"
+[ocr]   ▶ file_read file_path=migrations/0006_symbol_lifecycle.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/build_registry.py
+[ocr]   ✔ file_read (2ms)
+[ocr] Plan completed for group "migrations/0006_symbol_lifecycle.sql,tests/migrate-test.py,tests/run_core.sh,tests/symbol-lifecycle-test.py"
+[ocr]   ▶ file_read file_path=tests/symbol-lifecycle-test.py
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read file_path=migrations/0006_symbol_lifecycle.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/build_registry.py
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ code_search search_text=trade_calendar file_patterns=[migrations/ scripts/]
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search file_patterns=[scripts/load.py] use_perl_regexp=true search_text=class MarketLock|def now_rfc3339
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=migrations/0002_derived.sql start_line=20 end_line=60
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read start_line=40 end_line=100 file_path=scripts/load.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=445 file_path=scripts/seed_meta.py start_line=400
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=INTO trade_calendar
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ code_search search_text=symbol_registry
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ file_read file_path=tests/symbol-lifecycle-test.py start_line=60 end_line=246
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read file_path=tests/migrate-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/migrate.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=migrations/
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_find query_name=.sql
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read end_line=72 file_path=tests/symbol-lifecycle-test.py start_line=1
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/run_core.sh start_line=1 end_line=100
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] No tool calls parsed for scripts/build_registry.py, retrying...
+[ocr]   ▶ file_read file_path=migrations/0006_symbol_lifecycle.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=scripts/load.py
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search search_text=class MarketLock|def now_rfc3339 file_patterns=[scripts/load.py] use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read end_line=130 file_path=scripts/load.py start_line=1
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ code_search search_text=trade_calendar
+[ocr]   ✔ code_search (6ms)
+[ocr]   ▶ file_read file_path=scripts/build_registry.py
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read file_path=tests/migrate-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=migrations/0002_derived.sql start_line=25 end_line=60
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/symbol-lifecycle-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read file_path=tests/symbol-lifecycle-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=journal_mode
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ code_search search_text=mode=ro
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ code_search search_text=CREATE TABLE IF NOT EXISTS daily_kline
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ file_read start_line=1 end_line=40 file_path=migrations/0001_init.sql
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read file_path=scripts/migrate.py
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ code_search search_text=meta_symbol
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_find query_name=contract
+[ocr]   ✔ file_find (3ms)
+[ocr]   ▶ code_search search_text=symbol_registry
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ code_search search_text=field_contract
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ file_read file_path=scripts/selfcheck.py start_line=120 end_line=280
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ code_search search_text=REPO_ROOT|MARKET_DB file_patterns=[scripts/*.py]
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=REPO_ROOT|MARKET_DB file_patterns=[scripts/] use_perl_regexp=true
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read file_path=migrations/0006_symbol_lifecycle.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read_diff path_array=[tests/run_core.sh tests/migrate-test.py]
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ file_read file_path=scripts/load.py start_line=130 end_line=172
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ code_search search_text=2.7 file_patterns=[docs/design-v5.md]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=CREATE TABLE IF NOT EXISTS trade_calendar file_patterns=[migrations/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search file_patterns=[migrations/] search_text=CREATE TABLE IF NOT EXISTS daily_kline
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=migrations/0002_derived.sql start_line=1 end_line=60
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=migrations/0001_init.sql start_line=1 end_line=45
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search file_patterns=[scripts/load.py] use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=scripts/load.py start_line=30 end_line=100
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] No tool calls parsed for scripts/build_registry.py, retrying...
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] Results written to ocr-report.json
+▸ 豁免名单取自 origin/main（PR 改不动它）
+────────────────────────────────────────────────────────
+status=complete  files_reviewed=5  comments=8
+severity: low=2, medium=6
+tokens=1630382  elapsed=3m59s
+
+✓ 通过：5 个文件审过，critical,high 级别 0 条。
+  注意口径：这只说明「ocr 没报严重问题」，不等于代码合格——
+  官方承认其大 PR 召回低于通用 agent，是拿召回换精度。
+verdict=pass
+coverage=5
+blocked=0
+────────────────────────────────────────────────────────
+门禁结论：exit 0
