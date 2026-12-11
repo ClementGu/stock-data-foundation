@@ -4,11 +4,14 @@
 
 覆盖：
   T1 分类正确：listed/suspended/delisted/unknown × stock/bond/index
-  T2 v_universe_listed 只含 listed+stock，且不含 kind<>stock
+  T2 v_universe_listed 含 listed+suspended 的正股，排除非 stock
   T3 幂等：连跑两次行数不变、字段一致
-  T4 清理：上一轮存在但本轮已不存在的品种会被删除
+  T4 清理：上一轮存在但本轮已不存在的品种会被删除（临时表保留集）
   T5 负例：缺 daily_kline → exit 2（环境不足，不静默建空表）
   T6 负例：无 bar 且无 meta 的品种不产生行（不会凭空造品种）
+  T7 负例：daily_kline 为空 → exit 1，且绝不清理既有 registry 行
+  T8 v_symbol_canon 多跳 alias 递归归一（a→b→c）
+  T9 事务性：写库失败整体回滚（不留半套 registry）
 """
 import os
 import shutil
@@ -99,9 +102,10 @@ chk("T1 债券 kinds=bond", reg.get("bj.821014", [None] * 6)[3] == "bond", str(r
 chk("T1 窗口内无新 bar suspended", reg.get("sh.600002", [None] * 6)[2] == "suspended", str(reg.get("sh.600002")))
 
 c = sqlite3.connect(db1)
-uni = c.execute("SELECT market,code,kind FROM v_universe_listed").fetchall()
+uni = sorted(c.execute("SELECT market,code,kind FROM v_universe_listed").fetchall())
 c.close()
-chk("T2 universe 只有 listed+stock", uni == [("sh", "600000", "stock")], str(uni))
+chk("T2 universe = listed+suspended 正股，排除指数/债券/退市",
+    uni == [("sh", "600000", "stock"), ("sh", "600002", "stock")], str(uni))
 
 n1 = len(reg)
 rc, _ = run_build(db1)
@@ -131,7 +135,54 @@ chk("T5 缺 daily_kline → exit 2", rc == 2 and "环境不足" in out, "rc=%d" 
 # ── T6：既不 in meta 也无 bar 的代码不产生行 ──
 chk("T6 不凭空造品种", all(k.split(".")[1] != "123456" for k in reg2))
 
-for d in (d1, d5):
+# ── T7：daily_kline 为空 → exit 1，绝不清理既有行 ──
+d7, db7 = new_db()
+c = sqlite3.connect(db7)
+c.execute("INSERT INTO meta_symbol(market,code,name,board,is_st,list_date)"
+          " VALUES('sh','600000','浦发银行','main',0,'2010-01-01')")
+c.execute("INSERT INTO symbol_registry VALUES"
+          " ('sh','600000','浦发银行','main','listed','stock',NULL,'2026-12-10','tushare+tdx','2026-01-01T00:00:00+08:00')")
+c.commit()
+c.close()
+rc, out = run_build(db7)
+chk("T7 daily_kline 空 → exit 1", rc == 1 and "daily_kline 为空" in out, "rc=%d" % rc)
+chk("T7 空库不清空既有 registry", "sh.600000" in registry(db7), str(len(registry(db7))))
+
+# ── T8：多跳 alias 递归归一 a→b→c ──
+c = sqlite3.connect(db1)
+for om, oc, nm, nc in (("sz", "300114", "sz", "302132"), ("sz", "302132", "sh", "600000")):
+    c.execute("INSERT INTO symbol_alias(old_market,old_code,new_market,new_code,"
+              "effective_from,reason,source,created_at) VALUES(?,?,?,?,?,?,?,?)",
+              (om, oc, nm, nc, "2025-02-17", "code_change", "exchange",
+               "2026-12-12T10:00:00+08:00"))
+c.commit()
+c.close()
+run_build(db1)
+c = sqlite3.connect(db1)
+canon = dict(((m, k), (cm, ck)) for m, k, cm, ck in c.execute(
+    "SELECT market,code,canon_market,canon_code FROM v_symbol_canon"))
+c.close()
+chk("T8 两跳归一 300114→600000", canon.get(("sz", "300114")) == ("sh", "600000"), str(canon.get(("sz", "300114"))))
+chk("T8 零 bar+有 alias → renamed 且不进 canon",
+    "sz.302132" not in canon and registry(db1)["sz.302132"][2] == "renamed",
+    str(registry(db1)["sz.302132"]))
+chk("T8 无 alias 品种 canon=自身", canon.get(("sh", "600000")) == ("sh", "600000"), str(canon.get(("sh", "600000"))))
+
+# ── T9：写库失败整体回滚 ──
+d9, db9 = new_db()
+seed(db9)
+run_build(db9)
+before = registry(db9)
+c = sqlite3.connect(db9)
+c.execute("CREATE TRIGGER boom BEFORE INSERT ON symbol_registry"
+          " BEGIN SELECT RAISE(ABORT, 'boom'); END")
+c.commit()
+c.close()
+rc, out = run_build(db9, )
+chk("T9 写入被拒 → exit 1", rc == 1 and "已回滚" in out, "rc=%d" % rc)
+chk("T9 回滚后 registry 与失败前一致", registry(db9) == before, "n=%d" % len(registry(db9)))
+
+for d in (d1, d5, d7, d9):
     shutil.rmtree(d, ignore_errors=True)
 
 print("\nRESULT:", "ALL PASS" if ok else "HAS FAIL")

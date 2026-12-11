@@ -11,10 +11,12 @@
 输出（写）：symbol_registry 全量幂等重建 + 删除已不存在的品种行。
 
 分类规则（设计书 §4）：
-  status: last_seen == 最新交易日 → listed
-          last_seen 在最近 20 个交易日内 → suspended
-          其余（含零 bar）→ delisted，但「在 meta + 零 bar + 有 alias」→ renamed
-          「在 meta + 零 bar + 无 alias」→ unknown（必须人工裁定，不静默归类）
+  status: last_seen == 最新交易日          → listed
+          last_seen 在最近 20 个交易日内    → suspended（窗口内停牌，仍属在市）
+          日历不足以判窗口                  → 有 meta 的非最新品种记 suspended 并告警（不静默判退市）
+          在 meta + 零 bar + 有 alias       → renamed
+          在 meta + 零 bar + 无 alias       → unknown（必须人工裁定，不静默归类）
+          其余                              → delisted
   kind:   有 TuShare 板块登记（main/gem/star/bse）→ stock
           否则按代码段：sh 000/999→index，5→fund，11→cb，12/13→bond，6→stock
                         sz 399→index，15/16/18→fund，12→cb，10/11→bond，00/30/302→stock
@@ -23,7 +25,7 @@
 
 不填原则：TuShare 未覆盖的 name/board 留 NULL，绝不用 tdx 反填。
 
-退出码：0 成功；1 数据异常（unknown 超出白名单）；2 环境不足（库/表缺失、锁超时）。
+退出码：0 成功；1 数据异常（daily_kline 为空 / 聚合为空 / 写库失败）；2 环境不足（库/表缺失、锁超时）。
 """
 import argparse
 import os
@@ -86,7 +88,7 @@ def load_bars(conn):
 
 
 def recent_cutoff(conn, latest):
-    """返回「最近 N 个交易日」的下界日期；日历不足时返回 None。
+    """返回「最近 N 个交易日」的下界日期；日历不足时返回 None（调用方必须显式处理）。
 
     trade_calendar 是 (date, exchange) 三行制，必须按单一交易所取且只取交易日，
     否则同一日期会被重复计数，窗口被压成 1/3。
@@ -99,11 +101,19 @@ def recent_cutoff(conn, latest):
     return days[-1] if len(days) >= SUSPEND_WINDOW else None
 
 
-def build_rows(conn, dry_run):
+def build_rows(conn):
+    """聚合 + 分类。返回 (rows, unknown_list, warnings)；rows 为 None 表示数据不足。"""
     latest = conn.execute("SELECT MAX(date) FROM daily_kline").fetchone()[0]
     if not latest:
-        return None, "daily_kline 为空"
+        return None, [], ["daily_kline 为空"]
+
+    warnings = []
     cut = recent_cutoff(conn, latest)
+    if cut is None:
+        warnings.append(
+            "trade_calendar 不足 %d 个交易日，停牌窗口无法判定："
+            "有 meta 的非最新品种一律记 suspended，不判退市" % SUSPEND_WINDOW)
+
     bars = load_bars(conn)
     aliases = {(r[0], r[1]) for r in conn.execute(
         "SELECT old_market, old_code FROM symbol_alias")}
@@ -112,6 +122,7 @@ def build_rows(conn, dry_run):
 
     now = now_rfc3339()
     out, unknown = [], []
+    unresolved = 0
     for key in sorted(set(bars) | set(metas)):
         market, code = key.split(".", 1)
         meta = metas.get(key)
@@ -122,6 +133,10 @@ def build_rows(conn, dry_run):
             status = "listed"
         elif bar and cut and last_seen >= cut:
             status = "suspended"
+        elif bar and cut is None and meta:
+            # 日历不足时不降级为 delisted：有 TuShare 登记即仍在市，只是停牌久
+            status = "suspended"
+            unresolved += 1
         elif meta and not bar and (market, code) in aliases:
             status = "renamed"
         elif meta and not bar:
@@ -140,7 +155,10 @@ def build_rows(conn, dry_run):
             meta[3] if meta else None,      # board：同上，不猜
             status, kind, first_seen, last_seen, provenance, now,
         ))
-    return out, unknown
+
+    if unresolved:
+        warnings.append("%d 个非最新品种因日历不足暂记 suspended，需补日历后复核" % unresolved)
+    return out, unknown, warnings
 
 
 SQL_UPSERT = (
@@ -158,9 +176,10 @@ def run(db_path, dry_run):
     if not os.path.isfile(db_path):
         print(f"环境不足：库不存在 {db_path}", file=sys.stderr)
         return 2
-    uri = "file:%s?mode=ro" % os.path.abspath(db_path)
-    conn = sqlite3.connect(uri, uri=True) if dry_run else sqlite3.connect(db_path)
-    if not dry_run:
+    if dry_run:
+        conn = sqlite3.connect("file:%s?mode=ro" % os.path.abspath(db_path), uri=True)
+    else:
+        conn = sqlite3.connect(db_path, isolation_level=None)   # 事务由本脚本显式管理
         conn.execute("PRAGMA busy_timeout=30000")
 
     need = ("meta_symbol", "daily_kline", "trade_calendar", "symbol_alias")
@@ -172,10 +191,17 @@ def run(db_path, dry_run):
         print(f"环境不足：缺表 {missing}（先跑 migrate.py）", file=sys.stderr)
         return 2
 
-    rows, extra = build_rows(conn, dry_run)
+    rows, extra, warnings = build_rows(conn)
+    for w in warnings:
+        print(f"⚠ {w}", file=sys.stderr)
     if rows is None:
         conn.close()
-        print(f"数据异常：{extra}", file=sys.stderr)
+        print(f"数据异常：{'；'.join(extra)}", file=sys.stderr)
+        return 1
+    if not rows:
+        # 空结果绝不执行清理：否则会把整张 registry 抹掉
+        conn.close()
+        print("数据异常：聚合结果为空，拒绝清理并退出", file=sys.stderr)
         return 1
 
     from collections import Counter
@@ -198,18 +224,29 @@ def run(db_path, dry_run):
         return 0
 
     try:
+        conn.execute("BEGIN IMMEDIATE")
+        # 用临时表做保留集：避免 NOT IN 拼接占位符触发变量上限，也避免空集时语法错误
+        conn.execute("CREATE TEMP TABLE IF NOT EXISTS _keep"
+                     " (market TEXT NOT NULL, code TEXT NOT NULL, PRIMARY KEY(market, code))")
+        conn.execute("DELETE FROM _keep")
+        conn.executemany("INSERT INTO _keep(market, code) VALUES (?,?)",
+                         [(r[0], r[1]) for r in rows])
         conn.executemany(SQL_UPSERT, rows)
-        # 清理已不存在的品种（既不在 meta、也无任何 bar）
-        conn.execute(
-            "DELETE FROM symbol_registry WHERE market||'.'||code NOT IN (%s)"
-            % ",".join("?" * len(rows)), [r[0] + "." + r[1] for r in rows])
-        conn.commit()
+        deleted = conn.execute(
+            "DELETE FROM symbol_registry WHERE NOT EXISTS ("
+            " SELECT 1 FROM _keep k"
+            " WHERE k.market = symbol_registry.market AND k.code = symbol_registry.code)"
+        ).rowcount
+        conn.execute("COMMIT")
     except sqlite3.Error as e:
-        conn.rollback()
+        try:
+            conn.execute("ROLLBACK")
+        except sqlite3.Error:
+            pass
         conn.close()
         print(f"数据异常：写入失败（{e}），已回滚", file=sys.stderr)
         return 1
-    print(f"已写入 symbol_registry {len(rows):,} 行")
+    print(f"已写入 symbol_registry {len(rows):,} 行，清理已消失品种 {deleted:,} 行")
     conn.close()
     return 0
 
