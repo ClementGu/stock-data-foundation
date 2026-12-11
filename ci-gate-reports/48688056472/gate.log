@@ -1,0 +1,108 @@
+▸ base=main
+open-code-review v1.14.3 (f6379f71) linux/amd64
+built at: 2026-11-24T08:10:10Z
+https://github.com/alibaba/open-code-review
+▸ 判定脚本来自 origin/main
+▸ provider=deepseek model=deepseek-reasoner（key 由环境变量注入）
+▸ mode=review --from origin/main
+[ocr] 1 file(s) changed, reviewing 1 in /home/runner/work/stock-data-foundation/stock-data-foundation
+[ocr] estimated cost: ~1 file(s), est. 39K input + 5K output ≈ 44K total tokens (rough; agent tool-use inflates this — actual reported after run)
+[ocr] token budget: 5.0M (dispatch stops once exceeded)
+[ocr] Plan completed for group "scripts/backfill_tdx.py"
+[ocr]   ▶ code_search file_patterns=[*.sql *.py] search_text=daily_kline
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=amount_cents
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read file_path=migrations/0001_init.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/load.py start_line=1 end_line=80
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=ingested_at file_patterns=[scripts/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=market.lock file_patterns=[scripts/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=scripts/normalize.py start_line=150 end_line=240
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=ingested_at file_patterns=[contracts/ docs/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=INSERT OR IGNORE file_patterns=[scripts/ docs/ artifacts/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=flock|MarketLock|lock file_patterns=[scripts/seed_meta.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=locks/market.lock file_patterns=[docs/]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_find query_name=tests/
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_find query_name=scripts/
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search file_patterns=[scripts/quality-gate.sh tests/run_core.sh] search_text=scripts/
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search file_patterns=[scripts/selfcheck.py] search_text=IGNORE|OR IGNORE|DO NOTHING|ast|walk use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ file_find query_name=migrations/0001_init.sql
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search search_text=daily_kline file_patterns=[*.sql]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=migrations/0001_init.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=contracts/market/schema.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=scripts/
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search search_text=normalize_tdx
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read start_line=120 end_line=240 file_path=scripts/normalize.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/load.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=backfill
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ file_find query_name=artifacts/M1/collect.md
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=artifacts/M1/collect.md
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=design-v5
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search search_text=MARKET_DB file_patterns=[*.md]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=locks/market.lock
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read file_path=docs/USAGE.md
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=^#! file_patterns=[scripts/*.py] use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=scripts/selfcheck.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=docs/exit-codes.md
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=899050|8990 use_perl_regexp=true
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=bj_market|tdx_market_of
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=tdx_market_of file_patterns=[scripts/normalize.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=def .*market.*path|bj.*870|43|83 file_patterns=[scripts/normalize.py scripts/collect.py] use_perl_regexp=true
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=scripts/normalize.py start_line=55 end_line=118
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read start_line=70 end_line=110 file_path=scripts/collect.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (1ms)
+[ocr] Results written to ocr-report.json
+▸ 豁免名单取自 origin/main（PR 改不动它）
+────────────────────────────────────────────────────────
+status=complete  files_reviewed=1  comments=7
+severity: low=3, medium=4
+tokens=716216  elapsed=2m35s
+
+✓ 通过：1 个文件审过，critical,high 级别 0 条。
+  注意口径：这只说明「ocr 没报严重问题」，不等于代码合格——
+  官方承认其大 PR 召回低于通用 agent，是拿召回换精度。
+verdict=pass
+coverage=1
+blocked=0
+────────────────────────────────────────────────────────
+门禁结论：exit 0
