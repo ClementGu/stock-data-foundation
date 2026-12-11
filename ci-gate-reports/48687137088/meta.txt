@@ -1,0 +1,16 @@
+run_id=48687137088
+sha=a3f3ca974e7c99ff79815f4c1d39587196396e4d
+verdict=pass
+exit=0
+reviewable=1
+coverage=1
+high=0
+degraded=false
+pr=46
+check=ocr 质量门禁
+trigger=pull_request
+conclusion=success
+files_reviewed=1
+run_url=https://github.com/ClementGu/stock-data-foundation/actions/runs/48687137088
+audit_only=false
+ts=2026-12-11T01:07:35Z

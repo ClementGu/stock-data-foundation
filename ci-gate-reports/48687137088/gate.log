@@ -1,0 +1,77 @@
+▸ base=main
+open-code-review v1.14.3 (f6379f71) linux/amd64
+built at: 2026-11-24T08:10:10Z
+https://github.com/alibaba/open-code-review
+▸ 判定脚本来自 origin/main
+▸ provider=deepseek model=deepseek-reasoner（key 由环境变量注入）
+▸ mode=review --from origin/main
+[ocr] 1 file(s) changed, reviewing 1 in /home/runner/work/stock-data-foundation/stock-data-foundation
+[ocr] estimated cost: ~1 file(s), est. 38K input + 5K output ≈ 43K total tokens (rough; agent tool-use inflates this — actual reported after run)
+[ocr] token budget: 5.0M (dispatch stops once exceeded)
+[ocr] Plan completed for group "scripts/backfill_tdx.py"
+[ocr]   ▶ file_read file_path=scripts/backfill_tdx.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=CREATE TABLE daily_kline file_patterns=[*.py *.sql]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=daily_kline
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ file_find query_name=migrate
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=migrations/0001_init.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/load.py start_line=1 end_line=60
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ code_search search_text=CREATE TABLE IF NOT EXISTS daily_kline
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_find query_name=scripts/
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=migrations/0001_init.sql end_line=70
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=daily_kline file_patterns=[scripts/load.py scripts/normalize.py]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ code_search search_text=def normalize_tdx file_patterns=[scripts/normalize.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search file_patterns=[scripts/normalize.py] search_text=day
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=scripts/normalize.py start_line=160 end_line=240
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/load.py start_line=1 end_line=70
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=MarketLock
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=market.lock
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=backfill_tdx
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=backfill file_patterns=[docs/ README.md]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ code_search file_patterns=[scripts/] search_text=ingested_at
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=flock|market.lock|INSERT OR IGNORE use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=contracts/market/schema.sql end_line=40
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=hsjday|vipdoc
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=vipdoc use_perl_regexp=true
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] No tool calls parsed for scripts/backfill_tdx.py, retrying...
+[ocr] Results written to ocr-report.json
+▸ 豁免名单取自 origin/main（PR 改不动它）
+────────────────────────────────────────────────────────
+status=complete  files_reviewed=1  comments=7
+severity: low=3, medium=4
+tokens=353352  elapsed=2m37s
+
+✓ 通过：1 个文件审过，critical,high 级别 0 条。
+  注意口径：这只说明「ocr 没报严重问题」，不等于代码合格——
+  官方承认其大 PR 召回低于通用 agent，是拿召回换精度。
+verdict=pass
+coverage=1
+blocked=0
+────────────────────────────────────────────────────────
+门禁结论：exit 0
