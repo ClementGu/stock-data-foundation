@@ -167,7 +167,7 @@ canon = dict(((m, k), (cm, ck)) for m, k, cm, ck in c.execute(
 c.close()
 chk("T8 两跳归一 300114→600000", canon.get(("sz", "300114")) == ("sh", "600000"), str(canon.get(("sz", "300114"))))
 chk("T8 零 bar+有 alias → renamed 且不进 canon",
-    "sz.302132" not in canon and registry(db1)["sz.302132"][2] == "renamed",
+    ("sz", "302132") not in canon and registry(db1)["sz.302132"][2] == "renamed",
     str(registry(db1)["sz.302132"]))
 chk("T8 无 alias 品种 canon=自身", canon.get(("sh", "600000")) == ("sh", "600000"), str(canon.get(("sh", "600000"))))
 
