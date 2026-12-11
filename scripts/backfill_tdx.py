@@ -1,0 +1,222 @@
+#!/usr/bin/env python3.14
+"""backfill_tdx.py — 通达信 hsjday.zip 全历史回填（仅正股）
+
+背景：normalize_tdx() 只取「目标单日」的行，用于每日增量；对 6261 只 × 约 3000 个
+交易日的历史初始填充，逐日调用要遍历 12275 个文件 × 8500 次 = 不可行。本脚本一次
+遍历所有 .day 文件，把全历史按品种顺序批量写库。
+
+数据源：通达信官网「沪深京日线数据完整包」hsjday.zip
+        每个 .day 为 32 字节定长记录 <IIIIIfII>：
+        date(int YYYYMMDD) open high low close(int 分) amount(float 元) volume(int 股) reserved
+
+收录范围（--scope stock，默认）：仅正股
+        sh: 600/601/603/605/688/689
+        sz: 000/001/002/003/300/301
+        bj: 4*/8*/920*
+        （sh 目录下的 000xxx 是上证系列指数、sz 下的 399xxx 是深证指数，均不在白名单）
+        ETF/LOF/转债/指数/B股 一律不收，后续另立专表。
+
+字段映射到 daily_kline：
+        date int→TEXT 'YYYY-MM-DD'；OHLC int 分→REAL 元(÷100)；
+        amount float 元→amount_cents int 分(round×100)；volume 原值(股)；
+        src/provider='tdx'；as_of=包日期(默认 --as-of 或空)；ingested_at=运行时刻。
+
+幂等：INSERT OR IGNORE，重放不涨行。
+停牌占位（OHLC 全 0）跳过并计数，不写假 0；OHLC 交叉矛盾按契约拒收并计数。
+
+用法：
+  python3 scripts/backfill_tdx.py --zip <hsjday.zip> --db <market.db> \
+      [--start YYYY-MM-DD] [--end YYYY-MM-DD] [--as-of YYYY-MM-DD] \
+      [--scope stock|all] [--dry-run]
+
+退出码：0 成功；1 数据异常（零行入库）；2 环境不足（zip/db/表 缺失）
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import os
+import sqlite3
+import struct
+import sys
+import zipfile
+
+TDX_RECORD = struct.Struct("<IIIIIfII")
+BATCH = 50000
+
+# 正股代码白名单（按市场）
+STOCK_PREFIX = {
+    "sh": ("600", "601", "603", "605", "688", "689"),
+    "sz": ("000", "001", "002", "003", "300", "301"),
+}
+
+
+def is_stock(market: str, code: str) -> bool:
+    """是否正股。bj 用首字符判定 + 920 段。"""
+    if market in STOCK_PREFIX:
+        return code[:3] in STOCK_PREFIX[market]
+    if market == "bj":
+        return code[0] in ("4", "8") or code[:3] == "920"
+    return False
+
+
+def ymd_to_text(ymd: int) -> str:
+    """20261210 -> '2026-12-10'。"""
+    return f"{ymd // 10000:04d}-{ymd // 100 % 100:02d}-{ymd % 100:02d}"
+
+
+def iter_day_files(zf: zipfile.ZipFile):
+    """遍历 zip 内 {sh,sz,bj}/lday/*.day，产出 (market, code, 成员名)。"""
+    for name in zf.namelist():
+        p = name.replace("\\", "/")
+        parts = p.split("/")
+        if len(parts) != 3 or parts[1] != "lday" or not parts[2].endswith(".day"):
+            continue
+        market = parts[0]
+        if market not in ("sh", "sz", "bj"):
+            continue
+        fn = parts[2]
+        stem = fn[:-4]
+        if len(stem) == 8 and stem[:2] in ("sh", "sz", "bj"):
+            stem = stem[2:]
+        if len(stem) != 6 or not stem.isdigit():
+            continue
+        yield market, stem, name
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--zip", required=True)
+    ap.add_argument("--db", required=True)
+    ap.add_argument("--start", default=None, help="起始日 YYYY-MM-DD（含）")
+    ap.add_argument("--end", default=None, help="截止日 YYYY-MM-DD（含）")
+    ap.add_argument("--as-of", dest="as_of", default=None, help="包日期，写 as_of 列")
+    ap.add_argument("--scope", choices=("stock", "all"), default="stock")
+    ap.add_argument("--dry-run", action="store_true", help="只统计不写库")
+    args = ap.parse_args()
+
+    if not os.path.isfile(args.zip):
+        print(f"环境不足：压缩包不存在 {args.zip}", file=sys.stderr)
+        return 2
+    if not os.path.isfile(args.db):
+        print(f"环境不足：库不存在 {args.db}（先跑 migrate.py）", file=sys.stderr)
+        return 2
+
+    conn = sqlite3.connect(args.db)
+    conn.execute("PRAGMA busy_timeout=30000")
+    has = conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='daily_kline'"
+    ).fetchone()
+    if not has:
+        print("环境不足：daily_kline 表不存在（迁移未应用）", file=sys.stderr)
+        return 2
+
+    start = dt.date.fromisoformat(args.start) if args.start else None
+    end = dt.date.fromisoformat(args.end) if args.end else None
+    ingested_at = dt.datetime.now().astimezone().isoformat(timespec="seconds")
+
+    sql = (
+        "INSERT OR IGNORE INTO daily_kline "
+        "(market, code, date, open, high, low, close, volume, amount_cents,"
+        " src, provider, as_of, ingested_at) "
+        "VALUES (?,?,?,?,?,?,?,?,?,'tdx','tdx',?,?)"
+    )
+
+    n_files_total = n_files_kept = n_rows = n_zero = n_bad = 0
+    per_market: dict[str, list[int]] = {}
+    min_d: dict[str, str] = {}
+    max_d: dict[str, str] = {}
+    codes: set[tuple[str, str]] = set()
+    batch: list[tuple] = []
+
+    with zipfile.ZipFile(args.zip) as zf:
+        for market, code, member in iter_day_files(zf):
+            n_files_total += 1
+            if args.scope == "stock" and not is_stock(market, code):
+                continue
+            n_files_kept += 1
+            codes.add((market, code))
+            data = zf.read(member)
+            for d, o, h, low, c, amt, vol, _res in TDX_RECORD.iter_unpack(
+                data[: len(data) // 32 * 32]
+            ):
+                if not d:
+                    continue
+                if start or end:
+                    try:
+                        day = dt.date(d // 10000, d // 100 % 100, d % 100)
+                    except ValueError:
+                        n_bad += 1
+                        continue
+                    if start and day < start:
+                        continue
+                    if end and day > end:
+                        continue
+                if not (o and h and low and c):
+                    n_zero += 1
+                    continue
+                if h < max(o, c) or low > min(o, c):
+                    n_bad += 1
+                    continue
+                if amt < 0 or vol < 0:
+                    n_bad += 1
+                    continue
+                ds = ymd_to_text(d)
+                batch.append(
+                    (
+                        market, code, ds,
+                        o / 100, h / 100, low / 100, c / 100,
+                        vol, round(amt * 100),
+                        args.as_of, ingested_at,
+                    )
+                )
+                if len(batch) >= BATCH:
+                    if not args.dry_run:
+                        conn.executemany(sql, batch)
+                        conn.commit()
+                    n_rows += len(batch)
+                    batch.clear()
+                cur_min, cur_max = min_d.get(market), max_d.get(market)
+                if cur_min is None or ds < cur_min:
+                    min_d[market] = ds
+                if cur_max is None or ds > cur_max:
+                    max_d[market] = ds
+            pm = per_market.setdefault(market, [0, 0])
+            pm[0] += 1
+            if n_files_kept % 500 == 0:
+                print(
+                    f"  进度：文件 {n_files_kept}/{n_files_total} 行 {n_rows + len(batch):,}",
+                    flush=True,
+                )
+
+    if batch:
+        if not args.dry_run:
+            conn.executemany(sql, batch)
+            conn.commit()
+        n_rows += len(batch)
+        batch.clear()
+
+    total_in_db = conn.execute("SELECT COUNT(*) FROM daily_kline").fetchone()[0]
+    conn.close()
+
+    print("=" * 66)
+    print(f"压缩包文件总数        : {n_files_total:,}")
+    print(f"命中正股文件数        : {n_files_kept:,}")
+    print(f"涉及品种数            : {len(codes):,}")
+    for m in sorted(per_market):
+        print(f"  {m}: {per_market[m][0]:,} 个品种 | 日期 {min_d.get(m)} ~ {max_d.get(m)}")
+    print(f"待写入/已处理行数     : {n_rows:,}")
+    print(f"停牌占位(OHLC=0)跳过  : {n_zero:,}")
+    print(f"契约拒收(OHLC矛盾等)  : {n_bad:,}")
+    print(f"{'[dry-run] 未写库' if args.dry_run else '库内 daily_kline 总行数'}: {total_in_db:,}")
+    print("=" * 66)
+
+    if not args.dry_run and total_in_db == 0:
+        print("数据异常：零行入库", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
