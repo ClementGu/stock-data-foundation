@@ -112,7 +112,7 @@ def build_rows(conn):
     if cut is None:
         warnings.append(
             "trade_calendar 不足 %d 个交易日，停牌窗口无法判定："
-            "有 bar 的非最新品种一律记 suspended，不判退市" % SUSPEND_WINDOW)
+            "有 bar 的非最新品种一律记 unknown，不进 universe（补日历后复核）" % SUSPEND_WINDOW)
 
     bars = load_bars(conn)
     aliases = {(r[0], r[1]) for r in conn.execute(
@@ -134,8 +134,9 @@ def build_rows(conn):
         elif bar and cut and last_seen >= cut:
             status = "suspended"
         elif bar and cut is None:
-            # 日历不足时不判退市：有 bar 的非最新品种一律记 suspended（零 bar 走 renamed/unknown）
-            status = "suspended"
+            # 日历不足无法判窗口：一律记 unknown（待补日历复核），绝不进 universe。
+            # 若记 suspended，会让 2019 年就断流的退市股作为「在市停牌」永久污染候选池。
+            status = "unknown"
             unresolved += 1
         elif meta and not bar and (market, code) in aliases:
             status = "renamed"
@@ -157,7 +158,7 @@ def build_rows(conn):
         ))
 
     if unresolved:
-        warnings.append("%d 个非最新品种因日历不足暂记 suspended，需补日历后复核" % unresolved)
+        warnings.append("%d 个非最新品种因日历不足暂记 unknown，需补日历后复核" % unresolved)
     return out, unknown, warnings
 
 
@@ -166,6 +167,9 @@ def check_alias_chains(conn, status_by_key):
 
     环与断链都是映射表的坏数据（映射是权威，不能猜），必须暴露并阻断重建，
     否则 v_symbol_canon 会把下游引到一个不存在或已归并的代码上。
+
+    合法形态：单条链 + 分叉（多个旧代码指向同一新代码，公司多次更名）。
+    出边唯一由 symbol_alias 的主键 (old_market, old_code) 保证，故不检测分叉。
     """
     amap = {(r[0], r[1]): (r[2], r[3]) for r in conn.execute(
         "SELECT old_market, old_code, new_market, new_code FROM symbol_alias")}
@@ -302,7 +306,8 @@ def run(db_path, dry_run):
 def main():
     ap = argparse.ArgumentParser(description="重建 symbol_registry（幂等）")
     ap.add_argument("--db", default=os.path.join(ROOT_DIR, "data", "market.db"))
-    ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--dry-run", action="store_true",
+                    help="只读预览；仍执行全部校验，数据异常同样返回非 0")
     args = ap.parse_args()
 
     if args.dry_run:

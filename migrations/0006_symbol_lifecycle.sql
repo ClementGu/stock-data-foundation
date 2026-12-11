@@ -82,22 +82,23 @@ WITH RECURSIVE chain(market, code, cur_market, cur_code, depth, path) AS (
 ),
 leaf AS (
   -- 只取「不存在未访问后继」的节点：环内节点回到已访问代码即成 leaf，
-  -- 结果与递归展开顺序无关；多条出边（异常数据）用 MIN 取确定值；深度上限命中也当 leaf。
-  SELECT c.market, c.code,
-         MIN(c.cur_market || '.' || c.cur_code) AS canon
+  -- 结果与递归展开顺序无关；深度上限命中也当 leaf；多条出边用两列 ORDER BY 取确定值，
+  -- 不拼接字符串（market/code 含 '.' 也不会错位）。
+  SELECT market, code, cur_market, cur_code,
+         ROW_NUMBER() OVER (PARTITION BY market, code
+                            ORDER BY cur_market, cur_code) AS rn
   FROM chain c
   WHERE c.depth >= 10
      OR NOT EXISTS (
           SELECT 1 FROM symbol_alias a
           WHERE a.old_market = c.cur_market AND a.old_code = c.cur_code
             AND instr(c.path, '>' || a.new_market || '.' || a.new_code || '>') = 0)
-  GROUP BY c.market, c.code
 )
 SELECT r.market, r.code, r.status, r.kind,
-       substr(l.canon, 1, instr(l.canon, '.') - 1) AS canon_market,
-       substr(l.canon, instr(l.canon, '.') + 1)     AS canon_code
+       l.cur_market AS canon_market,
+       l.cur_code   AS canon_code
 FROM symbol_registry r
-JOIN leaf l ON l.market = r.market AND l.code = r.code
+JOIN leaf l ON l.market = r.market AND l.code = r.code AND l.rn = 1
 WHERE r.status <> 'renamed';
 
 -- 唯一 universe 出口：所有下游只认它，不许各自拼条件。
