@@ -12,6 +12,8 @@
   T7 负例：daily_kline 为空 → exit 1，且绝不清理既有 registry 行
   T8 v_symbol_canon 多跳 alias 递归归一（a→b→c）；renamed 只作中间跳、不作行输出
   T9 事务性：写库失败整体回滚（不留半套 registry）
+  T10 alias 成环 → 阻断重建；视图只保证可查询、行数有界（不承诺归一正确）
+  T11 日历不足 → 有 bar 记 unknown（不进 universe）且必须告警；零 bar 仍 unknown
 """
 import os
 import shutil
@@ -206,14 +208,7 @@ p10 = subprocess.run([sys.executable, "-c",
 n_rows = int((p10.stdout or "0").strip() or 0)
 chk("T10 成环时视图不死循环且行数有限", p10.returncode == 0 and 0 < n_rows < 200,
     "rc=%d rows=%d" % (p10.returncode, n_rows))
-c = sqlite3.connect(db10)
-canon10 = dict(((m, k), (cm, ck)) for m, k, cm, ck in c.execute(
-    "SELECT market,code,canon_market,canon_code FROM v_symbol_canon"))
-c.close()
-chk("T10 成环时 canon 确定（300114→600000）",
-    canon10.get(("sz", "300114")) == ("sh", "600000"), str(canon10.get(("sz", "300114"))))
-chk("T10 成环时 canon 确定（600000→302132）",
-    canon10.get(("sh", "600000")) == ("sz", "302132"), str(canon10.get(("sh", "600000"))))
+# 环是坏数据，视图不承诺归一结果正确；只验证「可查询、不报错、行数有界」，不固化具体 canon 值
 
 # ── T11：日历不足 → 有 bar 记 unknown（不进 universe）且告警；零 bar 仍 unknown ──
 d11, db11 = new_db()

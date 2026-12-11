@@ -13,7 +13,7 @@
 分类规则（设计书 §4）：
   status: last_seen == 最新交易日          → listed
           last_seen 在最近 20 个交易日内    → suspended（窗口内停牌，仍属在市）
-          日历不足以判窗口                  → 有 meta 的非最新品种记 suspended 并告警（不静默判退市）
+          日历不足以判窗口                  → 有 bar 的非最新品种记 unknown（不进 universe）并告警
           在 meta + 零 bar + 有 alias       → renamed
           在 meta + 零 bar + 无 alias       → unknown（必须人工裁定，不静默归类）
           其余                              → delisted
@@ -58,6 +58,7 @@ def classify_kind(market, code, board):
         if code[:1] == "6":
             return "stock"
     elif market == "sz":
+        # sz 指数只有 399 段；000/001/002/003/300/301/302 均为正股
         if code[:3] == "399":
             return "index"
         if code[:2] in ("15", "16", "18"):
@@ -92,6 +93,7 @@ def recent_cutoff(conn, latest):
 
     trade_calendar 是 (date, exchange) 三行制，必须按单一交易所取且只取交易日，
     否则同一日期会被重复计数，窗口被压成 1/3。
+    锚点固定为行情最新日 latest（date <= latest），日历预加载到未来日期不会把窗口推后。
     """
     days = [r[0] for r in conn.execute(
         "SELECT DISTINCT date FROM trade_calendar"
@@ -311,7 +313,14 @@ def main():
     args = ap.parse_args()
 
     if args.dry_run:
-        return run(args.db, True)
+        # dry-run 同样持锁：避免与写库并发时读到「upsert 已写、delete 未执行」的半套数据
+        try:
+            with MarketLock(ROOT_DIR, owner="build_registry.py --dry-run",
+                            timeout=float(os.environ.get("LOCK_TIMEOUT_S", "30.0"))):
+                return run(args.db, True)
+        except RuntimeError as e:
+            print(f"环境不足：{e}", file=sys.stderr)
+            return 2
     try:
         with MarketLock(ROOT_DIR, owner="build_registry.py",
                         timeout=float(os.environ.get("LOCK_TIMEOUT_S", "30.0"))):
