@@ -63,8 +63,9 @@ CREATE TABLE IF NOT EXISTS source_coverage (
 ) WITHOUT ROWID;
 
 -- 归一视图：沿 alias 链递归折叠到主代码（支持多跳 a→b→c）
--- 用 path 记录已访问节点，成环（a→b→a）时在环回到起点前切断，结果确定；
--- depth<10 为双保险上限。
+-- 环（a→b→a）属坏数据：scripts/build_registry.py 的 check_alias_chains 会列出并
+-- exit 1 阻断重建。视图对环数据只保证「不死循环、不报错、行数有界」，不承诺
+-- 归一结果正确；depth<10 为双保险上限。
 CREATE VIEW IF NOT EXISTS v_symbol_canon AS
 -- 契约：alias 链末端必须是「非 renamed」的 registry 行；renamed 品种本身没有独立
 -- 行情，不作为行输出，但可作为链的中间跳（其数据已归到目标代码）。
@@ -103,6 +104,7 @@ WHERE r.status <> 'renamed';
 
 -- 唯一 universe 出口：所有下游只认它，不许各自拼条件。
 -- 停牌（suspended）仍属在市，必须保留在 universe 内，否则正常停牌股会被踢出候选池。
+-- 口径：只含正股（本阶段先收正股）；ETF/转债/指数的 universe 由后续专库视图提供。
 CREATE VIEW IF NOT EXISTS v_universe_listed AS
 SELECT market, code, kind FROM symbol_registry
 WHERE status IN ('listed', 'suspended') AND kind = 'stock';
