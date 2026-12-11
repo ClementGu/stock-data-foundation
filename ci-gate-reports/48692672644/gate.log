@@ -1,0 +1,96 @@
+▸ base=main
+open-code-review v1.14.3 (f6379f71) linux/amd64
+built at: 2026-11-24T08:10:10Z
+https://github.com/alibaba/open-code-review
+▸ 判定脚本来自 origin/main
+▸ provider=deepseek model=deepseek-reasoner（key 由环境变量注入）
+▸ mode=review --from origin/main
+[ocr] 1 file(s) changed, reviewing 1 in /home/runner/work/stock-data-foundation/stock-data-foundation
+[ocr] estimated cost: ~1 file(s), est. 48K input + 5K output ≈ 53K total tokens (rough; agent tool-use inflates this — actual reported after run)
+[ocr] token budget: 5.0M (dispatch stops once exceeded)
+[ocr] Plan completed for group "scripts/backfill_tdx.py"
+[ocr]   ▶ code_search search_text=daily_kline file_patterns=[scripts/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=class MarketLock file_patterns=[scripts/]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ code_search file_patterns=[scripts/] search_text=CREATE TABLE
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=scripts/load.py start_line=1 end_line=160
+[ocr]   ✔ file_read (1ms)
+[ocr]   ▶ file_read file_path=scripts/migrate.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search file_patterns=[migrations/] search_text=daily_kline
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search file_patterns=[scripts/] search_text=lday
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=migrations/0001_init.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/normalize.py start_line=1 end_line=140
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=hsjday
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=amount_cents|open|close file_patterns=[contracts/]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read end_line=80 file_path=scripts/apply.py start_line=1
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/backfill_tdx.py start_line=120 end_line=200
+[ocr]   ✔ file_read (1ms)
+[ocr]   ▶ code_search file_patterns=[scripts/apply.py] search_text=MarketLock\(
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=scripts/backfill_tdx.py start_line=200 end_line=309
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=REPO_ROOT
+[ocr]   ✔ code_search (7ms)
+[ocr]   ▶ code_search file_patterns=[migrations/] search_text=TRIGGER
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read start_line=245 end_line=300 file_path=scripts/apply.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ file_read file_path=scripts/backfill_tdx.py start_line=40 end_line=120
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] No tool calls parsed for scripts/backfill_tdx.py, retrying...
+[ocr]   ▶ code_search search_text=CREATE TABLE IF NOT EXISTS daily_kline
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=def repo_root|def now_rfc3339|class MarketLock use_perl_regexp=true
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read start_line=1 end_line=60 file_path=migrations/0001_init.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read start_line=30 end_line=120 file_path=scripts/load.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=normalize_tdx
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read file_path=scripts/load.py start_line=120 end_line=172
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=lday
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read file_path=scripts/normalize.py start_line=150 end_line=240
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=hsjday|backfill use_perl_regexp=true
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read start_line=170 end_line=308 file_path=scripts/backfill_tdx.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/backfill_tdx.py end_line=170 start_line=100
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=MARKET_DB
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] No tool calls parsed for scripts/backfill_tdx.py, retrying...
+[ocr] Results written to ocr-report.json
+▸ 豁免名单取自 origin/main（PR 改不动它）
+────────────────────────────────────────────────────────
+status=complete  files_reviewed=1  comments=4
+severity: low=1, medium=3
+tokens=707144  elapsed=3m20s
+
+✓ 通过：1 个文件审过，critical,high 级别 0 条。
+  注意口径：这只说明「ocr 没报严重问题」，不等于代码合格——
+  官方承认其大 PR 召回低于通用 agent，是拿召回换精度。
+verdict=pass
+coverage=1
+blocked=0
+────────────────────────────────────────────────────────
+门禁结论：exit 0
