@@ -36,6 +36,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import math
 import os
 import sqlite3
 import struct
@@ -112,8 +113,12 @@ def main() -> int:
         print("环境不足：daily_kline 表不存在（迁移未应用）", file=sys.stderr)
         return 2
 
-    start = dt.date.fromisoformat(args.start) if args.start else None
-    end = dt.date.fromisoformat(args.end) if args.end else None
+    try:
+        start = dt.date.fromisoformat(args.start) if args.start else None
+        end = dt.date.fromisoformat(args.end) if args.end else None
+    except ValueError as e:
+        print(f"参数错误：--start/--end 不是合法日期（{e}）", file=sys.stderr)
+        return 2
     ingested_at = dt.datetime.now().astimezone().isoformat(timespec="seconds")
 
     sql = (
@@ -138,28 +143,34 @@ def main() -> int:
             n_files_kept += 1
             codes.add((market, code))
             data = zf.read(member)
+            rest = len(data) % 32
+            if rest:
+                n_bad += 1
+                print(
+                    f"  警告：{member} 尾部残记录 {rest} 字节（非 32 整数倍），已忽略",
+                    file=sys.stderr,
+                )
             for d, o, h, low, c, amt, vol, _res in TDX_RECORD.iter_unpack(
                 data[: len(data) // 32 * 32]
             ):
                 if not d:
                     continue
-                if start or end:
-                    try:
-                        day = dt.date(d // 10000, d // 100 % 100, d % 100)
-                    except ValueError:
-                        n_bad += 1
-                        continue
-                    if start and day < start:
-                        continue
-                    if end and day > end:
-                        continue
+                try:
+                    day = dt.date(d // 10000, d // 100 % 100, d % 100)
+                except ValueError:
+                    n_bad += 1
+                    continue
+                if start and day < start:
+                    continue
+                if end and day > end:
+                    continue
                 if not (o and h and low and c):
                     n_zero += 1
                     continue
                 if h < max(o, c) or low > min(o, c):
                     n_bad += 1
                     continue
-                if amt < 0 or vol < 0:
+                if not math.isfinite(amt) or amt < 0 or vol < 0:
                     n_bad += 1
                     continue
                 ds = ymd_to_text(d)
@@ -186,7 +197,8 @@ def main() -> int:
             pm[0] += 1
             if n_files_kept % 500 == 0:
                 print(
-                    f"  进度：文件 {n_files_kept}/{n_files_total} 行 {n_rows + len(batch):,}",
+                    f"  进度：正股文件 {n_files_kept}（总文件 {n_files_total}）"
+                    f" 已处理行 {n_rows + len(batch):,}",
                     flush=True,
                 )
 
@@ -212,8 +224,11 @@ def main() -> int:
     print(f"{'[dry-run] 未写库' if args.dry_run else '库内 daily_kline 总行数'}: {total_in_db:,}")
     print("=" * 66)
 
-    if not args.dry_run and total_in_db == 0:
-        print("数据异常：零行入库", file=sys.stderr)
+    if n_rows == 0:
+        print(
+            "数据异常：本次零行入库（未命中任何有效 bar，检查 --scope / 日期范围 / 包内容）",
+            file=sys.stderr,
+        )
         return 1
     return 0
 
