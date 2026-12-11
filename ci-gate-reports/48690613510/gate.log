@@ -1,0 +1,73 @@
+▸ base=main
+open-code-review v1.14.3 (f6379f71) linux/amd64
+built at: 2026-11-24T08:10:10Z
+https://github.com/alibaba/open-code-review
+▸ 判定脚本来自 origin/main
+▸ provider=deepseek model=deepseek-reasoner（key 由环境变量注入）
+▸ mode=review --from origin/main
+[ocr] 1 file(s) changed, reviewing 1 in /home/runner/work/stock-data-foundation/stock-data-foundation
+[ocr] estimated cost: ~1 file(s), est. 44K input + 5K output ≈ 50K total tokens (rough; agent tool-use inflates this — actual reported after run)
+[ocr] token budget: 5.0M (dispatch stops once exceeded)
+[ocr] Plan completed for group "scripts/backfill_tdx.py"
+[ocr]   ▶ file_read file_path=scripts/backfill_tdx.py
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_find query_name=migrate
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search search_text=daily_kline file_patterns=[scripts/migrate.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=scripts/migrate.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search file_patterns=[migrations/] search_text=daily_kline
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_find query_name=migrations/
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=migrations/0001_init.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ code_search search_text=CREATE TABLE IF NOT EXISTS daily_kline
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ code_search search_text=daily_kline file_patterns=[*.sql *.py]
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read file_path=migrations/0001_init.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=contracts/market/schema.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=278 file_path=scripts/backfill_tdx.py start_line=150
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=migrations/0004_restatement.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=migrations/
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=scripts/load.py start_line=1 end_line=80
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=INSERT OR IGNORE
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ code_search search_text=OR IGNORE file_patterns=[*.md]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=ingested_at file_patterns=[scripts/*.py *.yaml *.yml]
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read start_line=45 end_line=75 file_path=scripts/apply.py
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ code_search search_text=CST file_patterns=[scripts/apply.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=market.lock
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ code_search search_text=flock file_patterns=[scripts/*.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] Results written to ocr-report.json
+▸ 豁免名单取自 origin/main（PR 改不动它）
+────────────────────────────────────────────────────────
+status=complete  files_reviewed=1  comments=7
+severity: high=1, low=4, medium=2
+tokens=462578  elapsed=2m38s
+
+✗ 存在 1 条 fail 级别发现（阈值 critical,high），门禁拦截：
+   [high/maintainability] scripts/backfill_tdx.py:140  `INSERT OR IGNORE` is explicitly banned for `daily_kline` by a documented gate ruling (see `scripts/load.py` docstring: “门禁裁定：INSERT OR IGNORE 会吞所有约束导致坏行静默丢弃，禁用”). Both `load.py` a
+verdict=blocked
+coverage=1
+blocked=1
+────────────────────────────────────────────────────────
+门禁结论：exit 1
