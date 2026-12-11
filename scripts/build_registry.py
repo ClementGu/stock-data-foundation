@@ -112,7 +112,7 @@ def build_rows(conn):
     if cut is None:
         warnings.append(
             "trade_calendar 不足 %d 个交易日，停牌窗口无法判定："
-            "有 meta 的非最新品种一律记 suspended，不判退市" % SUSPEND_WINDOW)
+            "有 bar 的非最新品种一律记 suspended，不判退市" % SUSPEND_WINDOW)
 
     bars = load_bars(conn)
     aliases = {(r[0], r[1]) for r in conn.execute(
@@ -133,8 +133,8 @@ def build_rows(conn):
             status = "listed"
         elif bar and cut and last_seen >= cut:
             status = "suspended"
-        elif bar and cut is None and meta:
-            # 日历不足时不降级为 delisted：有 TuShare 登记即仍在市，只是停牌久
+        elif bar and cut is None:
+            # 日历不足时不判退市：有 bar 的非最新品种一律记 suspended（零 bar 走 renamed/unknown）
             status = "suspended"
             unresolved += 1
         elif meta and not bar and (market, code) in aliases:

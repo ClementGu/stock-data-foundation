@@ -182,7 +182,53 @@ rc, out = run_build(db9, )
 chk("T9 写入被拒 → exit 1", rc == 1 and "已回滚" in out, "rc=%d" % rc)
 chk("T9 回滚后 registry 与失败前一致", registry(db9) == before, "n=%d" % len(registry(db9)))
 
-for d in (d1, d5, d7, d9):
+# ── T10：alias 成环 → 递归不失控、结果确定 ──
+c = sqlite3.connect(db1)
+c.execute("INSERT INTO symbol_alias(old_market,old_code,new_market,new_code,"
+          "effective_from,reason,source,created_at) VALUES(?,?,?,?,?,?,?,?)",
+          ("sh", "600000", "sz", "300114", "2025-02-17", "other", "test",
+           "2026-12-12T10:00:00+08:00"))
+c.commit()
+c.close()
+p10 = subprocess.run([sys.executable, "-c",
+    "import sqlite3,sys;c=sqlite3.connect(sys.argv[1]);"
+    "r=c.execute('SELECT market,code,canon_market,canon_code FROM v_symbol_canon').fetchall();"
+    "print(len(r));print(sorted(set((x[2],x[3]) for x in r)))", db1],
+    capture_output=True, text=True, timeout=30)
+n_rows = int((p10.stdout or "0\n").split("\n")[0] or 0)
+chk("T10 成环不死循环且行数有限", p10.returncode == 0 and 0 < n_rows < 200,
+    "rc=%d rows=%d" % (p10.returncode, n_rows))
+c = sqlite3.connect(db1)
+canon10 = dict(((m, k), (cm, ck)) for m, k, cm, ck in c.execute(
+    "SELECT market,code,canon_market,canon_code FROM v_symbol_canon"))
+c.close()
+chk("T10 成环时 canon 落在环前节点、结果确定", canon10.get(("sh", "600000")) in
+    (("sh", "600000"), ("sz", "302132")), str(canon10.get(("sh", "600000"))))
+
+# ── T11：日历不足 → 有 bar 记 suspended 且告警；零 bar 仍 unknown ──
+d11, db11 = new_db()
+c = sqlite3.connect(db11)
+c.execute("INSERT INTO meta_symbol(market,code,name,board,is_st,list_date)"
+          " VALUES('sz','302132','中航成飞','gem',0,'2010-01-01')")
+c.execute("INSERT INTO daily_kline(market,code,date,open,high,low,close,volume,"
+          "amount_cents,src,provider,as_of,ingested_at)"
+          " VALUES('sh','600000','2026-12-10',10,10,10,10,1000,100000,"
+          "'tdx','tdx','2026-12-10','2026-12-10T22:00:00+08:00')")
+c.execute("INSERT INTO daily_kline(market,code,date,open,high,low,close,volume,"
+          "amount_cents,src,provider,as_of,ingested_at)"
+          " VALUES('sh','600001','2026-11-01',10,10,10,10,1000,100000,"
+          "'tdx','tdx','2026-12-10','2026-12-10T22:00:00+08:00')")
+c.commit()
+c.close()
+rc, out = run_build(db11)
+r11 = registry(db11)
+chk("T11 日历不足 → 有 bar 记 suspended", rc == 0
+    and r11.get("sh.600001", [None] * 6)[2] == "suspended", str(r11.get("sh.600001")))
+chk("T11 零 bar 有 meta 仍 unknown（不伪装在市）",
+    r11.get("sz.302132", [None] * 6)[2] == "unknown", str(r11.get("sz.302132")))
+chk("T11 告警必须出现", "停牌窗口无法判定" in out, out[-120:].replace("\n", " "))
+
+for d in (d1, d5, d7, d9, d11):
     shutil.rmtree(d, ignore_errors=True)
 
 print("\nRESULT:", "ALL PASS" if ok else "HAS FAIL")
