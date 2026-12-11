@@ -1,0 +1,118 @@
+▸ base=main
+open-code-review v1.14.3 (f6379f71) linux/amd64
+built at: 2026-11-24T08:10:10Z
+https://github.com/alibaba/open-code-review
+▸ 判定脚本来自 origin/main
+▸ provider=deepseek model=deepseek-reasoner（key 由环境变量注入）
+▸ mode=review --from origin/main
+[ocr] 1 file(s) changed, reviewing 1 in /home/runner/work/stock-data-foundation/stock-data-foundation
+[ocr] estimated cost: ~1 file(s), est. 48K input + 5K output ≈ 53K total tokens (rough; agent tool-use inflates this — actual reported after run)
+[ocr] token budget: 5.0M (dispatch stops once exceeded)
+[ocr] Plan completed for group "scripts/backfill_tdx.py"
+[ocr]   ▶ code_search search_text=daily_kline file_patterns=[*.sql scripts/ migrations/]
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=class MarketLock
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=#!/usr/bin/env file_patterns=[scripts/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read end_line=30 file_path=contracts/market/schema.sql start_line=1
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=migrations/0001_init.sql start_line=1 end_line=30
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/load.py start_line=1 end_line=140
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search file_patterns=[scripts/*.py] search_text=repo_root|REPO_ROOT
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=scripts/apply.py start_line=1 end_line=80
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=python3.14|3\.14
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=import math|import struct file_patterns=[scripts/*.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=3.14
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_find query_name=.python-version
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search search_text=shebang
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ code_search search_text=MarketLock( file_patterns=[scripts/*.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=REPO_ROOT
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ code_search search_text=class MarketLock file_patterns=[scripts/load.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=def now_rfc3339 file_patterns=[scripts/load.py]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=scripts/load.py start_line=1 end_line=150
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=CREATE TABLE daily_kline
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search file_patterns=[*.sql] search_text=amount_cents
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=migrations/0001_init.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=normalize_tdx
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=hsjday
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read start_line=130 end_line=235 file_path=scripts/normalize.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=130 file_path=scripts/normalize.py start_line=1
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=migrations/0004_restatement.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=LOCK_TIMEOUT_S
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=MarketLock(
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read file_path=scripts/apply.py start_line=265 end_line=340
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=backfill
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_find query_name=scripts/
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search search_text=回填
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read file_path=scripts/load.py start_line=150 end_line=172
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/quality-gate.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=USAGE.md
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read file_path=scripts/selfcheck.py start_line=1 end_line=80
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=252 file_path=scripts/selfcheck.py start_line=80
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/backfill_tdx.py start_line=160 end_line=306
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=tests/
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=tests/exit-code-test.py
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read file_path=scripts/apply.py start_line=340 end_line=372
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read file_path=docs/exit-codes.md
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=rowhash
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read start_line=1 end_line=120 file_path=scripts/reconcile.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] Results written to ocr-report.json
+▸ 豁免名单取自 origin/main（PR 改不动它）
+────────────────────────────────────────────────────────
+status=complete  files_reviewed=1  comments=6
+severity: low=4, medium=2
+tokens=1043865  elapsed=4m5s
+
+✓ 通过：1 个文件审过，critical,high 级别 0 条。
+  注意口径：这只说明「ocr 没报严重问题」，不等于代码合格——
+  官方承认其大 PR 召回低于通用 agent，是拿召回换精度。
+verdict=pass
+coverage=1
+blocked=0
+────────────────────────────────────────────────────────
+门禁结论：exit 0
