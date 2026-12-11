@@ -1,0 +1,138 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""symbol_registry 回归（#49 设计书 §4/§6）。
+
+覆盖：
+  T1 分类正确：listed/suspended/delisted/unknown × stock/bond/index
+  T2 v_universe_listed 只含 listed+stock，且不含 kind<>stock
+  T3 幂等：连跑两次行数不变、字段一致
+  T4 清理：上一轮存在但本轮已不存在的品种会被删除
+  T5 负例：缺 daily_kline → exit 2（环境不足，不静默建空表）
+  T6 负例：无 bar 且无 meta 的品种不产生行（不会凭空造品种）
+"""
+import os
+import shutil
+import sqlite3
+import subprocess
+import sys
+import tempfile
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+MIGRATE = os.path.join(REPO, "scripts", "migrate.py")
+BUILD = os.path.join(REPO, "scripts", "build_registry.py")
+
+ok = True
+
+
+def chk(name, cond, detail=""):
+    global ok
+    ok = ok and bool(cond)
+    print(("PASS " if cond else "FAIL ") + name + ((" | " + detail) if detail else ""))
+
+
+def new_db():
+    d = tempfile.mkdtemp(prefix="reg-")
+    db = os.path.join(d, "market.db")
+    subprocess.run([sys.executable, MIGRATE, "--db", db], check=True, capture_output=True)
+    return d, db
+
+
+def seed(db):
+    c = sqlite3.connect(db)
+    mk = lambda m, code, name, board: c.execute(
+        "INSERT INTO meta_symbol(market,code,name,board,is_st,list_date)"
+        " VALUES(?,?,?,?,0,'2010-01-01')", (m, code, name, board))
+    mk("sh", "600000", "浦发银行", "main")
+    mk("sz", "302132", "中航成飞", "gem")
+    mk("sz", "300114", "中航电测", "gem")
+    mk("bj", "920305", "北交退市", "bse")
+
+    def bar(m, code, d, px=10.0):
+        c.execute(
+            "INSERT INTO daily_kline(market,code,date,open,high,low,close,volume,"
+            "amount_cents,src,provider,as_of,ingested_at)"
+            " VALUES(?,?,?,?,?,?,?,?,?,'tdx','tdx','2026-12-10','2026-12-10T22:00:00+08:00')",
+            (m, code, d, px, px, px, px, 1000, 100000))
+
+    for d in ("2026-12-08", "2026-12-09", "2026-12-10"):
+        bar("sh", "600000", d)
+    bar("sz", "300114", "2025-02-14")
+    bar("bj", "920305", "2024-01-02")
+    bar("bj", "899050", "2026-12-10", 821.2)
+    bar("bj", "821014", "2026-11-18", 10110.2)
+    bar("sh", "600001", "2019-05-06")
+    bar("sh", "600002", "2026-11-30")
+    for i in range(20):
+        c.execute("INSERT INTO trade_calendar(date,is_trading_day,exchange)"
+                  " VALUES(?,1,'sh')", ("2026-11-%02d" % (10 + i),))
+    c.commit()
+    c.close()
+
+
+def run_build(db, *extra):
+    p = subprocess.run([sys.executable, BUILD, "--db", db, *extra],
+                       capture_output=True, text=True)
+    return p.returncode, (p.stdout or "") + (p.stderr or "")
+
+
+def registry(db):
+    c = sqlite3.connect(db)
+    rows = {r[0] + "." + r[1]: r for r in c.execute(
+        "SELECT market,code,status,kind,last_seen,provenance FROM symbol_registry")}
+    c.close()
+    return rows
+
+
+# ── T1/T2/T3：分类 + universe + 幂等 ──
+d1, db1 = new_db()
+seed(db1)
+rc, out = run_build(db1)
+chk("T1 首次构建 exit 0", rc == 0, "rc=%d" % rc)
+reg = registry(db1)
+chk("T1 在市正股 listed/stock", reg.get("sh.600000", [None] * 6)[2:4] == ("listed", "stock"), str(reg.get("sh.600000")))
+chk("T1 零 bar 未裁定 unknown", reg.get("sz.302132", [None] * 6)[2:4] == ("unknown", "stock"), str(reg.get("sz.302132")))
+chk("T1 末根很旧 delisted", reg.get("bj.920305", [None] * 6)[2:4] == ("delisted", "stock"), str(reg.get("bj.920305")))
+chk("T1 无 meta 退市股仍登记 tdx", reg.get("sh.600001", [None] * 6)[2:4] == ("delisted", "stock")
+    and reg.get("sh.600001")[5] == "tdx", str(reg.get("sh.600001")))
+chk("T1 指数 kinds=index", reg.get("bj.899050", [None] * 6)[3] == "index", str(reg.get("bj.899050")))
+chk("T1 债券 kinds=bond", reg.get("bj.821014", [None] * 6)[3] == "bond", str(reg.get("bj.821014")))
+chk("T1 窗口内无新 bar suspended", reg.get("sh.600002", [None] * 6)[2] == "suspended", str(reg.get("sh.600002")))
+
+c = sqlite3.connect(db1)
+uni = c.execute("SELECT market,code,kind FROM v_universe_listed").fetchall()
+c.close()
+chk("T2 universe 只有 listed+stock", uni == [("sh", "600000", "stock")], str(uni))
+
+n1 = len(reg)
+rc, _ = run_build(db1)
+reg2 = registry(db1)
+chk("T3 二次跑幂等（行数与状态不变）", rc == 0 and len(reg2) == n1
+    and reg2["sh.600000"][2:4] == ("listed", "stock"), "n=%d->%d" % (n1, len(reg2)))
+
+# ── T4：清理已消失的品种 ──
+c = sqlite3.connect(db1)
+c.execute("INSERT INTO symbol_registry VALUES"
+          " ('sz','999999','幽灵','main','listed','stock',NULL,NULL,'tushare','2026-01-01T00:00:00+08:00')")
+c.commit()
+c.close()
+run_build(db1)
+chk("T4 已不存在品种被清理", "sz.999999" not in registry(db1), str(len(registry(db1))))
+
+# ── T5：缺表 → exit 2 ──
+d5 = tempfile.mkdtemp(prefix="reg5-")
+db5 = os.path.join(d5, "market.db")
+c = sqlite3.connect(db5)
+c.execute("CREATE TABLE meta_symbol(market TEXT, code TEXT, name TEXT, board TEXT, is_st INT, list_date TEXT)")
+c.commit()
+c.close()
+rc, out = run_build(db5)
+chk("T5 缺 daily_kline → exit 2", rc == 2 and "环境不足" in out, "rc=%d" % rc)
+
+# ── T6：既不 in meta 也无 bar 的代码不产生行 ──
+chk("T6 不凭空造品种", all(k.split(".")[1] != "123456" for k in reg2))
+
+for d in (d1, d5):
+    shutil.rmtree(d, ignore_errors=True)
+
+print("\nRESULT:", "ALL PASS" if ok else "HAS FAIL")
+sys.exit(0 if ok else 1)
