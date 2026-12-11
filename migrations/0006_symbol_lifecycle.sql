@@ -66,6 +66,8 @@ CREATE TABLE IF NOT EXISTS source_coverage (
 -- 用 path 记录已访问节点，成环（a→b→a）时在环回到起点前切断，结果确定；
 -- depth<10 为双保险上限。
 CREATE VIEW IF NOT EXISTS v_symbol_canon AS
+-- 契约：alias 链末端必须是「非 renamed」的 registry 行；renamed 品种本身没有独立
+-- 行情，不作为行输出，但可作为链的中间跳（其数据已归到目标代码）。
 WITH RECURSIVE chain(market, code, cur_market, cur_code, depth, path) AS (
   SELECT r.market, r.code, r.market, r.code, 0,
          '>' || r.market || '.' || r.code || '>'
@@ -79,14 +81,21 @@ WITH RECURSIVE chain(market, code, cur_market, cur_code, depth, path) AS (
     AND instr(c.path, '>' || a.new_market || '.' || a.new_code || '>') = 0
 ),
 leaf AS (
-  SELECT c.market, c.code, c.cur_market, c.cur_code
+  -- 只取「不存在未访问后继」的节点：环内节点回到已访问代码即成 leaf，
+  -- 结果与递归展开顺序无关；多条出边（异常数据）用 MIN 取确定值；深度上限命中也当 leaf。
+  SELECT c.market, c.code,
+         MIN(c.cur_market || '.' || c.cur_code) AS canon
   FROM chain c
-  WHERE c.depth = (SELECT MAX(c2.depth) FROM chain c2
-                   WHERE c2.market = c.market AND c2.code = c.code)
+  WHERE c.depth >= 10
+     OR NOT EXISTS (
+          SELECT 1 FROM symbol_alias a
+          WHERE a.old_market = c.cur_market AND a.old_code = c.cur_code
+            AND instr(c.path, '>' || a.new_market || '.' || a.new_code || '>') = 0)
+  GROUP BY c.market, c.code
 )
 SELECT r.market, r.code, r.status, r.kind,
-       l.cur_market AS canon_market,
-       l.cur_code   AS canon_code
+       substr(l.canon, 1, instr(l.canon, '.') - 1) AS canon_market,
+       substr(l.canon, instr(l.canon, '.') + 1)     AS canon_code
 FROM symbol_registry r
 JOIN leaf l ON l.market = r.market AND l.code = r.code
 WHERE r.status <> 'renamed';

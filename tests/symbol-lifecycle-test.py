@@ -10,7 +10,7 @@
   T5 负例：缺 daily_kline → exit 2（环境不足，不静默建空表）
   T6 负例：无 bar 且无 meta 的品种不产生行（不会凭空造品种）
   T7 负例：daily_kline 为空 → exit 1，且绝不清理既有 registry 行
-  T8 v_symbol_canon 多跳 alias 递归归一（a→b→c）
+  T8 v_symbol_canon 多跳 alias 递归归一（a→b→c）；renamed 只作中间跳、不作行输出
   T9 事务性：写库失败整体回滚（不留半套 registry）
 """
 import os
@@ -119,8 +119,9 @@ c.execute("INSERT INTO symbol_registry VALUES"
           " ('sz','999999','幽灵','main','listed','stock',NULL,NULL,'tushare','2026-01-01T00:00:00+08:00')")
 c.commit()
 c.close()
-run_build(db1)
-chk("T4 已不存在品种被清理", "sz.999999" not in registry(db1), str(len(registry(db1))))
+rc4, _ = run_build(db1)
+chk("T4 已不存在品种被清理", rc4 == 0 and "sz.999999" not in registry(db1),
+    "rc=%d n=%d" % (rc4, len(registry(db1))))
 
 # ── T5：缺表 → exit 2 ──
 d5 = tempfile.mkdtemp(prefix="reg5-")
@@ -182,29 +183,39 @@ rc, out = run_build(db9, )
 chk("T9 写入被拒 → exit 1", rc == 1 and "已回滚" in out, "rc=%d" % rc)
 chk("T9 回滚后 registry 与失败前一致", registry(db9) == before, "n=%d" % len(registry(db9)))
 
-# ── T10：alias 成环 → 递归不失控、结果确定 ──
-c = sqlite3.connect(db1)
-c.execute("INSERT INTO symbol_alias(old_market,old_code,new_market,new_code,"
-          "effective_from,reason,source,created_at) VALUES(?,?,?,?,?,?,?,?)",
-          ("sh", "600000", "sz", "300114", "2025-02-17", "other", "test",
-           "2026-12-12T10:00:00+08:00"))
+# ── T10：alias 成环 → 阻断重建；视图不死循环且 canon 确定 ──
+d10, db10 = new_db()
+seed(db10)
+rc, _ = run_build(db10)          # 先无 alias 建一次，registry 落地
+chk("T10 成环前基线构建成功", rc == 0, "rc=%d" % rc)
+c = sqlite3.connect(db10)
+for om, oc, nm, nc in (("sz", "300114", "sz", "302132"),
+                       ("sz", "302132", "sh", "600000"),
+                       ("sh", "600000", "sz", "300114")):
+    c.execute("INSERT INTO symbol_alias(old_market,old_code,new_market,new_code,"
+              "effective_from,reason,source,created_at) VALUES(?,?,?,?,?,?,?,?)",
+              (om, oc, nm, nc, "2025-02-17", "other", "test", "2026-12-12T10:00:00+08:00"))
 c.commit()
 c.close()
+rc, out = run_build(db10)
+chk("T10 alias 成环 → exit 1 且标注环", rc == 1 and "环" in out, "rc=%d" % rc)
 p10 = subprocess.run([sys.executable, "-c",
     "import sqlite3,sys;c=sqlite3.connect(sys.argv[1]);"
     "r=c.execute('SELECT market,code,canon_market,canon_code FROM v_symbol_canon').fetchall();"
-    "print(len(r));print(sorted(set((x[2],x[3]) for x in r)))", db1],
-    capture_output=True, text=True, timeout=30)
-n_rows = int((p10.stdout or "0\n").split("\n")[0] or 0)
-chk("T10 成环不死循环且行数有限", p10.returncode == 0 and 0 < n_rows < 200,
+    "print(len(r))", db10], capture_output=True, text=True, timeout=30)
+n_rows = int((p10.stdout or "0").strip() or 0)
+chk("T10 成环时视图不死循环且行数有限", p10.returncode == 0 and 0 < n_rows < 200,
     "rc=%d rows=%d" % (p10.returncode, n_rows))
-c = sqlite3.connect(db1)
+c = sqlite3.connect(db10)
 canon10 = dict(((m, k), (cm, ck)) for m, k, cm, ck in c.execute(
     "SELECT market,code,canon_market,canon_code FROM v_symbol_canon"))
 c.close()
-chk("T10 成环时 canon 落在环前节点、结果确定", canon10.get(("sh", "600000")) in
-    (("sh", "600000"), ("sz", "302132")), str(canon10.get(("sh", "600000"))))
+chk("T10 成环时 canon 确定（300114→600000）",
+    canon10.get(("sz", "300114")) == ("sh", "600000"), str(canon10.get(("sz", "300114"))))
+chk("T10 成环时 canon 确定（600000→302132）",
+    canon10.get(("sh", "600000")) == ("sz", "302132"), str(canon10.get(("sh", "600000"))))
 
+d11, db11 = new_db()
 # ── T11：日历不足 → 有 bar 记 suspended 且告警；零 bar 仍 unknown ──
 d11, db11 = new_db()
 c = sqlite3.connect(db11)
@@ -228,7 +239,7 @@ chk("T11 零 bar 有 meta 仍 unknown（不伪装在市）",
     r11.get("sz.302132", [None] * 6)[2] == "unknown", str(r11.get("sz.302132")))
 chk("T11 告警必须出现", "停牌窗口无法判定" in out, out[-120:].replace("\n", " "))
 
-for d in (d1, d5, d7, d9, d11):
+for d in (d1, d5, d7, d9, d10, d11):
     shutil.rmtree(d, ignore_errors=True)
 
 print("\nRESULT:", "ALL PASS" if ok else "HAS FAIL")
