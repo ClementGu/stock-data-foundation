@@ -1,0 +1,98 @@
+▸ base=main
+open-code-review v1.14.3 (f6379f71) linux/amd64
+built at: 2026-11-24T08:10:10Z
+https://github.com/alibaba/open-code-review
+▸ 判定脚本来自 origin/main
+▸ provider=deepseek model=deepseek-reasoner（key 由环境变量注入）
+▸ mode=review --from origin/main
+[ocr] 5 file(s) changed, reviewing 5 in /home/runner/work/stock-data-foundation/stock-data-foundation
+[ocr] estimated cost: ~5 file(s), est. 169K input + 26K output ≈ 196K total tokens (rough; agent tool-use inflates this — actual reported after run)
+[ocr] token budget: 5.0M (dispatch stops once exceeded)
+[ocr] Skipping plan phase for group "tests/migrate-test.py,tests/run_core.sh" (2 file(s), max 8 lines, total 11 lines)
+[ocr]   ▶ file_read file_path=tests/migrate-test.py
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read file_path=migrations/0006_symbol_lifecycle.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/migrate.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/symbol-lifecycle-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=[1, 2, 4, 5]
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ code_search search_text=_schema_history file_patterns=[tests/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search file_patterns=[tests/ scripts/ migrations/] search_text=应用 \d+ 个|EXPECT\s*=\s*\[ use_perl_regexp=true
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ code_search search_text=0006|0005_sync_applied|migrate.py file_patterns=[tests/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_find query_name=migrations/
+[ocr]   ✔ file_find (2ms)
+[ocr] Round 1/2 added no new findings for group "tests/migrate-test.py,tests/run_core.sh"; stopping early
+[ocr] Plan completed for group "migrations/0006_symbol_lifecycle.sql,scripts/build_registry.py,tests/symbol-lifecycle-test.py"
+[ocr]   ▶ file_read start_line=1 end_line=180 file_path=scripts/build_registry.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/build_registry.py start_line=180 end_line=325
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=trade_calendar file_patterns=[*.py]
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ code_search search_text=v_symbol_canon
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=symbol_alias file_patterns=[migrations/*.sql]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=scripts/seed_meta.py start_line=85 end_line=115
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ code_search search_text=CREATE TABLE IF NOT EXISTS trade_calendar
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ code_search search_text=def now_rfc3339|class MarketLock use_perl_regexp=true
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ file_read start_line=1 end_line=70 file_path=migrations/0002_derived.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=110 file_path=scripts/load.py start_line=1
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=trade_calendar file_patterns=[*.py *.sh *.md]
+[ocr]   ✔ code_search (6ms)
+[ocr]   ▶ file_read end_line=130 file_path=scripts/seed_meta.py start_line=80
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/seed_meta.py start_line=410 end_line=445
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read_diff path_array=[tests/migrate-test.py tests/run_core.sh]
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ file_read file_path=migrations/0001_raw.sql
+[ocr]   ✘ file_read failed: file "migrations/0001_raw.sql" not found: git show e3b7cae351f6e2d83e381dce83911571d3f4828c:migrations/0001_raw.sql: exit status 128: fatal: path 'migrations/0001_raw.sql' does not exist in 'e3b7cae351f6e2d83e381dce83911571d3f4828c'
+
+[ocr]   ▶ file_find query_name=migrations/
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=migrations/0001_init.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=migrations/.schema_history
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=mode=ro file_patterns=[*.py *.sh]
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=exchange.*\.\.\.|交易所在 use_perl_regexp=true file_patterns=[migrations/*.sql]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search file_patterns=[tests/*.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text='sz') file_patterns=[tests/ scripts/]
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (1ms)
+[ocr] No tool calls parsed for migrations/0006_symbol_lifecycle.sql,scripts/build_registry.py,tests/symbol-lifecycle-test.py, retrying...
+[ocr] Results written to ocr-report.json
+▸ 豁免名单取自 origin/main（PR 改不动它）
+────────────────────────────────────────────────────────
+status=complete  files_reviewed=5  comments=5
+severity: low=3, medium=2
+tokens=878585  elapsed=5m23s
+
+✓ 通过：5 个文件审过，critical,high 级别 0 条。
+  注意口径：这只说明「ocr 没报严重问题」，不等于代码合格——
+  官方承认其大 PR 召回低于通用 agent，是拿召回换精度。
+verdict=pass
+coverage=5
+blocked=0
+────────────────────────────────────────────────────────
+门禁结论：exit 0
