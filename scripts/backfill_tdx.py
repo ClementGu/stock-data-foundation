@@ -9,7 +9,7 @@
         每个 .day 为 32 字节定长记录 <IIIIIfII>：
         date(int YYYYMMDD) open high low close(int 分) amount(float 元) volume(int 股) reserved
 
-收录范围（--scope stock，默认）：仅正股
+收录范围：仅正股。ETF/LOF/转债/指数/B 股一律不收，后续另立专表。
         sh: 600/601/603/605/688/689
         sz: 000/001/002/003/300/301
         bj: 4*/8*/920*
@@ -27,7 +27,7 @@
 用法：
   python3 scripts/backfill_tdx.py --zip <hsjday.zip> --db <market.db> \
       [--start YYYY-MM-DD] [--end YYYY-MM-DD] [--as-of YYYY-MM-DD] \
-      [--scope stock|all] [--dry-run]
+      [--dry-run]
 
 退出码：0 成功；1 数据异常（零行入库）；2 环境不足（zip/db/表 缺失）
 """
@@ -42,6 +42,7 @@ import sqlite3
 import struct
 import sys
 import zipfile
+from decimal import ROUND_HALF_UP, Decimal
 
 TDX_RECORD = struct.Struct("<IIIIIfII")
 BATCH = 50000
@@ -54,7 +55,9 @@ STOCK_PREFIX = {
 
 
 def is_stock(market: str, code: str) -> bool:
-    """是否正股。bj 用首字符判定 + 920 段。"""
+    """是否正股。bj 用首字符判定 + 920 段。空串/非 6 位数字一律 False。"""
+    if len(code) != 6 or not code.isdigit():
+        return False
     if market in STOCK_PREFIX:
         return code[:3] in STOCK_PREFIX[market]
     if market == "bj":
@@ -92,8 +95,7 @@ def main() -> int:
     ap.add_argument("--db", required=True)
     ap.add_argument("--start", default=None, help="起始日 YYYY-MM-DD（含）")
     ap.add_argument("--end", default=None, help="截止日 YYYY-MM-DD（含）")
-    ap.add_argument("--as-of", dest="as_of", default=None, help="包日期，写 as_of 列")
-    ap.add_argument("--scope", choices=("stock", "all"), default="stock")
+    ap.add_argument("--as-of", dest="as_of", default=None, help="包日期 YYYY-MM-DD，写 as_of 列")
     ap.add_argument("--dry-run", action="store_true", help="只统计不写库")
     args = ap.parse_args()
 
@@ -116,8 +118,9 @@ def main() -> int:
     try:
         start = dt.date.fromisoformat(args.start) if args.start else None
         end = dt.date.fromisoformat(args.end) if args.end else None
+        as_of = dt.date.fromisoformat(args.as_of).isoformat() if args.as_of else None
     except ValueError as e:
-        print(f"参数错误：--start/--end 不是合法日期（{e}）", file=sys.stderr)
+        print(f"参数错误：--start/--end/--as-of 不是合法日期（{e}）", file=sys.stderr)
         return 2
     ingested_at = dt.datetime.now().astimezone().isoformat(timespec="seconds")
 
@@ -128,7 +131,7 @@ def main() -> int:
         "VALUES (?,?,?,?,?,?,?,?,?,'tdx','tdx',?,?)"
     )
 
-    n_files_total = n_files_kept = n_rows = n_zero = n_bad = 0
+    n_files_total = n_files_kept = n_planned = n_zero = n_bad = 0
     per_market: dict[str, list[int]] = {}
     min_d: dict[str, str] = {}
     max_d: dict[str, str] = {}
@@ -138,9 +141,11 @@ def main() -> int:
     with zipfile.ZipFile(args.zip) as zf:
         for market, code, member in iter_day_files(zf):
             n_files_total += 1
-            if args.scope == "stock" and not is_stock(market, code):
+            if not is_stock(market, code):
                 continue
             n_files_kept += 1
+            per_market.setdefault(market, 0)
+            per_market[market] += 1
             codes.add((market, code))
             data = zf.read(member)
             rest = len(data) % 32
@@ -174,31 +179,32 @@ def main() -> int:
                     n_bad += 1
                     continue
                 ds = ymd_to_text(d)
+                amount_cents = int(
+                    (Decimal(str(amt)) * 100).to_integral_value(rounding=ROUND_HALF_UP)
+                )
                 batch.append(
                     (
                         market, code, ds,
                         o / 100, h / 100, low / 100, c / 100,
-                        vol, round(amt * 100),
-                        args.as_of, ingested_at,
+                        vol, amount_cents,
+                        as_of, ingested_at,
                     )
                 )
                 if len(batch) >= BATCH:
                     if not args.dry_run:
                         conn.executemany(sql, batch)
                         conn.commit()
-                    n_rows += len(batch)
+                    n_planned += len(batch)
                     batch.clear()
                 cur_min, cur_max = min_d.get(market), max_d.get(market)
                 if cur_min is None or ds < cur_min:
                     min_d[market] = ds
                 if cur_max is None or ds > cur_max:
                     max_d[market] = ds
-            pm = per_market.setdefault(market, [0, 0])
-            pm[0] += 1
             if n_files_kept % 500 == 0:
                 print(
                     f"  进度：正股文件 {n_files_kept}（总文件 {n_files_total}）"
-                    f" 已处理行 {n_rows + len(batch):,}",
+                    f" 命中 bar {n_planned + len(batch):,}",
                     flush=True,
                 )
 
@@ -206,10 +212,13 @@ def main() -> int:
         if not args.dry_run:
             conn.executemany(sql, batch)
             conn.commit()
-        n_rows += len(batch)
+        n_planned += len(batch)
         batch.clear()
 
-    total_in_db = conn.execute("SELECT COUNT(*) FROM daily_kline").fetchone()[0]
+    if args.dry_run:
+        total_in_db = None
+    else:
+        total_in_db = conn.execute("SELECT COUNT(*) FROM daily_kline").fetchone()[0]
     conn.close()
 
     print("=" * 66)
@@ -217,16 +226,17 @@ def main() -> int:
     print(f"命中正股文件数        : {n_files_kept:,}")
     print(f"涉及品种数            : {len(codes):,}")
     for m in sorted(per_market):
-        print(f"  {m}: {per_market[m][0]:,} 个品种 | 日期 {min_d.get(m)} ~ {max_d.get(m)}")
-    print(f"待写入/已处理行数     : {n_rows:,}")
+        print(f"  {m}: {per_market[m]:,} 个正股文件 | 日期 {min_d.get(m)} ~ {max_d.get(m)}")
+    print(f"{'[dry-run] 命中有效 bar（未写库）' if args.dry_run else '写入/处理行数       '}: {n_planned:,}")
     print(f"停牌占位(OHLC=0)跳过  : {n_zero:,}")
     print(f"契约拒收(OHLC矛盾等)  : {n_bad:,}")
-    print(f"{'[dry-run] 未写库' if args.dry_run else '库内 daily_kline 总行数'}: {total_in_db:,}")
+    if total_in_db is not None:
+        print(f"库内 daily_kline 总行数: {total_in_db:,}")
     print("=" * 66)
 
-    if n_rows == 0:
+    if n_planned == 0:
         print(
-            "数据异常：本次零行入库（未命中任何有效 bar，检查 --scope / 日期范围 / 包内容）",
+            "数据异常：本次零行入库（未命中任何有效 bar，检查日期范围与包内容）",
             file=sys.stderr,
         )
         return 1
