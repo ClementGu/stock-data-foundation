@@ -74,14 +74,14 @@ def main():
         print("结果：环境不足")
         return 2
 
-    EXPECT = [1, 2, 4, 5]
+    EXPECT = [1, 2, 4, 5, 6]
     DERIVED = ["factor", "factor_version", "adj_price", "trade_calendar", "meta_symbol"]
 
-    print("== 1 新库应用 0001/0002/0004/0005（共 4 个）==")
+    print("== 1 新库应用 0001/0002/0004/0005/0006（共 5 个）==")
     db = new_tmp_db()
     rc, out = run_migrate(db)
     check(rc == 0, "首次 migrate exit=0（rc=%d）" % rc)
-    check("应用 4 个" in out, "本轮应用 4 个迁移（输出：%s）" % out.strip().splitlines()[-1])
+    check("应用 5 个" in out, "本轮应用 5 个迁移（输出：%s）" % out.strip().splitlines()[-1])
     kinds, seqs = db_objects(db)
     check(kinds.get("daily_kline") == "table", "daily_kline 表已建")
     check(kinds.get("v_daily_kline") == "view", "v_daily_kline 视图已建（0004）")
@@ -90,6 +90,8 @@ def main():
         check(kinds.get(t) == "table", "派生表已建：%s（0002）" % t)
     check(kinds.get("sync_applied") == "table", "sync_applied 表已建（0005）")
     check(kinds.get("idx_sync_applied_date") == "index", "sync_applied date 断点索引已建（0005）")
+    check(kinds.get("symbol_registry") == "table", "symbol_registry 表已建（0006）")
+    check(kinds.get("v_universe_listed") == "view", "v_universe_listed 视图已建（0006）")
     check(seqs == EXPECT, "本库已记录 seq=%s（实得 %s）" % (EXPECT, seqs))
 
     print("== 2 meta_symbol board CHECK + is_st 默认（§4 R-3b/M4）==")
