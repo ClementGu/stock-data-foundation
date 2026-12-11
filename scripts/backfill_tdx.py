@@ -145,6 +145,8 @@ def _run(args, start, end, as_of) -> int:
         # 只读打开：不产生 -wal/-shm、不持写锁，也不给误改库留机会
         uri = "file:%s?mode=ro" % urllib.parse.quote(os.path.abspath(args.db))
         conn = sqlite3.connect(uri, uri=True)
+        # 双保险：即使某个分支漏判 args.dry_run，写操作也会直接 OperationalError
+        conn.execute("PRAGMA query_only=1")
     else:
         conn = sqlite3.connect(args.db)
         conn.execute("PRAGMA busy_timeout=30000")
