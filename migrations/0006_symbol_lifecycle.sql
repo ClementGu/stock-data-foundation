@@ -62,17 +62,21 @@ CREATE TABLE IF NOT EXISTS source_coverage (
   PRIMARY KEY (source, entity, field)
 ) WITHOUT ROWID;
 
--- 归一视图：沿 alias 链递归折叠到主代码（支持多跳 a→b→c）；
--- depth 上限 10 兼作环保护，命中上限即停在中间代码，不会无限递归。
+-- 归一视图：沿 alias 链递归折叠到主代码（支持多跳 a→b→c）
+-- 用 path 记录已访问节点，成环（a→b→a）时在环回到起点前切断，结果确定；
+-- depth<10 为双保险上限。
 CREATE VIEW IF NOT EXISTS v_symbol_canon AS
-WITH RECURSIVE chain(market, code, cur_market, cur_code, depth) AS (
-  SELECT r.market, r.code, r.market, r.code, 0
+WITH RECURSIVE chain(market, code, cur_market, cur_code, depth, path) AS (
+  SELECT r.market, r.code, r.market, r.code, 0,
+         '>' || r.market || '.' || r.code || '>'
   FROM symbol_registry r
   UNION ALL
-  SELECT c.market, c.code, a.new_market, a.new_code, c.depth + 1
+  SELECT c.market, c.code, a.new_market, a.new_code, c.depth + 1,
+         c.path || a.new_market || '.' || a.new_code || '>'
   FROM chain c
   JOIN symbol_alias a ON a.old_market = c.cur_market AND a.old_code = c.cur_code
   WHERE c.depth < 10
+    AND instr(c.path, '>' || a.new_market || '.' || a.new_code || '>') = 0
 ),
 leaf AS (
   SELECT c.market, c.code, c.cur_market, c.cur_code
