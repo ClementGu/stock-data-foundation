@@ -55,6 +55,8 @@ ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TDX_RECORD = struct.Struct("<IIIIIfII")
 BATCH = 100000
 MAX_FILE_BYTES = 64 * 1024 * 1024  # 单个 .day 上限，防异常大文件吃内存
+# 成交额上限（元）：×100 成「分」后仍须小于 SQLite INTEGER 上限 9.22e18
+AMOUNT_MAX = 9.2e16
 
 # 正股代码白名单（按市场）
 STOCK_PREFIX = {
@@ -143,7 +145,9 @@ def main() -> int:
 def _run(args, start, end, as_of) -> int:
     if args.dry_run:
         # 只读打开：不产生 -wal/-shm、不持写锁，也不给误改库留机会
-        uri = "file:%s?mode=ro" % urllib.parse.quote(os.path.abspath(args.db))
+        # 路径按 POSIX 绝对路径显式 safe='/' 编码（本项目只部署在 macOS/Linux）
+        path = os.path.abspath(args.db).replace(os.sep, "/")
+        uri = "file:%s?mode=ro" % urllib.parse.quote(path, safe="/")
         conn = sqlite3.connect(uri, uri=True)
         # 双保险：即使某个分支漏判 args.dry_run，写操作也会直接 OperationalError
         conn.execute("PRAGMA query_only=1")
@@ -171,22 +175,39 @@ def _run(args, start, end, as_of) -> int:
     )
 
     n_files_total = n_files_kept = n_planned = n_zero = n_bad = 0
-    inserted = 0  # INSERT OR IGNORE 后真实新增行数（conn.total_changes 差值）
+    inserted = 0  # ON CONFLICT DO NOTHING 后真实新增行数（conn.total_changes 差值）
     per_market: dict[str, int] = {}
     min_d: dict[str, str] = {}
     max_d: dict[str, str] = {}
     codes: set[tuple[str, str]] = set()
     batch: list[tuple] = []
 
+    def flush(rows) -> bool:
+        """写一批；返回 False 表示被约束拒绝（当前批已回滚，调用方应退出 1）。"""
+        nonlocal inserted
+        if args.dry_run:
+            return True  # 只读连接（mode=ro + query_only）下绝不写库
+        before = conn.total_changes
+        try:
+            conn.executemany(sql, rows)
+        except sqlite3.Error as e:
+            conn.rollback()
+            print(
+                f"数据异常：批次写入失败（{e}），已回滚该批；"
+                "此前已提交批次保留，修正后重跑即可（幂等）",
+                file=sys.stderr,
+            )
+            return False
+        inserted += conn.total_changes - before
+        conn.commit()
+        return True
+
     with zipfile.ZipFile(args.zip) as zf:
         for market, code, member in iter_day_files(zf):
             n_files_total += 1
             if not is_stock(market, code):
                 continue
-            n_files_kept += 1
-            per_market.setdefault(market, 0)
-            per_market[market] += 1
-            codes.add((market, code))
+            # 体积预检用 ZipInfo（不解压），被拒文件不计入「命中正股文件数」
             info = zf.getinfo(member)
             if info.file_size > MAX_FILE_BYTES:
                 n_bad += 1
@@ -196,6 +217,10 @@ def _run(args, start, end, as_of) -> int:
                     file=sys.stderr,
                 )
                 continue
+            n_files_kept += 1
+            per_market.setdefault(market, 0)
+            per_market[market] += 1
+            codes.add((market, code))
             data = zf.read(member)
             rest = len(data) % 32
             if rest:
@@ -218,7 +243,11 @@ def _run(args, start, end, as_of) -> int:
                 if end and day > end:
                     continue
                 if not (o or h or low or c):
-                    n_zero += 1
+                    # 全 0 视为停牌占位；但量或额非 0 说明是坏数据，不能当停牌静默吞掉
+                    if amt or vol:
+                        n_bad += 1
+                    else:
+                        n_zero += 1
                     continue
                 if min(o, h, low, c) <= 0:
                     n_bad += 1
@@ -226,7 +255,9 @@ def _run(args, start, end, as_of) -> int:
                 if h < max(o, c) or low > min(o, c):
                     n_bad += 1
                     continue
-                if not math.isfinite(amt) or amt < 0:
+                # vol 由无符号 'I' 解包（上限 2^32-1），既不会为负也不会溢出 SQLite INTEGER；
+                # amt 是 float32，需挡掉 inf/NaN 与「×100 后超出 INTEGER」的超大值
+                if not math.isfinite(amt) or amt < 0 or amt > AMOUNT_MAX:
                     n_bad += 1
                     continue
                 ds = ymd_to_text(d)
@@ -242,11 +273,9 @@ def _run(args, start, end, as_of) -> int:
                     )
                 )
                 if len(batch) >= BATCH:
-                    if not args.dry_run:
-                        before = conn.total_changes
-                        conn.executemany(sql, batch)
-                        inserted += conn.total_changes - before
-                        conn.commit()
+                    if not flush(batch):
+                        conn.close()
+                        return 1
                     n_planned += len(batch)
                     batch.clear()
                 cur_min, cur_max = min_d.get(market), max_d.get(market)
@@ -262,11 +291,9 @@ def _run(args, start, end, as_of) -> int:
                 )
 
     if batch:
-        if not args.dry_run:
-            before = conn.total_changes
-            conn.executemany(sql, batch)
-            inserted += conn.total_changes - before
-            conn.commit()
+        if not flush(batch):
+            conn.close()
+            return 1
         n_planned += len(batch)
         batch.clear()
 
