@@ -62,16 +62,33 @@ CREATE TABLE IF NOT EXISTS source_coverage (
   PRIMARY KEY (source, entity, field)
 ) WITHOUT ROWID;
 
--- 归一视图：旧代码折叠为主代码；renamed 不进任何统计
+-- 归一视图：沿 alias 链递归折叠到主代码（支持多跳 a→b→c）；
+-- depth 上限 10 兼作环保护，命中上限即停在中间代码，不会无限递归。
 CREATE VIEW IF NOT EXISTS v_symbol_canon AS
+WITH RECURSIVE chain(market, code, cur_market, cur_code, depth) AS (
+  SELECT r.market, r.code, r.market, r.code, 0
+  FROM symbol_registry r
+  UNION ALL
+  SELECT c.market, c.code, a.new_market, a.new_code, c.depth + 1
+  FROM chain c
+  JOIN symbol_alias a ON a.old_market = c.cur_market AND a.old_code = c.cur_code
+  WHERE c.depth < 10
+),
+leaf AS (
+  SELECT c.market, c.code, c.cur_market, c.cur_code
+  FROM chain c
+  WHERE c.depth = (SELECT MAX(c2.depth) FROM chain c2
+                   WHERE c2.market = c.market AND c2.code = c.code)
+)
 SELECT r.market, r.code, r.status, r.kind,
-       COALESCE(a.new_market, r.market) AS canon_market,
-       COALESCE(a.new_code, r.code)     AS canon_code
+       l.cur_market AS canon_market,
+       l.cur_code   AS canon_code
 FROM symbol_registry r
-LEFT JOIN symbol_alias a ON a.old_market = r.market AND a.old_code = r.code
+JOIN leaf l ON l.market = r.market AND l.code = r.code
 WHERE r.status <> 'renamed';
 
--- 唯一 universe 出口：所有下游只认它，不许各自拼条件
+-- 唯一 universe 出口：所有下游只认它，不许各自拼条件。
+-- 停牌（suspended）仍属在市，必须保留在 universe 内，否则正常停牌股会被踢出候选池。
 CREATE VIEW IF NOT EXISTS v_universe_listed AS
 SELECT market, code, kind FROM symbol_registry
-WHERE status = 'listed' AND kind = 'stock';
+WHERE status IN ('listed', 'suspended') AND kind = 'stock';
