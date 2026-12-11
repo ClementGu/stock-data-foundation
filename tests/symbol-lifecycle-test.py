@@ -215,8 +215,7 @@ chk("T10 成环时 canon 确定（300114→600000）",
 chk("T10 成环时 canon 确定（600000→302132）",
     canon10.get(("sh", "600000")) == ("sz", "302132"), str(canon10.get(("sh", "600000"))))
 
-d11, db11 = new_db()
-# ── T11：日历不足 → 有 bar 记 suspended 且告警；零 bar 仍 unknown ──
+# ── T11：日历不足 → 有 bar 记 unknown（不进 universe）且告警；零 bar 仍 unknown ──
 d11, db11 = new_db()
 c = sqlite3.connect(db11)
 c.execute("INSERT INTO meta_symbol(market,code,name,board,is_st,list_date)"
@@ -233,8 +232,13 @@ c.commit()
 c.close()
 rc, out = run_build(db11)
 r11 = registry(db11)
-chk("T11 日历不足 → 有 bar 记 suspended", rc == 0
-    and r11.get("sh.600001", [None] * 6)[2] == "suspended", str(r11.get("sh.600001")))
+chk("T11 日历不足 → 有 bar 记 unknown（不冒充在市停牌）", rc == 0
+    and r11.get("sh.600001", [None] * 6)[2] == "unknown", str(r11.get("sh.600001")))
+c11 = sqlite3.connect(db11)
+uni11 = c11.execute("SELECT market,code FROM v_universe_listed").fetchall()
+c11.close()
+chk("T11 日历不足时 universe 只剩当日有 bar 的品种",
+    uni11 == [("sh", "600000")], str(uni11))
 chk("T11 零 bar 有 meta 仍 unknown（不伪装在市）",
     r11.get("sz.302132", [None] * 6)[2] == "unknown", str(r11.get("sz.302132")))
 chk("T11 告警必须出现", "停牌窗口无法判定" in out, out[-120:].replace("\n", " "))
