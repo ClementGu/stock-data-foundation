@@ -21,15 +21,17 @@
         amount float 元→amount_cents int 分(round×100)；volume 原值(股)；
         src/provider='tdx'；as_of=包日期(默认 --as-of 或空)；ingested_at=运行时刻。
 
-幂等：INSERT OR IGNORE，重放不涨行。
-停牌占位（OHLC 全 0）跳过并计数，不写假 0；OHLC 交叉矛盾按契约拒收并计数。
+幂等：INSERT ... ON CONFLICT(market, code, date) DO NOTHING（只吞 PK 冲突，NOT NULL/CHECK 仍报错），
+        重放不涨行。
+停牌占位（OHLC 全 0）跳过并计数，不写假 0；OHLC 矛盾/非法日期/尾部残记录按契约拒收并计数。
+写库前持 locks/market.lock（与 load.py / apply.py 同一把锁，设计 §7.5）。
 
 用法：
   python3 scripts/backfill_tdx.py --zip <hsjday.zip> --db <market.db> \
       [--start YYYY-MM-DD] [--end YYYY-MM-DD] [--as-of YYYY-MM-DD] \
       [--dry-run]
 
-退出码：0 成功；1 数据异常（零行入库）；2 环境不足（zip/db/表 缺失）
+退出码：0 成功；1 数据异常（零行入库）；2 环境不足（zip/db/表 缺失、lock 超时）
 """
 
 from __future__ import annotations
@@ -44,6 +46,11 @@ import sys
 import urllib.parse
 import zipfile
 from decimal import ROUND_HALF_UP, Decimal
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from load import MarketLock, now_rfc3339  # noqa: E402  （锁与时间戳复用 load.py，避免复制漂移）
+
+ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 TDX_RECORD = struct.Struct("<IIIIIfII")
 BATCH = 100000
@@ -110,6 +117,30 @@ def main() -> int:
         print(f"环境不足：库不存在 {args.db}（先跑 migrate.py）", file=sys.stderr)
         return 2
 
+    try:
+        start = dt.date.fromisoformat(args.start) if args.start else None
+        end = dt.date.fromisoformat(args.end) if args.end else None
+        as_of = dt.date.fromisoformat(args.as_of).isoformat() if args.as_of else None
+    except ValueError as e:
+        print(f"参数错误：--start/--end/--as-of 不是合法日期（{e}）", file=sys.stderr)
+        return 2
+    if start and end and start > end:
+        print(f"参数错误：--start（{start}）晚于 --end（{end}）", file=sys.stderr)
+        return 2
+
+    if args.dry_run:
+        return _run(args, start, end, as_of)
+    # 写库必须持 locks/market.lock（设计 §7.5：每个 market.db writer 都要持锁）
+    try:
+        with MarketLock(ROOT_DIR, owner="backfill_tdx.py",
+                        timeout=float(os.environ.get("LOCK_TIMEOUT_S", "30.0"))):
+            return _run(args, start, end, as_of)
+    except RuntimeError as e:
+        print(f"环境不足：{e}", file=sys.stderr)
+        return 2
+
+
+def _run(args, start, end, as_of) -> int:
     if args.dry_run:
         # 只读打开：不产生 -wal/-shm、不持写锁，也不给误改库留机会
         uri = "file:%s?mode=ro" % urllib.parse.quote(os.path.abspath(args.db))
@@ -121,31 +152,25 @@ def main() -> int:
         "SELECT 1 FROM sqlite_master WHERE type='table' AND name='daily_kline'"
     ).fetchone()
     if not has:
+        conn.close()
         print("环境不足：daily_kline 表不存在（迁移未应用）", file=sys.stderr)
         return 2
 
-    try:
-        start = dt.date.fromisoformat(args.start) if args.start else None
-        end = dt.date.fromisoformat(args.end) if args.end else None
-        as_of = dt.date.fromisoformat(args.as_of).isoformat() if args.as_of else None
-    except ValueError as e:
-        print(f"参数错误：--start/--end/--as-of 不是合法日期（{e}）", file=sys.stderr)
-        return 2
-    if start and end and start > end:
-        print(f"参数错误：--start（{start}）晚于 --end（{end}）", file=sys.stderr)
-        return 2
-    ingested_at = dt.datetime.now().astimezone().isoformat(timespec="seconds")
+    ingested_at = now_rfc3339()
 
     sql = (
-        "INSERT OR IGNORE INTO daily_kline "
+        "INSERT INTO daily_kline "
         "(market, code, date, open, high, low, close, volume, amount_cents,"
         " src, provider, as_of, ingested_at) "
-        "VALUES (?,?,?,?,?,?,?,?,?,'tdx','tdx',?,?)"
+        "VALUES (?,?,?,?,?,?,?,?,?,'tdx','tdx',?,?) "
+        # 只吞 (market,code,date) 主键冲突；NOT NULL / CHECK 违规仍然报错，
+        # 与 load.py / apply.py 同口径（门禁裁定：禁用 INSERT OR IGNORE）
+        "ON CONFLICT(market, code, date) DO NOTHING"
     )
 
     n_files_total = n_files_kept = n_planned = n_zero = n_bad = 0
     inserted = 0  # INSERT OR IGNORE 后真实新增行数（conn.total_changes 差值）
-    per_market: dict[str, list[int]] = {}
+    per_market: dict[str, int] = {}
     min_d: dict[str, str] = {}
     max_d: dict[str, str] = {}
     codes: set[tuple[str, str]] = set()
@@ -160,15 +185,16 @@ def main() -> int:
             per_market.setdefault(market, 0)
             per_market[market] += 1
             codes.add((market, code))
-            data = zf.read(member)
-            if len(data) > MAX_FILE_BYTES:
+            info = zf.getinfo(member)
+            if info.file_size > MAX_FILE_BYTES:
                 n_bad += 1
                 print(
-                    f"  警告：{member} 体积 {len(data):,} 字节超上限"
+                    f"  警告：{member} 体积 {info.file_size:,} 字节超上限"
                     f"（{MAX_FILE_BYTES:,}），已跳过",
                     file=sys.stderr,
                 )
                 continue
+            data = zf.read(member)
             rest = len(data) % 32
             if rest:
                 n_bad += 1
@@ -176,9 +202,8 @@ def main() -> int:
                     f"  警告：{member} 尾部残记录 {rest} 字节（非 32 整数倍），已忽略",
                     file=sys.stderr,
                 )
-            for d, o, h, low, c, amt, vol, _res in TDX_RECORD.iter_unpack(
-                data[: len(data) // 32 * 32]
-            ):
+            view = memoryview(data)[: len(data) // 32 * 32]
+            for d, o, h, low, c, amt, vol, _res in TDX_RECORD.iter_unpack(view):
                 if not d:
                     continue
                 try:
@@ -251,7 +276,10 @@ def main() -> int:
     print(f"命中正股文件数        : {n_files_kept:,}")
     print(f"涉及品种数            : {len(codes):,}")
     for m in sorted(per_market):
-        print(f"  {m}: {per_market[m]:,} 个正股文件 | 日期 {min_d.get(m)} ~ {max_d.get(m)}")
+        print(
+            f"  {m}: {per_market[m]:,} 个正股文件 | 日期 "
+            f"{min_d.get(m) or '-'} ~ {max_d.get(m) or '-'}"
+        )
     print(f"命中有效 bar          : {n_planned:,}（{'dry-run 未写库' if args.dry_run else '含幂等重放，未去重'}）")
     print(f"停牌占位(OHLC=0)跳过  : {n_zero:,}")
     print(f"契约拒收(OHLC矛盾等)  : {n_bad:,}")
