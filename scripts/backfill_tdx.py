@@ -41,6 +41,7 @@ import os
 import sqlite3
 import struct
 import sys
+import urllib.parse
 import zipfile
 from decimal import ROUND_HALF_UP, Decimal
 
@@ -106,8 +107,13 @@ def main() -> int:
         print(f"环境不足：库不存在 {args.db}（先跑 migrate.py）", file=sys.stderr)
         return 2
 
-    conn = sqlite3.connect(args.db)
-    conn.execute("PRAGMA busy_timeout=30000")
+    if args.dry_run:
+        # 只读打开：不产生 -wal/-shm、不持写锁，也不给误改库留机会
+        uri = "file:%s?mode=ro" % urllib.parse.quote(os.path.abspath(args.db))
+        conn = sqlite3.connect(uri, uri=True)
+    else:
+        conn = sqlite3.connect(args.db)
+        conn.execute("PRAGMA busy_timeout=30000")
     has = conn.execute(
         "SELECT 1 FROM sqlite_master WHERE type='table' AND name='daily_kline'"
     ).fetchone()
@@ -132,6 +138,7 @@ def main() -> int:
     )
 
     n_files_total = n_files_kept = n_planned = n_zero = n_bad = 0
+    inserted = 0  # INSERT OR IGNORE 后真实新增行数（conn.total_changes 差值）
     per_market: dict[str, list[int]] = {}
     min_d: dict[str, str] = {}
     max_d: dict[str, str] = {}
@@ -172,6 +179,9 @@ def main() -> int:
                 if not (o and h and low and c):
                     n_zero += 1
                     continue
+                if min(o, h, low, c) <= 0:
+                    n_bad += 1
+                    continue
                 if h < max(o, c) or low > min(o, c):
                     n_bad += 1
                     continue
@@ -192,7 +202,9 @@ def main() -> int:
                 )
                 if len(batch) >= BATCH:
                     if not args.dry_run:
+                        before = conn.total_changes
                         conn.executemany(sql, batch)
+                        inserted += conn.total_changes - before
                         conn.commit()
                     n_planned += len(batch)
                     batch.clear()
@@ -210,7 +222,9 @@ def main() -> int:
 
     if batch:
         if not args.dry_run:
+            before = conn.total_changes
             conn.executemany(sql, batch)
+            inserted += conn.total_changes - before
             conn.commit()
         n_planned += len(batch)
         batch.clear()
@@ -227,13 +241,17 @@ def main() -> int:
     print(f"涉及品种数            : {len(codes):,}")
     for m in sorted(per_market):
         print(f"  {m}: {per_market[m]:,} 个正股文件 | 日期 {min_d.get(m)} ~ {max_d.get(m)}")
-    print(f"{'[dry-run] 命中有效 bar（未写库）' if args.dry_run else '写入/处理行数       '}: {n_planned:,}")
+    print(f"命中有效 bar          : {n_planned:,}（{'dry-run 未写库' if args.dry_run else '含幂等重放，未去重'}）")
     print(f"停牌占位(OHLC=0)跳过  : {n_zero:,}")
     print(f"契约拒收(OHLC矛盾等)  : {n_bad:,}")
     if total_in_db is not None:
+        print(f"实际新增行            : {inserted:,}")
+        print(f"幂等忽略行            : {n_planned - inserted:,}")
         print(f"库内 daily_kline 总行数: {total_in_db:,}")
     print("=" * 66)
 
+    # 退出码看「本轮是否命中有效 bar」：全命中重复行（离线重放）属幂等成功，返回 0；
+    # 一条有效 bar 都没有才是数据异常（与「实际新增行」分开统计，见上方 inserted）。
     if n_planned == 0:
         print(
             "数据异常：本次零行入库（未命中任何有效 bar，检查日期范围与包内容）",
