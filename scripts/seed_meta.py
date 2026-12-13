@@ -302,9 +302,9 @@ def load_st_overrides(path):
             if not s:
                 continue
             if len(s) != 3 or s[0] not in ("sh", "sz", "bj") or s[2] not in ("0", "1"):
-                print(f"环境不足：--st-file 第 {ln} 行格式须为「market code 0|1」: "
-                      f"{line.strip()!r}")
-                sys.exit(2)
+                print(f"WARN --st-file 第 {ln} 行格式须为「market code 0|1」，"
+                      f"该行跳过、不阻断（S5 同口径）: {line.strip()!r}")
+                continue
             overrides[(s[0], s[1])] = (int(s[2]), ln)
     return overrides
 
@@ -370,6 +370,7 @@ def main():
     import sqlite3
     cal = None
     cal_fail = None   # (level, msg)：level 2=环境不足 / 1=数据异常
+    cal_skipped = False   # 本次主动跳过日历（--skip-calendar / 本地已覆盖省配额）
     syms = None
     sym_fail = None
     n_cal_written = 0
@@ -378,6 +379,7 @@ def main():
 
     # 1) 日历（SSE 单源落库 + SZSE 交叉校验尽力而为 / tx 索引派生兜底）
     if args.skip_calendar:
+        cal_skipped = True
         print("▸ --skip-calendar：本次不碰 trade_calendar，只补 meta_symbol")
     elif args.cal_from_index:
         print("▸ trade_calendar 由 tx 指数日线派生（sh000001，derived_from_index；"
@@ -392,6 +394,7 @@ def main():
         elif cal_fail is None and cal is None:
             cal_fail = (1, "派生日历返回空")
     elif not args.force and calendar_covered(db_path, start, end):
+        cal_skipped = True
         print(f"▸ 本地 trade_calendar 已完整覆盖 {start}~{end}，"
               f"跳过 TuShare 请求省配额（--force 可强制重拉），只补 meta_symbol")
     else:
@@ -443,8 +446,9 @@ def main():
     st_over = {}
     if args.st_file:
         if not os.path.isfile(args.st_file):
-            print(f"环境不足：--st-file 不存在: {args.st_file}")
-            sym_fail = (2, f"--st-file 不存在 {args.st_file}")
+            # S5：可选人工覆盖文件缺席，不得让已成功拉到的品种作废；只告警跳过覆盖。
+            print(f"WARN --st-file 不存在，跳过人工 is_st 覆盖（品种照常落库）: "
+                  f"{args.st_file}")
         else:
             st_over = load_st_overrides(args.st_file)
             print(f"▸ st-file 覆盖来源: {args.st_file}（{len(st_over)} 条，人工覆盖优先于"
@@ -494,8 +498,10 @@ def main():
     finally:
         conn.close()
 
-    # 5) 各源结果分别报出：A 已写 N 行 / B 失败原因（#48 要求的可区分日志）
-    if cal_fail:
+    # 5) 各源结果分别报出：SKIP / A 已写 N 行 / B 失败原因（#48 要求的可区分日志）
+    if cal_skipped:
+        print(f"SKIP trade_calendar（本次跳过，表内共 {n_cal} 行，其中交易日 {n_trd}）")
+    elif cal_fail:
         print(f"FAIL trade_calendar 本次未写入日历（原因：{cal_fail[1]}）")
     else:
         print(f"OK trade_calendar +{n_cal_written}（表内共 {n_cal} 行，其中交易日 {n_trd}）")

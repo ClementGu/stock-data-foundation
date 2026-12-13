@@ -196,8 +196,10 @@ def _run(args, start, end, as_of) -> int:
     )
 
     n_files_total = n_files_kept = n_planned = n_zero = n_bad = 0
+    n_rejected = 0  # 被 is_stock 白名单拒收的文件数（per-market 见 rejected_market）
     inserted = 0  # ON CONFLICT DO NOTHING 后真实新增行数（conn.total_changes 差值）
     per_market: dict[str, int] = {}
+    rejected_market: dict[str, int] = {}
     min_d: dict[str, str] = {}
     max_d: dict[str, str] = {}
     codes: set[tuple[str, str]] = set()
@@ -223,10 +225,28 @@ def _run(args, start, end, as_of) -> int:
         conn.commit()
         return True
 
+    # S6：先扫一遍包内出现的 market，逐个校验 meta_symbol 有非空两位前缀白名单；
+    # 缺失则该市场全部文件会被 is_stock 拒绝，必须 fail（不得靠其它市场有 bar 报成功）。
+    markets_seen: set[str] = set()
+    with zipfile.ZipFile(args.zip) as zf_scan:
+        for market, _code, _member in iter_day_files(zf_scan):
+            markets_seen.add(market)
+    missing_markets = sorted(m for m in markets_seen if not stock_prefixes.get(m))
+    if missing_markets:
+        conn.close()
+        print(
+            f"环境不足：包内出现 {missing_markets} 市场，但 meta_symbol 无对应两位前缀白名单；"
+            f"这些市场的文件会被全部拒绝（先补 seed_meta 或检查包内容）",
+            file=sys.stderr,
+        )
+        return 2
+
     with zipfile.ZipFile(args.zip) as zf:
         for market, code, member in iter_day_files(zf):
             n_files_total += 1
             if not is_stock(market, code, stock_prefixes):
+                n_rejected += 1
+                rejected_market[market] = rejected_market.get(market, 0) + 1
                 continue
             # 体积预检用 ZipInfo（不解压），被拒文件不计入「命中正股文件数」
             info = zf.getinfo(member)
@@ -324,12 +344,15 @@ def _run(args, start, end, as_of) -> int:
     print("=" * 66)
     print(f"压缩包文件总数        : {n_files_total:,}")
     print(f"命中正股文件数        : {n_files_kept:,}")
+    print(f"白名单拒收文件数      : {n_rejected:,}")
     print(f"涉及品种数            : {len(codes):,}")
     for m in sorted(per_market):
         print(
             f"  {m}: {per_market[m]:,} 个正股文件 | 日期 "
             f"{min_d.get(m) or '-'} ~ {max_d.get(m) or '-'}"
         )
+    for m in sorted(rejected_market):
+        print(f"  {m}: 白名单拒收 {rejected_market[m]:,} 个文件")
     print(f"命中有效 bar          : {n_planned:,}（{'dry-run 未写库' if args.dry_run else '含幂等重放，未去重'}）")
     print(f"停牌占位(OHLC=0)跳过  : {n_zero:,}")
     print(f"契约拒收(OHLC矛盾等)  : {n_bad:,}")

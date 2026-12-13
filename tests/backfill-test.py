@@ -140,7 +140,27 @@ chk("4 REPO_ROOT 使锁路径跟随（fake-root 有锁、默认目录无锁）",
     rc == 0 and lock_fake and not lock_default,
     f"rc={rc} fake锁={lock_fake} 默认锁={lock_default}")
 
-for d in (d1, d2, d4):
+# ── 场景 5：两位前缀依赖 meta 质量——meta 含 89 前缀时 899050 会被放行 ──
+d5, db5 = new_db()
+seed_prefixes(db5, [("bj", "899001"), ("sh", "600000")])  # bj 混入 89 前缀
+zip5 = os.path.join(d5, "h.zip")
+make_zip(zip5, {"bj/lday/bj899050.day": rec()})
+rc, out = run(zip5, db5)
+got5 = rows_by_code(db5)
+chk("5 meta 含 89 前缀 → 899050 被放行（两位前缀不自动识别指数，依赖 meta 质量）",
+    rc == 0 and "bj.899050" in got5, f"rc={rc} 入库={sorted(got5)}")
+
+# ── 场景 6：meta_symbol 缺表 → exit 2 ──
+d6, db6 = new_db()
+c = sqlite3.connect(db6)
+c.execute("DROP TABLE IF EXISTS meta_symbol")
+c.commit(); c.close()
+zip6 = os.path.join(d6, "h.zip")
+make_zip(zip6, {"sh/lday/sh600000.day": rec()})
+rc, out = run(zip6, db6)
+chk("6 meta_symbol 缺表 → exit 2", rc == 2 and "meta_symbol" in out, f"rc={rc}")
+
+for d in (d1, d2, d4, d5, d6):
     shutil.rmtree(d, ignore_errors=True)
 
 print("\nRESULT:", "ALL PASS" if ok else "HAS FAIL")

@@ -310,47 +310,52 @@ def main():
               "日志明确「trade_calendar 已写 5 行」且单独报出")
         MockTS.basic_40203 = False
 
-        print("== 5e trade_cal 失败(SSE 40203) + stock_basic 成功 → 品种保留、日历0、非0 ==")
-        import sqlite3 as _sq
-        _c = _sq.connect(os.path.join(root, "data", "market.db"))
-        _c.execute("DELETE FROM trade_calendar")
-        _c.commit(); _c.close()
+        print("== 5e trade_cal 失败(SSE 40203) + stock_basic 成功 → 品种落库、日历0、非0 ==")
+        import shutil
+        root5e = tempfile.mkdtemp(prefix="meta-seed-5e-")
+        run_py_migrate(root5e)
         MockTS.cal_sse_40203 = True
-        rc, out = run_seed(["--start", CAL_START, "--end", CAL_END, "--force"],
-                           env, root)
-        check(rc != 0 and "FAIL trade_calendar" in out and "限频" in out,
+        rc, out = run_seed(["--start", CAL_START, "--end", CAL_END], env, root5e)
+        check(rc == 1 and "FAIL trade_calendar" in out and "限频" in out,
               "trade_cal(SSE) 40203 → 日历源失败、退出码非 0")
-        check(db_query(root, "SELECT COUNT(*) FROM trade_calendar")[0][0] == 0,
+        check(db_query(root5e, "SELECT COUNT(*) FROM trade_calendar")[0][0] == 0,
               "日历失败时 trade_calendar 0 行（不伪造）")
-        check(db_query(root, "SELECT COUNT(*) FROM meta_symbol")[0][0] == 5,
-              "日历失败时品种保留（5 行，独立事务已落库）")
+        check(db_query(root5e, "SELECT COUNT(*) FROM meta_symbol")[0][0] == 5,
+              "日历失败时品种独立落库（5 行，不因日历源失败而丢）")
         check("OK meta_symbol" in out and "+5" in out,
               "日志明确「meta_symbol 已写 5 行」且单独报出")
         MockTS.cal_sse_40203 = False
-        rc, out = run_seed(["--start", CAL_START, "--end", CAL_END, "--force"],
-                           env, root)
-        check(rc == 0 and db_query(root, "SELECT COUNT(*) FROM trade_calendar")[0][0] == 5,
-              "5e 恢复：日历重新入库 rc=0（5 行）")
+        shutil.rmtree(root5e, ignore_errors=True)
 
-
-        print("== 5f SSE trade_cal 缺列(code=0) + stock_basic 成功 → data 级失败、品种保留 ==")
-        _c = _sq.connect(os.path.join(root, "data", "market.db"))
-        _c.execute("DELETE FROM trade_calendar")
-        _c.commit(); _c.close()
+        print("== 5f SSE trade_cal 缺列(code=0) + stock_basic 成功 → data 级失败、品种落库 ==")
+        root5f = tempfile.mkdtemp(prefix="meta-seed-5f-")
+        run_py_migrate(root5f)
         MockTS.cal_sse_missing_cols = True
-        rc, out = run_seed(["--start", CAL_START, "--end", CAL_END, "--force"],
-                           env, root)
+        rc, out = run_seed(["--start", CAL_START, "--end", CAL_END], env, root5f)
         check(rc == 1 and "FAIL trade_calendar" in out and "列缺失" in out,
               "SSE 缺列 → 日历源 data 级失败、exit 1（S4：非 env 2、不跳过品种源）")
-        check(db_query(root, "SELECT COUNT(*) FROM trade_calendar")[0][0] == 0,
+        check(db_query(root5f, "SELECT COUNT(*) FROM trade_calendar")[0][0] == 0,
               "SSE 缺列时日历 0 行")
-        check(db_query(root, "SELECT COUNT(*) FROM meta_symbol")[0][0] == 5,
+        check(db_query(root5f, "SELECT COUNT(*) FROM meta_symbol")[0][0] == 5,
               "SSE 缺列时品种照常落库（5 行）")
+        check("OK meta_symbol" in out and "+5" in out,
+              "SSE 缺列时日志明确「meta_symbol 已写 5 行」")
         MockTS.cal_sse_missing_cols = False
-        rc, out = run_seed(["--start", CAL_START, "--end", CAL_END, "--force"],
-                           env, root)
-        check(rc == 0 and db_query(root, "SELECT COUNT(*) FROM trade_calendar")[0][0] == 5,
-              "5f 恢复：日历重新入库 rc=0（5 行）")
+        shutil.rmtree(root5f, ignore_errors=True)
+
+        print("== 5g --st-file 不存在 + 两源成功 → 只告警跳过覆盖、品种照常落库 ==")
+        root5g = tempfile.mkdtemp(prefix="meta-seed-5g-")
+        run_py_migrate(root5g)
+        rc, out = run_seed(["--start", CAL_START, "--end", CAL_END,
+                            "--st-file", os.path.join(root5g, "no-such.txt")],
+                           env, root5g)
+        check(rc == 0 and "WARN" in out and "跳过人工 is_st 覆盖" in out,
+              "st-file 不存在 → 告警跳过覆盖、不阻断（S5）")
+        check(db_query(root5g, "SELECT COUNT(*) FROM meta_symbol")[0][0] == 5,
+              "st-file 缺失时品种独立落库（5 行，不丢）")
+        check(db_query(root5g, "SELECT COUNT(*) FROM trade_calendar")[0][0] == 5,
+              "st-file 缺失时日历照常落库（5 行）")
+        shutil.rmtree(root5g, ignore_errors=True)
 
 
         print("== 6 缺令牌 → exit 2 ==")
