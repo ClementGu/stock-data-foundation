@@ -14,6 +14,8 @@
   T9 事务性：写库失败整体回滚（不留半套 registry）
   T10 alias 成环 → 阻断重建；视图只保证可查询、行数有界（不承诺归一正确）
   T11 日历不足 → 有 bar 记 unknown（不进 universe）且必须告警；零 bar 仍 unknown
+  T12 alias old 端无 meta 无 bar → 仍保留 renamed（防删 bar 后映射丢失）
+  T13 dry-run 只读，不写 registry
 """
 import os
 import shutil
@@ -238,7 +240,33 @@ chk("T11 零 bar 有 meta 仍 unknown（不伪装在市）",
     r11.get("sz.302132", [None] * 6)[2] == "unknown", str(r11.get("sz.302132")))
 chk("T11 告警必须出现", "停牌窗口无法判定" in out, out[-120:].replace("\n", " "))
 
-for d in (d1, d5, d7, d9, d10, d11):
+# ── T12：alias old 端无 meta 无 bar → 仍保留一行 renamed（防 PR-B 删 bar 后丢映射）──
+d12, db12 = new_db()
+seed(db12)
+c = sqlite3.connect(db12)
+c.execute("INSERT INTO symbol_alias(old_market,old_code,new_market,new_code,"
+          "effective_from,reason,source,created_at) VALUES(?,?,?,?,?,?,?,?)",
+          ("sz", "300999", "sh", "600000", "2025-02-17", "code_change", "test",
+           "2026-12-14T10:00:00+08:00"))
+c.commit()
+c.close()
+rc, _ = run_build(db12)
+r12 = registry(db12)
+chk("T12 old 端无 bar 无 meta 仍保留 renamed", rc == 0
+    and r12.get("sz.300999", [None] * 6)[2] == "renamed"
+    and r12.get("sz.300999", [None] * 6)[5] == "alias", str(r12.get("sz.300999")))
+chk("T12 new 端正常 listed", r12.get("sh.600000", [None] * 6)[2] == "listed", str(r12.get("sh.600000")))
+
+# ── T13：dry-run 只读，不写 registry ──
+d13, db13 = new_db()
+seed(db13)
+run_build(db13)
+n13 = len(registry(db13))
+rc, out = run_build(db13, "--dry-run")
+chk("T13 dry-run 返回 0 且提示未写库", rc == 0 and "[dry-run] 未写库" in out, "rc=%d" % rc)
+chk("T13 dry-run 不改变 registry", len(registry(db13)) == n13, "n=%d" % len(registry(db13)))
+
+for d in (d1, d5, d7, d9, d10, d11, d12, d13):
     shutil.rmtree(d, ignore_errors=True)
 
 print("\nRESULT:", "ALL PASS" if ok else "HAS FAIL")

@@ -14,7 +14,7 @@
   status: last_seen == 最新交易日          → listed
           last_seen 在最近 20 个交易日内    → suspended（窗口内停牌，仍属在市）
           日历不足以判窗口                  → 有 bar 的非最新品种记 unknown（不进 universe）并告警
-          在 meta + 零 bar + 有 alias       → renamed
+          零 bar + 是 alias 的 old 端          → renamed（无论有无 meta，保底留 registry）
           在 meta + 零 bar + 无 alias       → unknown（必须人工裁定，不静默归类）
           其余                              → delisted
   kind:   有 TuShare 板块登记（main/gem/star/bse）→ stock
@@ -125,7 +125,11 @@ def build_rows(conn):
     now = now_rfc3339()
     out, unknown = [], []
     unresolved = 0
-    for key in sorted(set(bars) | set(metas)):
+    # 品种集合 = meta ∪ daily_kline ∪ alias 的 old 端：
+    # 换码后的旧代码（如 300114）一旦 bar 被删、又不在 meta，仍必须留一行 renamed，
+    # 否则重建会把旧代码清掉，symbol_alias 变成「有源无头」。
+    keys = set(bars) | set(metas) | {m + "." + c for (m, c) in aliases}
+    for key in sorted(keys):
         market, code = key.split(".", 1)
         meta = metas.get(key)
         bar = bars.get(key)
@@ -140,7 +144,9 @@ def build_rows(conn):
             # 若记 suspended，会让 2019 年就断流的退市股作为「在市停牌」永久污染候选池。
             status = "unknown"
             unresolved += 1
-        elif meta and not bar and (market, code) in aliases:
+        elif not bar and (market, code) in aliases:
+            # 旧代码已被新代码取代且无独立 bar：无论有无 meta 都记 renamed，
+            # 保底留在 registry（见 keys 构造），供 v_symbol_canon 作中间跳。
             status = "renamed"
         elif meta and not bar:
             status = "unknown"
@@ -151,7 +157,12 @@ def build_rows(conn):
         if kind == "unknown" or status == "unknown":
             unknown.append((market, code, status, kind))
 
-        provenance = "tushare+tdx" if (meta and bar) else ("tushare" if meta else "tdx")
+        # provenance 必须如实反映本行由哪些源支撑：alias-only 的 renamed 行没有行情，
+        # 既不是 tushare 也不是 tdx，只能来自 alias 登记。
+        provenance = ("tushare+tdx" if (meta and bar)
+                      else "tushare" if meta
+                      else "tdx" if bar
+                      else "alias")
         out.append((
             market, code,
             meta[2] if meta else None,      # name：TuShare 没有就留空
@@ -313,14 +324,9 @@ def main():
     args = ap.parse_args()
 
     if args.dry_run:
-        # dry-run 同样持锁：避免与写库并发时读到「upsert 已写、delete 未执行」的半套数据
-        try:
-            with MarketLock(ROOT_DIR, owner="build_registry.py --dry-run",
-                            timeout=float(os.environ.get("LOCK_TIMEOUT_S", "30.0"))):
-                return run(args.db, True)
-        except RuntimeError as e:
-            print(f"环境不足：{e}", file=sys.stderr)
-            return 2
+        # 只读预览不加写锁：写库是单事务原子提交，读事务只会看到提交前/后的完整快照，
+        # 不存在「upsert 已写、delete 未执行」的半套状态；加锁反而会改写真实 locks 目录。
+        return run(args.db, True)
     try:
         with MarketLock(ROOT_DIR, owner="build_registry.py",
                         timeout=float(os.environ.get("LOCK_TIMEOUT_S", "30.0"))):

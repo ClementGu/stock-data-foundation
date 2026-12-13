@@ -14,7 +14,7 @@ CREATE TABLE IF NOT EXISTS symbol_registry (
   kind       TEXT NOT NULL CHECK (kind IN ('stock','etf','cb','bond','index','fund','reit','unknown')),
   first_seen TEXT,            -- 本地首根 bar（YYYY-MM-DD）
   last_seen  TEXT,            -- 本地末根 bar（YYYY-MM-DD）
-  provenance TEXT NOT NULL,   -- tushare / tdx / tushare+tdx
+  provenance TEXT NOT NULL,   -- tushare / tdx / tushare+tdx / alias
   updated_at TEXT NOT NULL,   -- RFC3339 +08:00
   PRIMARY KEY (market, code)
 ) WITHOUT ROWID;
