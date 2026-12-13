@@ -78,6 +78,7 @@ class MockTS(BaseHTTPRequestHandler):
     cal_szse_40203 = False
     cal_szse_missing_cols = False   # SZSE code=0 但 fields 缺 cal_date/is_open
     basic_unknown = False
+    basic_40203 = False             # stock_basic 日额度耗尽（#48：日历成功、品种失败）
     # tx 索引日线 bar 日期（--cal-from-index 用；默认与 TuShare 交易日一致）
     tx_days = ("2026-01-02", "2026-01-05")
     tx_wide_bars = False    # True：按 count 返回等量 bar，模拟 800 根上限截断（§9d）
@@ -106,6 +107,14 @@ class MockTS(BaseHTTPRequestHandler):
                 data = {"fields": ["exchange", "cal_date", "is_open", "pretrade_date"],
                         "items": items}
         elif api == "stock_basic":
+            if self.basic_40203:
+                raw = json.dumps({"code": 40203, "msg": "日额度耗尽"}).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+                return
             data = {"fields": ["ts_code", "symbol", "name", "area", "industry",
                                "market", "list_date"],
                     "items": basic_items(self.basic_unknown)}
@@ -275,6 +284,18 @@ def main():
         check(db_query(root, "SELECT COUNT(*) FROM trade_calendar")[0][0] == 5,
               "SZSE 缺列时 SSE 日历照常入库（5 日）")
         MockTS.cal_szse_missing_cols = False
+
+        print("== 5d stock_basic 失败(40203) + trade_cal 成功 → 日历已落库且 exit 非 0 ==")
+        MockTS.basic_40203 = True
+        rc, out = run_seed(["--start", CAL_START, "--end", CAL_END, "--force"],
+                           env, root)
+        check(rc != 0 and "FAIL meta_symbol" in out and "40203" in out,
+              "stock_basic 40203 → 品种源失败、退出码非 0（部分成功不伪装 0）")
+        check(db_query(root, "SELECT COUNT(*) FROM trade_calendar")[0][0] == 5,
+              "品种失败时日历不丢（仍 5 行，独立事务已落库）")
+        check("OK trade_calendar" in out and "+5" in out,
+              "日志明确「trade_calendar 已写 5 行」且单独报出")
+        MockTS.basic_40203 = False
 
 
         print("== 6 缺令牌 → exit 2 ==")

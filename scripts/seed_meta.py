@@ -363,9 +363,18 @@ def main():
         print(f"环境不足：目标库不存在（先跑 migrate.py）: {db_path}")
         return 2
 
-    # 1) 日历（SSE 单源落库 + SZSE 交叉校验尽力而为 / tx 索引派生兜底）
+    # 两源各自独立事务、各自落库、各自返回码（#48）：一源失败不得丢弃另一源
+    # 已成功结果；部分成功最终退出码取「更严重」的源（env=2 优先于 data=1）。
     import sqlite3
     cal = None
+    cal_fail = None   # (level, msg)：level 2=环境不足 / 1=数据异常
+    syms = None
+    sym_fail = None
+    n_cal_written = 0
+    n_sym_written = 0
+    n_over = 0
+
+    # 1) 日历（SSE 单源落库 + SZSE 交叉校验尽力而为 / tx 索引派生兜底）
     if args.skip_calendar:
         print("▸ --skip-calendar：本次不碰 trade_calendar，只补 meta_symbol")
     elif args.cal_from_index:
@@ -375,11 +384,11 @@ def main():
             cal = fetch_calendar_from_index(start, end)
         except RuntimeError as e:
             print(f"环境不足：{e}")
-            return 2
-        if cal == "INSUFFICIENT":
-            return 2          # 派生数据被截断/不覆盖请求起点 → 环境不足，不许静默截断
-        if cal is None:
-            return 1
+            cal_fail = (2, str(e))
+        if cal_fail is None and cal == "INSUFFICIENT":
+            cal_fail = (2, "派生日历被截断/不覆盖请求起点")  # 派生数据不足，不许静默截断
+        elif cal_fail is None and cal is None:
+            cal_fail = (1, "派生日历返回空")
     elif not args.force and calendar_covered(db_path, start, end):
         print(f"▸ 本地 trade_calendar 已完整覆盖 {start}~{end}，"
               f"跳过 TuShare 请求省配额（--force 可强制重拉），只补 meta_symbol")
@@ -391,56 +400,85 @@ def main():
             cal = fetch_calendar(token, start, end)
         except RuntimeError as e:
             print(f"环境不足：{e}")
-            return 2
-        if cal is None:
-            return 1
+            cal_fail = (2, str(e))
+        if cal_fail is None and cal is None:
+            cal_fail = (1, "SSE/SZSE 日历不一致或后端失败")
 
-    # 2) 品种元信息
+    # 1.5) 日历独立事务落库（拉取成功即落库，不等品种源）
+    if cal is not None and cal_fail is None:
+        conn = sqlite3.connect(db_path)
+        try:
+            conn.execute("PRAGMA busy_timeout=30000")
+            cur = conn.cursor()
+            cur.executemany(
+                "INSERT OR REPLACE INTO trade_calendar "
+                "(date, is_trading_day, exchange) VALUES (?, ?, 'sh')",
+                cal)
+            conn.commit()
+            n_cal_written = len(cal)
+        except sqlite3.Error as e:
+            conn.rollback()
+            print(f"FAIL trade_calendar 写库失败：{e}")
+            cal_fail = (2, f"写库失败 {e}")
+        finally:
+            conn.close()
+
+    # 2) 品种元信息（独立拉取，独立于日历源）
     print("▸ stock_basic list_status=L（上市中）")
     try:
         syms = fetch_symbols(token)
     except RuntimeError as e:
         print(f"环境不足：{e}")
-        return 2
-    if syms in ("UNKNOWN_BOARD", "MALFORMED"):
-        return 2          # 派单第 2/5 条：未知 board 源值 / 源字段畸形 → exit 2
-    if syms is None:
-        return 1          # 后端 code≠0 / 0 行 → 数据异常
+        sym_fail = (2, str(e))
+    if sym_fail is None and syms == "UNKNOWN_BOARD":
+        sym_fail = (2, "未知 board 源值")      # 派单第 2/5 条：映射表无此值 → exit 2
+    elif sym_fail is None and syms == "MALFORMED":
+        sym_fail = (2, "源字段畸形")           # 派单第 2/5 条：源字段畸形 → exit 2
+    elif sym_fail is None and syms is None:
+        sym_fail = (1, "stock_basic 后端失败或 0 行")  # 后端 code≠0 / 0 行 → 数据异常
 
-    # 3) --st-file 人工覆盖（在源判定之后）
+    # 3) --st-file 人工覆盖（在源判定之后、品种落库之前）
     st_over = {}
     if args.st_file:
         if not os.path.isfile(args.st_file):
             print(f"环境不足：--st-file 不存在: {args.st_file}")
-            return 2
-        st_over = load_st_overrides(args.st_file)
-        print(f"▸ st-file 覆盖来源: {args.st_file}（{len(st_over)} 条，人工覆盖优先于"
-              f"name 含 ST 判定）")
+            sym_fail = (2, f"--st-file 不存在 {args.st_file}")
+        else:
+            st_over = load_st_overrides(args.st_file)
+            print(f"▸ st-file 覆盖来源: {args.st_file}（{len(st_over)} 条，人工覆盖优先于"
+                  f"name 含 ST 判定）")
 
-    import sqlite3
+    # 3.5) 品种独立事务落库（含 st-file 覆盖；不因日历源失败而跳过）
+    if syms is not None and sym_fail is None:
+        conn = sqlite3.connect(db_path)
+        try:
+            conn.execute("PRAGMA busy_timeout=30000")
+            cur = conn.cursor()
+            rows = []
+            for mk, code, name, board, is_st, list_date in syms:
+                if (mk, code) in st_over:
+                    val, ln = st_over[(mk, code)]
+                    is_st, n_over = val, n_over + 1
+                    print(f"  st-file 第 {ln} 行覆盖 {mk} {code} → is_st={val}"
+                          f"（人工覆盖优先于 name 含 ST 判定）")
+                rows.append((mk, code, name, board, is_st, list_date))
+            cur.executemany(
+                "INSERT OR REPLACE INTO meta_symbol "
+                "(market, code, name, board, is_st, list_date) VALUES (?, ?, ?, ?, ?, ?)",
+                rows)
+            conn.commit()
+            n_sym_written = len(rows)
+        except sqlite3.Error as e:
+            conn.rollback()
+            print(f"FAIL meta_symbol 写库失败：{e}")
+            sym_fail = (2, f"写库失败 {e}")
+        finally:
+            conn.close()
+
+    # 4) 幂等自证 + 汇总（只读连接；写库已各自提交）
     conn = sqlite3.connect(db_path)
     try:
         cur = conn.cursor()
-        if cal is not None:
-            cur.executemany(
-                "INSERT OR REPLACE INTO trade_calendar "
-                "(date, is_trading_day, exchange) VALUES (?, ?, 'sh')",
-                cal)
-        rows = []
-        n_over = 0
-        for mk, code, name, board, is_st, list_date in syms:
-            if (mk, code) in st_over:
-                val, ln = st_over[(mk, code)]
-                is_st, n_over = val, n_over + 1
-                print(f"  st-file 第 {ln} 行覆盖 {mk} {code} → is_st={val}"
-                      f"（人工覆盖优先于 name 含 ST 判定）")
-            rows.append((mk, code, name, board, is_st, list_date))
-        cur.executemany(
-            "INSERT OR REPLACE INTO meta_symbol "
-            "(market, code, name, board, is_st, list_date) VALUES (?, ?, ?, ?, ?, ?)",
-            rows)
-        conn.commit()
-        # 幂等自证：重放后行数与插入条数一致（OR REPLACE 不涨行）
         n_cal = cur.execute("SELECT COUNT(*) FROM trade_calendar").fetchone()[0]
         n_sym = cur.execute("SELECT COUNT(*) FROM meta_symbol").fetchone()[0]
         n_trd = cur.execute("SELECT COUNT(*) FROM trade_calendar "
@@ -454,16 +492,28 @@ def main():
     finally:
         conn.close()
 
-    print(f"OK seed_meta: trade_calendar "
-          f"{'+' + str(len(cal)) + '（区间日 ' + str(len(cal)) + '）' if cal is not None else '（本地已覆盖，跳过拉取）'}"
-          f"；表内共 {n_cal} 行，其中交易日 {n_trd}")
-    print(f"OK meta_symbol +{len(rows)}（表内共 {n_sym} 行；st-file 覆盖 {n_over} 条）")
-    print(f"  board 分布: {json.dumps(boards, ensure_ascii=False)}"
-          f"（is_st=1 共 {n_st}）")
+    # 5) 各源结果分别报出：A 已写 N 行 / B 失败原因（#48 要求的可区分日志）
+    if cal_fail:
+        print(f"FAIL trade_calendar 本次未写入日历（原因：{cal_fail[1]}）")
+    else:
+        print(f"OK trade_calendar +{n_cal_written}（表内共 {n_cal} 行，其中交易日 {n_trd}）")
+    if sym_fail:
+        print(f"FAIL meta_symbol 本次未写入品种（原因：{sym_fail[1]}）")
+    else:
+        print(f"OK meta_symbol +{n_sym_written}（表内共 {n_sym} 行；st-file 覆盖 {n_over} 条）")
+    if not cal_fail and not sym_fail:
+        print(f"  board 分布: {json.dumps(boards, ensure_ascii=False)}"
+              f"（is_st=1 共 {n_st}）")
     if touched:
         print(f"  （daily_kline 未动，仍 {touched} 行）")
     else:
         print("  （daily_kline 未动，0 行）")
+
+    # 6) 退出码：全成功 0；部分成功/全失败非 0，env(2) 优先于 data(1)
+    if cal_fail or sym_fail:
+        if (cal_fail and cal_fail[0] == 2) or (sym_fail and sym_fail[0] == 2):
+            return 2
+        return 1
     return 0
 
 

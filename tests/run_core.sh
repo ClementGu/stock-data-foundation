@@ -66,6 +66,9 @@ if [ "$rc" = "0" ]; then
   # 四映射/未知值 exit 2、is_st 判定与 st-file 覆盖、重放幂等、缺令牌 exit 2），
   # 本地 mock 后端不依赖真实令牌/网络。
   "$PYTHON_BIN" tests/meta-seed-test.py || { echo "FAILED: tests/meta-seed-test.py"; exit 1; }
+  # backfill_tdx 回归：两位前缀白名单运行时取自 meta_symbol（指数 899050/899601
+  # 被拒、正股通过）、meta 空表 exit 2、is_stock 空串/短码不抛（#47）。
+  "$PYTHON_BIN" tests/backfill-test.py || { echo "FAILED: tests/backfill-test.py"; exit 1; }
   "$PYTHON_BIN" tests/negative-test.py || { echo "FAILED: tests/negative-test.py"; exit 1; }  # M7 负例 T17-T20
 fi
 
