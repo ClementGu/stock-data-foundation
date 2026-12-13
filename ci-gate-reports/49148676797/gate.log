@@ -1,0 +1,223 @@
+▸ base=main
+open-code-review v1.14.3 (f6379f71) linux/amd64
+built at: 2026-11-24T08:10:10Z
+https://github.com/alibaba/open-code-review
+▸ 判定脚本来自 origin/main
+▸ provider=deepseek model=deepseek-reasoner（key 由环境变量注入）
+▸ mode=review --from origin/main
+[ocr] 5 file(s) changed, reviewing 5 in /home/runner/work/stock-data-foundation/stock-data-foundation
+[ocr] estimated cost: ~5 file(s), est. 166K input + 26K output ≈ 192K total tokens (rough; agent tool-use inflates this — actual reported after run)
+[ocr] token budget: 5.0M (dispatch stops once exceeded)
+[ocr] Skipping plan phase for group "tests/run_core.sh" (1 file(s), max 3 lines, total 3 lines)
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/backfill-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=meta-seed-test
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=run_core
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read file_path=scripts/selfcheck.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=CHANGELOG.md start_line=1 end_line=40
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/backfill_tdx.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=.gitignore
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=REPO_ROOT
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read file_path=scripts/load.py start_line=1 end_line=160
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=negative-test file_patterns=[*.md]
+[ocr]   ✔ code_search (3ms)
+[ocr] Round 1/2 added no new findings for group "tests/run_core.sh"; stopping early
+[ocr] Plan completed for group "scripts/backfill_tdx.py,tests/backfill-test.py"
+[ocr]   ▶ code_search search_text=def repo_root file_patterns=[scripts/load.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=meta_symbol file_patterns=[scripts/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=scripts/seed_meta.py start_line=380 end_line=500
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/load.py start_line=1 end_line=110
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search use_perl_regexp=true
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ file_read file_path=scripts/backfill_tdx.py start_line=100 end_line=300
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=is_stock\( use_perl_regexp=true
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ code_search search_text=STOCK_PREFIX
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=\| None file_patterns=[scripts/] use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=python3|python -m|python3 - file_patterns=[tests/run_core.sh] use_perl_regexp=true
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=scripts/backfill_tdx.py start_line=300 end_line=380
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/backfill_tdx.py start_line=40 end_line=100
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=stock_basic file_patterns=[scripts/seed_meta.py]
+[ocr]   ✔ code_search (3ms)
+[ocr] Plan completed for group "scripts/seed_meta.py,tests/meta-seed-test.py"
+[ocr]   ▶ file_read file_path=scripts/seed_meta.py start_line=150 end_line=230
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read start_line=440 end_line=530 file_path=scripts/seed_meta.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search file_patterns=[scripts/migrate.py] search_text=meta_symbol
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_find query_name=migrate
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search search_text=CREATE TABLE.*meta_symbol|meta_symbol use_perl_regexp=true file_patterns=[scripts/migrate* migrations/ sql/ *.sql]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=migrations/0002_derived.sql start_line=30 end_line=70
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=backfill_tdx
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=fetch_calendar file_patterns=[scripts/ tests/]
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read file_path=tests/meta-seed-test.py start_line=270 end_line=400
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/seed_meta.py start_line=300 end_line=440
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search file_patterns=[tests/meta-seed-test.py] use_perl_regexp=true search_text=st-file|格式须为|缺列
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ code_search file_patterns=[tests/meta-seed-test.py] search_text=^import |^from  use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=tests/meta-seed-test.py start_line=1 end_line=80
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/meta-seed-test.py start_line=85 end_line=180
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/seed_meta.py start_line=230 end_line=300
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/migrate.py start_line=1 end_line=120
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read_diff path_array=[tests/run_core.sh]
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ code_search file_patterns=[tests/] search_text=board 分布|SKIP trade_calendar|本地已覆盖 use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search file_patterns=[scripts/] search_text=import seed_meta|from seed_meta|seed_meta\. use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=scripts/seed_meta.py start_line=80 end_line=150
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read start_line=40 end_line=80 file_path=scripts/seed_meta.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/seed_meta.py start_line=240 end_line=300
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/backfill_tdx.py start_line=1 end_line=40
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search patterns= file_patterns=[tests/ scripts/]
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=OK trade_calendar
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=run_core file_patterns=[tests/run_core.sh]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read start_line=1 end_line=80 file_path=scripts/seed_meta.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=REPO_ROOT
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ file_read file_path=tests/meta-seed-test.py start_line=170 end_line=200
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/meta-seed-test.py start_line=180 end_line=250
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=OK seed_meta
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search file_patterns=[scripts/seed_meta.py] search_text=sys.exit
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ code_search file_patterns=[tests/meta-seed-test.py] search_text=shutil
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=run_py_migrate file_patterns=[tests/meta-seed-test.py]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ file_read file_path=scripts/backfill_tdx.py start_line=1 end_line=140
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=def repo_root
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ file_read file_path=scripts/load.py start_line=25 end_line=80
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/backfill_tdx.py start_line=140 end_line=380
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/seed_meta.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=meta_symbol file_patterns=[scripts/migrate.py]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ code_search search_text=CREATE TABLE IF NOT EXISTS meta_symbol
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read_diff path_array=[scripts/seed_meta.py tests/run_core.sh]
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ file_read file_path=migrations/0002_derived.sql start_line=20 end_line=70
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=is_stock
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read end_line=330 file_path=scripts/seed_meta.py start_line=120
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read start_line=330 end_line=530 file_path=scripts/seed_meta.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=backfill_tdx|STOCK_PREFIX
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=substr\(code
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=backfill_tdx|STOCK_PREFIX|is_stock use_perl_regexp=true
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ file_read end_line=180 file_path=tests/meta-seed-test.py start_line=1
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read start_line=180 end_line=400 file_path=tests/meta-seed-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=120 file_path=scripts/seed_meta.py start_line=1
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=501 file_path=tests/meta-seed-test.py start_line=400
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=600/601/603|899050 use_perl_regexp=true
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=920\|4\*|8\*/920|9 2 0 use_perl_regexp=true
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=st-file
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ code_search search_text=st_file|st-file file_patterns=[*.sh scripts/ tests/] use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=前缀 file_patterns=[docs/ *.md]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=add_argument file_patterns=[scripts/migrate.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read start_line=30 end_line=120 file_path=scripts/migrate.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=seed_meta
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ code_search search_text=INTO meta_symbol|meta_symbol( use_perl_regexp=true
+[ocr]   ✘ code_search failed: git grep failed: exit status 128: fatal: -e option, 'INTO meta_symbol|meta_symbol(': missing closing parenthesis; fix the regular expression (e.g. use \( for a literal opening parenthesis), or set use_perl_regexp=false to search for the entire text literally
+[ocr]   ▶ code_search search_text=meta_symbol file_patterns=[*.sql scripts/*.py tests/*.py]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read start_line=385 end_line=470 file_path=scripts/seed_meta.py side=old
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=backfill file_patterns=[docs/ README* *.md tests/]
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read_diff path_array=[scripts/backfill_tdx.py tests/run_core.sh]
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ file_read file_path=scripts/load.py start_line=1 end_line=25
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ code_search search_text=OK seed_meta
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ code_search search_text=cal_fail|sym_fail|n_cal_written|n_sym_written use_perl_regexp=true
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] Results written to ocr-report.json
+▸ 豁免名单取自 origin/main（PR 改不动它）
+────────────────────────────────────────────────────────
+status=complete  files_reviewed=5  comments=6
+severity: low=5, medium=1
+tokens=2219313  elapsed=5m10s
+
+✓ 通过：5 个文件审过，critical,high 级别 0 条。
+  注意口径：这只说明「ocr 没报严重问题」，不等于代码合格——
+  官方承认其大 PR 召回低于通用 agent，是拿召回换精度。
+verdict=pass
+coverage=5
+blocked=0
+────────────────────────────────────────────────────────
+门禁结论：exit 0
