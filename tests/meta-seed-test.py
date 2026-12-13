@@ -76,6 +76,8 @@ class MockTS(BaseHTTPRequestHandler):
                 ("2026-01-04", 0), ("2026-01-05", 1)]
     cal_szse_diff = False
     cal_szse_40203 = False
+    cal_sse_40203 = False           # SSE trade_cal 限频（#48 反向：日历失败、品种成功）
+    cal_sse_missing_cols = False    # SSE code=0 但缺 cal_date/is_open（S4 复现点）
     cal_szse_missing_cols = False   # SZSE code=0 但 fields 缺 cal_date/is_open
     basic_unknown = False
     basic_40203 = False             # stock_basic 日额度耗尽（#48：日历成功、品种失败）
@@ -88,7 +90,18 @@ class MockTS(BaseHTTPRequestHandler):
         api = body.get("api_name")
         if api == "trade_cal":
             ex = (body.get("params") or {}).get("exchange")
-            if ex == "SZSE" and self.cal_szse_missing_cols:
+            if ex == "SSE" and self.cal_sse_40203:
+                raw = json.dumps({"code": 40203, "msg": "限频(1次/小时)"}).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+                return
+            if ex == "SSE" and self.cal_sse_missing_cols:
+                # S4 复现点：code=0 但缺 cal_date/is_open（畸形成功响应）
+                data = {"fields": ["exchange", "pretrade_date"], "items": []}
+            elif ex == "SZSE" and self.cal_szse_missing_cols:
                 # 畸形成功响应：code=0 但缺关键列（#43 门禁真 high 场景）
                 data = {"fields": ["exchange", "pretrade_date"], "items": []}
             elif ex == "SZSE" and self.cal_szse_40203:
@@ -296,6 +309,48 @@ def main():
         check("OK trade_calendar" in out and "+5" in out,
               "日志明确「trade_calendar 已写 5 行」且单独报出")
         MockTS.basic_40203 = False
+
+        print("== 5e trade_cal 失败(SSE 40203) + stock_basic 成功 → 品种保留、日历0、非0 ==")
+        import sqlite3 as _sq
+        _c = _sq.connect(os.path.join(root, "data", "market.db"))
+        _c.execute("DELETE FROM trade_calendar")
+        _c.commit(); _c.close()
+        MockTS.cal_sse_40203 = True
+        rc, out = run_seed(["--start", CAL_START, "--end", CAL_END, "--force"],
+                           env, root)
+        check(rc != 0 and "FAIL trade_calendar" in out and "限频" in out,
+              "trade_cal(SSE) 40203 → 日历源失败、退出码非 0")
+        check(db_query(root, "SELECT COUNT(*) FROM trade_calendar")[0][0] == 0,
+              "日历失败时 trade_calendar 0 行（不伪造）")
+        check(db_query(root, "SELECT COUNT(*) FROM meta_symbol")[0][0] == 5,
+              "日历失败时品种保留（5 行，独立事务已落库）")
+        check("OK meta_symbol" in out and "+5" in out,
+              "日志明确「meta_symbol 已写 5 行」且单独报出")
+        MockTS.cal_sse_40203 = False
+        rc, out = run_seed(["--start", CAL_START, "--end", CAL_END, "--force"],
+                           env, root)
+        check(rc == 0 and db_query(root, "SELECT COUNT(*) FROM trade_calendar")[0][0] == 5,
+              "5e 恢复：日历重新入库 rc=0（5 行）")
+
+
+        print("== 5f SSE trade_cal 缺列(code=0) + stock_basic 成功 → data 级失败、品种保留 ==")
+        _c = _sq.connect(os.path.join(root, "data", "market.db"))
+        _c.execute("DELETE FROM trade_calendar")
+        _c.commit(); _c.close()
+        MockTS.cal_sse_missing_cols = True
+        rc, out = run_seed(["--start", CAL_START, "--end", CAL_END, "--force"],
+                           env, root)
+        check(rc == 1 and "FAIL trade_calendar" in out and "列缺失" in out,
+              "SSE 缺列 → 日历源 data 级失败、exit 1（S4：非 env 2、不跳过品种源）")
+        check(db_query(root, "SELECT COUNT(*) FROM trade_calendar")[0][0] == 0,
+              "SSE 缺列时日历 0 行")
+        check(db_query(root, "SELECT COUNT(*) FROM meta_symbol")[0][0] == 5,
+              "SSE 缺列时品种照常落库（5 行）")
+        MockTS.cal_sse_missing_cols = False
+        rc, out = run_seed(["--start", CAL_START, "--end", CAL_END, "--force"],
+                           env, root)
+        check(rc == 0 and db_query(root, "SELECT COUNT(*) FROM trade_calendar")[0][0] == 5,
+              "5f 恢复：日历重新入库 rc=0（5 行）")
 
 
         print("== 6 缺令牌 → exit 2 ==")

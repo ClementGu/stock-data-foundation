@@ -189,9 +189,11 @@ def fetch_calendar(token, start, end):
         ci_cal = cols.index("cal_date")
         ci_open = cols.index("is_open")
     except ValueError:
-        print(f"环境不足：trade_cal 返回列缺失（fields={cols}，需 cal_date/is_open）"
-              f" → exit 2（源字段畸形）")
-        sys.exit(2)
+        # S4（#48 复核打回）：源字段畸形属 data 级，不是 env 级；不得 sys.exit(2)
+        # 跳过品种源——记本日历源失败，返回 None 交给 main 统一汇总并继续拉品种。
+        print(f"FAIL trade_cal(SSE) 返回列缺失（fields={cols}，需 cal_date/is_open）"
+              f" → 数据异常，日历源记为失败，继续拉品种源")
+        return None
     rows = {}
     for it in (data.get("items") or []):
         d = ymd2iso(str(it[ci_cal]))
@@ -402,7 +404,7 @@ def main():
             print(f"环境不足：{e}")
             cal_fail = (2, str(e))
         if cal_fail is None and cal is None:
-            cal_fail = (1, "SSE/SZSE 日历不一致或后端失败")
+            cal_fail = (1, "trade_cal 拉取失败（见上方 FAIL/WARN）")
 
     # 1.5) 日历独立事务落库（拉取成功即落库，不等品种源）
     if cal is not None and cal_fail is None:

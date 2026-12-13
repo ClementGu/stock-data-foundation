@@ -63,6 +63,8 @@ def make_zip(path, files):
 
 def run(zip_path, db_path, *extra, env=None):
     e = dict(os.environ)
+    # 默认把锁隔离到 db 同目录（写模式持 locks/market.lock），不碰仓库 locks/
+    e.setdefault("REPO_ROOT", os.path.dirname(os.path.abspath(db_path)))
     if env:
         e.update(env)
     p = subprocess.run([sys.executable, SCRIPT, "--zip", zip_path, "--db", db_path, *extra],
@@ -125,7 +127,20 @@ except Exception as e:  # noqa: BLE001
     ok3, detail = False, f"{type(e).__name__}: {e}"
 chk("3 is_stock 空串/短码/指数/正股判定正确且不抛异常", ok3, detail)
 
-for d in (d1, d2):
+# ── 场景 4：ROOT_DIR 走 REPO_ROOT 契约（锁路径跟随 env）──
+d4, db4 = new_db()
+seed_prefixes(db4, [("sh", "600000")])
+zip4 = os.path.join(d4, "h.zip")
+make_zip(zip4, {"sh/lday/sh600000.day": rec()})
+fake_root = os.path.join(d4, "fake-root")
+rc, out = run(zip4, db4, env={"REPO_ROOT": fake_root})
+lock_fake = os.path.exists(os.path.join(fake_root, "locks", "market.lock"))
+lock_default = os.path.exists(os.path.join(d4, "locks", "market.lock"))
+chk("4 REPO_ROOT 使锁路径跟随（fake-root 有锁、默认目录无锁）",
+    rc == 0 and lock_fake and not lock_default,
+    f"rc={rc} fake锁={lock_fake} 默认锁={lock_default}")
+
+for d in (d1, d2, d4):
     shutil.rmtree(d, ignore_errors=True)
 
 print("\nRESULT:", "ALL PASS" if ok else "HAS FAIL")
