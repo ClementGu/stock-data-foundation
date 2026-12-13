@@ -355,6 +355,8 @@ def main():
               "st-file 缺失时品种独立落库（5 行，不丢）")
         check(db_query(root5g, "SELECT COUNT(*) FROM trade_calendar")[0][0] == 5,
               "st-file 缺失时日历照常落库（5 行）")
+        check("OK meta_symbol" in out and "OK trade_calendar" in out,
+              "st-file 缺失时双源 OK 日志同现（meta_symbol + trade_calendar）")
         shutil.rmtree(root5g, ignore_errors=True)
 
 
