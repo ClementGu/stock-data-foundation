@@ -160,7 +160,22 @@ make_zip(zip6, {"sh/lday/sh600000.day": rec()})
 rc, out = run(zip6, db6)
 chk("6 meta_symbol 缺表 → exit 2", rc == 2 and "meta_symbol" in out, f"rc={rc}")
 
-for d in (d1, d2, d4, d5, d6):
+# ── 场景 7：只灌 bj 前缀 + zip 含 sh/sz/bj → sh/sz 缺前缀 → exit 2 且 0 行入库 ──
+d7, db7 = new_db()
+seed_prefixes(db7, [("bj", "920009")])  # 只灌 bj，sh/sz 无前缀白名单
+zip7 = os.path.join(d7, "h.zip")
+make_zip(zip7, {
+    "sh/lday/sh600000.day": rec(),
+    "sh/lday/sh688981.day": rec(),
+    "sz/lday/sz000001.day": rec(),
+    "bj/lday/bj920009.day": rec(),
+})
+rc, out = run(zip7, db7)
+n7 = sqlite3.connect(db7).execute("SELECT COUNT(*) FROM daily_kline").fetchone()[0]
+chk("7 缺 sh/sz 前缀 → exit 2 且 0 行入库（不靠 bj 有 bar 报成功）",
+    rc == 2 and n7 == 0 and "sh" in out and "sz" in out, f"rc={rc} 入库={n7}")
+
+for d in (d1, d2, d4, d5, d6, d7):
     shutil.rmtree(d, ignore_errors=True)
 
 print("\nRESULT:", "ALL PASS" if ok else "HAS FAIL")
