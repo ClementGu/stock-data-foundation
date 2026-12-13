@@ -76,8 +76,11 @@ class MockTS(BaseHTTPRequestHandler):
                 ("2026-01-04", 0), ("2026-01-05", 1)]
     cal_szse_diff = False
     cal_szse_40203 = False
+    cal_sse_40203 = False           # SSE trade_cal 限频（#48 反向：日历失败、品种成功）
+    cal_sse_missing_cols = False    # SSE code=0 但缺 cal_date/is_open（S4 复现点）
     cal_szse_missing_cols = False   # SZSE code=0 但 fields 缺 cal_date/is_open
     basic_unknown = False
+    basic_40203 = False             # stock_basic 日额度耗尽（#48：日历成功、品种失败）
     # tx 索引日线 bar 日期（--cal-from-index 用；默认与 TuShare 交易日一致）
     tx_days = ("2026-01-02", "2026-01-05")
     tx_wide_bars = False    # True：按 count 返回等量 bar，模拟 800 根上限截断（§9d）
@@ -87,7 +90,18 @@ class MockTS(BaseHTTPRequestHandler):
         api = body.get("api_name")
         if api == "trade_cal":
             ex = (body.get("params") or {}).get("exchange")
-            if ex == "SZSE" and self.cal_szse_missing_cols:
+            if ex == "SSE" and self.cal_sse_40203:
+                raw = json.dumps({"code": 40203, "msg": "限频(1次/小时)"}).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+                return
+            if ex == "SSE" and self.cal_sse_missing_cols:
+                # S4 复现点：code=0 但缺 cal_date/is_open（畸形成功响应）
+                data = {"fields": ["exchange", "pretrade_date"], "items": []}
+            elif ex == "SZSE" and self.cal_szse_missing_cols:
                 # 畸形成功响应：code=0 但缺关键列（#43 门禁真 high 场景）
                 data = {"fields": ["exchange", "pretrade_date"], "items": []}
             elif ex == "SZSE" and self.cal_szse_40203:
@@ -106,6 +120,14 @@ class MockTS(BaseHTTPRequestHandler):
                 data = {"fields": ["exchange", "cal_date", "is_open", "pretrade_date"],
                         "items": items}
         elif api == "stock_basic":
+            if self.basic_40203:
+                raw = json.dumps({"code": 40203, "msg": "日额度耗尽"}).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+                return
             data = {"fields": ["ts_code", "symbol", "name", "area", "industry",
                                "market", "list_date"],
                     "items": basic_items(self.basic_unknown)}
@@ -275,6 +297,67 @@ def main():
         check(db_query(root, "SELECT COUNT(*) FROM trade_calendar")[0][0] == 5,
               "SZSE 缺列时 SSE 日历照常入库（5 日）")
         MockTS.cal_szse_missing_cols = False
+
+        print("== 5d stock_basic 失败(40203) + trade_cal 成功 → 日历已落库且 exit 非 0 ==")
+        MockTS.basic_40203 = True
+        rc, out = run_seed(["--start", CAL_START, "--end", CAL_END, "--force"],
+                           env, root)
+        check(rc != 0 and "FAIL meta_symbol" in out and "40203" in out,
+              "stock_basic 40203 → 品种源失败、退出码非 0（部分成功不伪装 0）")
+        check(db_query(root, "SELECT COUNT(*) FROM trade_calendar")[0][0] == 5,
+              "品种失败时日历不丢（仍 5 行，独立事务已落库）")
+        check("OK trade_calendar" in out and "+5" in out,
+              "日志明确「trade_calendar 已写 5 行」且单独报出")
+        MockTS.basic_40203 = False
+
+        print("== 5e trade_cal 失败(SSE 40203) + stock_basic 成功 → 品种落库、日历0、非0 ==")
+        import shutil
+        root5e = tempfile.mkdtemp(prefix="meta-seed-5e-")
+        run_py_migrate(root5e)
+        MockTS.cal_sse_40203 = True
+        rc, out = run_seed(["--start", CAL_START, "--end", CAL_END], env, root5e)
+        check(rc == 1 and "FAIL trade_calendar" in out and "限频" in out,
+              "trade_cal(SSE) 40203 → 日历源失败、退出码非 0")
+        check(db_query(root5e, "SELECT COUNT(*) FROM trade_calendar")[0][0] == 0,
+              "日历失败时 trade_calendar 0 行（不伪造）")
+        check(db_query(root5e, "SELECT COUNT(*) FROM meta_symbol")[0][0] == 5,
+              "日历失败时品种独立落库（5 行，不因日历源失败而丢）")
+        check("OK meta_symbol" in out and "+5" in out,
+              "日志明确「meta_symbol 已写 5 行」且单独报出")
+        MockTS.cal_sse_40203 = False
+        shutil.rmtree(root5e, ignore_errors=True)
+
+        print("== 5f SSE trade_cal 缺列(code=0) + stock_basic 成功 → data 级失败、品种落库 ==")
+        root5f = tempfile.mkdtemp(prefix="meta-seed-5f-")
+        run_py_migrate(root5f)
+        MockTS.cal_sse_missing_cols = True
+        rc, out = run_seed(["--start", CAL_START, "--end", CAL_END], env, root5f)
+        check(rc == 1 and "FAIL trade_calendar" in out and "列缺失" in out,
+              "SSE 缺列 → 日历源 data 级失败、exit 1（S4：非 env 2、不跳过品种源）")
+        check(db_query(root5f, "SELECT COUNT(*) FROM trade_calendar")[0][0] == 0,
+              "SSE 缺列时日历 0 行")
+        check(db_query(root5f, "SELECT COUNT(*) FROM meta_symbol")[0][0] == 5,
+              "SSE 缺列时品种照常落库（5 行）")
+        check("OK meta_symbol" in out and "+5" in out,
+              "SSE 缺列时日志明确「meta_symbol 已写 5 行」")
+        MockTS.cal_sse_missing_cols = False
+        shutil.rmtree(root5f, ignore_errors=True)
+
+        print("== 5g --st-file 不存在 + 两源成功 → 只告警跳过覆盖、品种照常落库 ==")
+        root5g = tempfile.mkdtemp(prefix="meta-seed-5g-")
+        run_py_migrate(root5g)
+        rc, out = run_seed(["--start", CAL_START, "--end", CAL_END,
+                            "--st-file", os.path.join(root5g, "no-such.txt")],
+                           env, root5g)
+        check(rc == 0 and "WARN" in out and "跳过人工 is_st 覆盖" in out,
+              "st-file 不存在 → 告警跳过覆盖、不阻断（S5）")
+        check(db_query(root5g, "SELECT COUNT(*) FROM meta_symbol")[0][0] == 5,
+              "st-file 缺失时品种独立落库（5 行，不丢）")
+        check(db_query(root5g, "SELECT COUNT(*) FROM trade_calendar")[0][0] == 5,
+              "st-file 缺失时日历照常落库（5 行）")
+        check("OK meta_symbol" in out and "OK trade_calendar" in out,
+              "st-file 缺失时双源 OK 日志同现（meta_symbol + trade_calendar）")
+        shutil.rmtree(root5g, ignore_errors=True)
 
 
         print("== 6 缺令牌 → exit 2 ==")

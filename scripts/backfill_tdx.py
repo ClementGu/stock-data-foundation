@@ -48,9 +48,9 @@ import zipfile
 from decimal import ROUND_HALF_UP, Decimal
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from load import MarketLock, now_rfc3339  # noqa: E402  （锁与时间戳复用 load.py，避免复制漂移）
+from load import MarketLock, now_rfc3339, repo_root  # noqa: E402  （锁/时间戳/仓库根复用 load.py）
 
-ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT_DIR = repo_root()
 
 TDX_RECORD = struct.Struct("<IIIIIfII")
 BATCH = 100000
@@ -58,22 +58,35 @@ MAX_FILE_BYTES = 64 * 1024 * 1024  # 单个 .day 上限，防异常大文件吃�
 # 成交额上限（元）：×100 成「分」后仍须小于 SQLite INTEGER 上限 9.22e18
 AMOUNT_MAX = 9.2e16
 
-# 正股代码白名单（按市场）
-STOCK_PREFIX = {
-    "sh": ("600", "601", "603", "605", "688", "689"),
-    "sz": ("000", "001", "002", "003", "300", "301"),
-}
+
+def load_stock_prefixes(conn) -> dict[str, set[str]] | None:
+    """白名单两位前缀，运行时从 meta_symbol 取 DISTINCT——绝不硬编码。
+
+    返回 {market: {两位前缀}}；meta_symbol 缺表或零行 → None（调用方 exit 2）。
+    用两位前缀：bj 89/82 是指数段，一位前缀 4/8 会误放行 899050 等指数。
+    """
+    has = conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='meta_symbol'"
+    ).fetchone()
+    if not has:
+        return None
+    rows = conn.execute(
+        "SELECT DISTINCT market, substr(code, 1, 2) FROM meta_symbol"
+    ).fetchall()
+    if not rows:
+        return None
+    prefixes: dict[str, set[str]] = {}
+    for market, p in rows:
+        if p and len(p) == 2:
+            prefixes.setdefault(market, set()).add(p)
+    return prefixes or None
 
 
-def is_stock(market: str, code: str) -> bool:
-    """是否正股。bj 用首字符判定 + 920 段。空串/非 6 位数字一律 False。"""
+def is_stock(market: str, code: str, prefixes: dict[str, set[str]]) -> bool:
+    """是否正股：code[:2] 必须落在 meta_symbol 该市场的 DISTINCT 两位前缀集合里。"""
     if len(code) != 6 or not code.isdigit():
         return False
-    if market in STOCK_PREFIX:
-        return code[:3] in STOCK_PREFIX[market]
-    if market == "bj":
-        return code[0] in ("4", "8") or code[:3] == "920"
-    return False
+    return code[:2] in prefixes.get(market, set())
 
 
 def ymd_to_text(ymd: int) -> str:
@@ -162,6 +175,14 @@ def _run(args, start, end, as_of) -> int:
         print("环境不足：daily_kline 表不存在（迁移未应用）", file=sys.stderr)
         return 2
 
+    # 正股白名单必须运行时从 meta_symbol 取，取不到/空 → exit 2，不得退化为全放行
+    stock_prefixes = load_stock_prefixes(conn)
+    if stock_prefixes is None:
+        conn.close()
+        print("环境不足：meta_symbol 无数据（白名单两位前缀须从 meta_symbol 取），"
+              "先跑 seed_meta", file=sys.stderr)
+        return 2
+
     ingested_at = now_rfc3339()
 
     sql = (
@@ -175,8 +196,10 @@ def _run(args, start, end, as_of) -> int:
     )
 
     n_files_total = n_files_kept = n_planned = n_zero = n_bad = 0
+    n_rejected = 0  # 被 is_stock 白名单拒收的文件数（per-market 见 rejected_market）
     inserted = 0  # ON CONFLICT DO NOTHING 后真实新增行数（conn.total_changes 差值）
     per_market: dict[str, int] = {}
+    rejected_market: dict[str, int] = {}
     min_d: dict[str, str] = {}
     max_d: dict[str, str] = {}
     codes: set[tuple[str, str]] = set()
@@ -202,10 +225,28 @@ def _run(args, start, end, as_of) -> int:
         conn.commit()
         return True
 
+    # S6：先扫一遍包内出现的 market，逐个校验 meta_symbol 有非空两位前缀白名单；
+    # 缺失则该市场全部文件会被 is_stock 拒绝，必须 fail（不得靠其它市场有 bar 报成功）。
+    markets_seen: set[str] = set()
+    with zipfile.ZipFile(args.zip) as zf_scan:
+        for market, _code, _member in iter_day_files(zf_scan):
+            markets_seen.add(market)
+    missing_markets = sorted(m for m in markets_seen if not stock_prefixes.get(m))
+    if missing_markets:
+        conn.close()
+        print(
+            f"环境不足：包内出现 {missing_markets} 市场，但 meta_symbol 无对应两位前缀白名单；"
+            f"这些市场的文件会被全部拒绝（先补 seed_meta 或检查包内容）",
+            file=sys.stderr,
+        )
+        return 2
+
     with zipfile.ZipFile(args.zip) as zf:
         for market, code, member in iter_day_files(zf):
             n_files_total += 1
-            if not is_stock(market, code):
+            if not is_stock(market, code, stock_prefixes):
+                n_rejected += 1
+                rejected_market[market] = rejected_market.get(market, 0) + 1
                 continue
             # 体积预检用 ZipInfo（不解压），被拒文件不计入「命中正股文件数」
             info = zf.getinfo(member)
@@ -303,12 +344,15 @@ def _run(args, start, end, as_of) -> int:
     print("=" * 66)
     print(f"压缩包文件总数        : {n_files_total:,}")
     print(f"命中正股文件数        : {n_files_kept:,}")
+    print(f"白名单拒收文件数      : {n_rejected:,}")
     print(f"涉及品种数            : {len(codes):,}")
     for m in sorted(per_market):
         print(
             f"  {m}: {per_market[m]:,} 个正股文件 | 日期 "
             f"{min_d.get(m) or '-'} ~ {max_d.get(m) or '-'}"
         )
+    for m in sorted(rejected_market):
+        print(f"  {m}: 白名单拒收 {rejected_market[m]:,} 个文件")
     print(f"命中有效 bar          : {n_planned:,}（{'dry-run 未写库' if args.dry_run else '含幂等重放，未去重'}）")
     print(f"停牌占位(OHLC=0)跳过  : {n_zero:,}")
     print(f"契约拒收(OHLC矛盾等)  : {n_bad:,}")
