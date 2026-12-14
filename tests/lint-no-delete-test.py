@@ -204,6 +204,13 @@ sql_case("M9 词边界外 daily_kline_ext → rc=0",
 sql_case("M10 正常 symbol_registry 有 basis → rc=0",
          "DELETE FROM symbol_registry WHERE code='x';\n", 0, (),
          [{"path": "migrations/c.sql", "table": "symbol_registry", "basis": "矩阵正常清理"}])
+# openclaw 11:01 追加：schema 前缀 + 引号表名组合（三种引号形态）
+sql_case("M11 schema+双引号 main.\"daily_kline\" → rc=1 行1",
+         "DELETE FROM main.\"daily_kline\" WHERE 1=0;\n", 1, (1,))
+sql_case("M12 schema+反引号 main.`daily_kline` → rc=1 行1",
+         "DELETE FROM main.`daily_kline` WHERE 1=0;\n", 1, (1,))
+sql_case("M13 schema+方括号 main.[daily_kline] → rc=1 行1",
+         "DELETE FROM main.[daily_kline] WHERE 1=0;\n", 1, (1,))
 
 shutil.rmtree(d, ignore_errors=True)
 

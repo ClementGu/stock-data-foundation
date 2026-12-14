@@ -20,9 +20,10 @@
 `.sql` 文件命中判据（纯文本扫描，见 _strip_sql_comments / scan_sql）：
   · 命中：DELETE + FROM + [可选 schema. 前缀] + [可选 " / ` / [ 表名引号] +
     daily_kline|symbol_registry（词边界，故 daily_kline_ext 不命中）；跨行 DELETE/FROM 也命中；
+    schema 前缀与引号表名可组合：main."daily_kline"、main.`daily_kline`、main.[daily_kline] 均命中；
   · 放行：`--` 行注释、`/* */` 块注释；`'...'`/`"..."`/`...` 字符串字面量（其内部
-    既不识别注释、也不参与 DELETE 匹配——纯文案非 SQL 载体）；唯独紧跟 FROM 的引号
-    按「引号表名」处理（如 `"daily_kline"`），参与命中。
+    既不识别注释、也不参与 DELETE 匹配——纯文案非 SQL 载体）；唯独紧跟 FROM 或
+    schema. 之后的引号按「引号表名」处理（如 "daily_kline"），参与命中。
 
 扫描范围：scripts/ 与 migrations/（生产代码本体）。tests/ 不扫：其中的 DELETE 是对
 临时库/副本的破坏性演练（恢复演练、只读负例），非生产数据删除，不适用禁删红线。
@@ -172,8 +173,24 @@ def scan_file(source, rel):
 
 
 def _is_table_quote(source, i):
-    """判断 source[i] 的引号是否是表名引用（前面最近的非空白单词是 FROM）。"""
+    """判断 source[i] 的引号是否是表名引用。
+
+    支持两种形态：DELETE FROM "daily_kline"（引号紧跟 FROM）、
+    DELETE FROM main."daily_kline"（schema. 后接引号表名）。
+    回溯规则：跳过空白 → 若前一字符是 '.' 则再跳过 schema 标识符与空白 →
+    最近一个单词须是 FROM。
+    """
     j = i
+    while j > 0 and source[j - 1] in " \t\r\n":
+        j -= 1
+    if j > 0 and source[j - 1] == ".":
+        j -= 1  # 跳过点
+        while j > 0 and source[j - 1] in " \t\r\n":
+            j -= 1
+        k = j
+        while k > 0 and (source[k - 1].isalnum() or source[k - 1] == "_"):
+            k -= 1
+        j = k
     while j > 0 and source[j - 1] in " \t\r\n":
         j -= 1
     k = j
