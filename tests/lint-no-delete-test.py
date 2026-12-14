@@ -1,17 +1,19 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""禁删红线 lint 回归（#49 v6 §2.3 + P0-3）。
+"""禁删红线 lint 回归（#49 v6 §2.3 + P0-3，tokenize 词法版）。
 
 覆盖：
   L1 无依据 DELETE FROM daily_kline → 违规
   L2 无依据 DELETE FROM symbol_registry → 违规
   L3 注释/docstring 的 DELETE 文案 → 放行
   L4 词边界外（daily_kline_ext）→ 放行
-  L5 非 SQL 文案（日志「daily_kline 已更新」）→ 放行
-  L6 有依据的 DELETE FROM symbol_registry（delete-basis.json 登记）→ 放行
+  L5 非 SQL 文案（日志）→ 放行
+  L6 有依据的 DELETE FROM symbol_registry（delete-basis.json）→ 放行
   L7 非目标表 DELETE（factor）→ 放行
-  L8 跨行表名 DELETE FROM daily_\\nkline → 违规
-  L9 真实仓库跑 → exit 0
+  L8 闭合 \"\"\") 之后的 DELETE（openclaw 缺陷 1 复现）→ 违规
+  L9 跨行 DELETE/FROM（openclaw 缺陷 2 复现）→ 违规
+  L10 f-string 变量表名（openclaw 缺陷 3）→ WARN
+  L11 真实仓库跑 → exit 0
 退出码：0 全过；1 任一失败。
 """
 import json
@@ -64,28 +66,47 @@ def f():
     log('daily_kline 已更新')  # 非 SQL 文案
 ''')
 w("scripts/other.py", '''conn.execute("DELETE FROM factor WHERE market=?")\n''')
-w("scripts/evil3.py", '''conn.execute("DELETE FROM daily_
-kline")\n''')
+# openclaw 缺陷 1：闭合 \"\"\") 之后的真实 DELETE，不得被状态机吞掉
+w("scripts/close_quote.py", '''def k(conn):
+    conn.execute("""
+        SELECT 1
+    """)
+def later(conn):
+    conn.execute("DELETE FROM daily_kline WHERE 1=0")
+''')
+# openclaw 缺陷 2：DELETE 与 FROM 跨行，仍要抓
+w("scripts/multiline.py", '''conn.execute("""
+    DELETE
+    FROM daily_kline
+    WHERE date < '2000-01-01'
+""")
+''')
+# openclaw 缺陷 3：f-string 表名为变量，报 WARN 不静默放行
+w("scripts/fstring_var.py", '''conn.execute(f"DELETE FROM {t} WHERE code='x'")\n''')
 w("migrations/ok.sql", '''-- 无 DELETE 的迁移
 CREATE TABLE IF NOT EXISTS x(a TEXT);
 ''')
 
 rc, out = run_lint(d)
-chk("L1/L2/L8 无依据 DELETE 被抓（exit 1）", rc == 1, "rc=%d" % rc)
-for f, tbl in (("evil.py", "daily_kline"), ("evil2.py", "symbol_registry"), ("evil3.py", "daily_kline")):
-    chk("无依据 %s 命中 %s" % (f, tbl),
-        ("scripts/%s" % f) in out and tbl in out, out.replace("\n", " | ")[:220])
-chk("违规条数恰 3（evil/evil2/evil3）", out.count("✗") == 3, "n=%d" % out.count("✗"))
-chk("L6 有依据 clean.py 放行", "scripts/clean.py" not in out, out.replace("\n", " | ")[:220])
+chk("无依据/跨行/闭合引号后 DELETE 被抓（exit 1）", rc == 1, "rc=%d" % rc)
+for f, tbl in (("evil.py", "daily_kline"), ("evil2.py", "symbol_registry"),
+               ("close_quote.py", "daily_kline"), ("multiline.py", "daily_kline")):
+    chk("L1/L2/L8/L9 命中 %s %s" % (f, tbl),
+        ("scripts/%s" % f) in out and tbl in out, out.replace("\n", " | ")[:240])
+chk("L10 f-string 变量表名报 WARN", "f-string 表名为变量" in out and "fstring_var.py" in out,
+    out.replace("\n", " | ")[:240])
+chk("违规条数恰 4", out.count("✗") == 4, "n=%d" % out.count("✗"))
+chk("WARN 条数恰 1", out.count("⚠") == 1, "n=%d" % out.count("⚠"))
+chk("L6 有依据 clean.py 放行", "scripts/clean.py" not in out, out.replace("\n", " | ")[:240])
 chk("L3/L4/L5 comments.py 放行（注释/docstring/词边界/文案）",
-    "scripts/comments.py" not in out, out.replace("\n", " | ")[:220])
+    "scripts/comments.py" not in out, out.replace("\n", " | ")[:240])
 chk("L7 other.py 放行（DELETE FROM factor 非目标表）",
-    "scripts/other.py" not in out, out.replace("\n", " | ")[:220])
-chk("migrations/ok.sql 放行", "ok.sql" not in out, out.replace("\n", " | ")[:220])
+    "scripts/other.py" not in out, out.replace("\n", " | ")[:240])
+chk("migrations/ok.sql 放行", "ok.sql" not in out, out.replace("\n", " | ")[:240])
 
 # ── 真实仓库 ──
 rc2, out2 = run_lint(REPO)
-chk("L9 真实仓库禁删红线全过（exit 0）", rc2 == 0, "rc=%d %s" % (rc2, out2.replace("\n", " | ")[:220]))
+chk("L11 真实仓库禁删红线全过（exit 0）", rc2 == 0, "rc=%d %s" % (rc2, out2.replace("\n", " | ")[:240]))
 
 shutil.rmtree(d, ignore_errors=True)
 

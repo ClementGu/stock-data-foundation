@@ -1,14 +1,21 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""禁删红线 lint（#49 v6 §2.3 + P0-3）。
+"""禁删红线 lint（#49 v6 §2.3 + P0-3，tokenize 词法版）。
 
-规则：对 daily_kline / symbol_registry 的 DELETE（真实 SQL 表本体引用，按三类语义口径判）
-必须有「显式依据文件」delete-basis.json 登记（path + table 匹配），否则违规退出 1。
+规则：对 daily_kline / symbol_registry 的 DELETE（真实 SQL 表本体引用）必须有
+「显式依据文件」delete-basis.json 登记（path + table 匹配），否则违规退出 1。
 
-三类语义口径（判「这句话会不会真去删那张表」，不是「这串字在不在引号里」）：
-  · 不抓：注释（# / -- / // / /* */）、docstring（三引号）、词边界外（daily_kline_ext / symbol_registry_x）；
-  · 仍抓：字符串 / f-string 内的 SQL 表本体引用（DELETE + FROM + 表名，含跨行 daily_\\nkline）；
-  · 放行：不含 DELETE+FROM 语义的普通文案（如日志「daily_kline 已更新」）。
+实现：用标准库 `tokenize` 做词法分析（不手写三引号状态机）——
+  · COMMENT token（# 注释）天然排除；
+  · STRING token（含三引号）按字面量边界正确切分，相邻字符串常量拼接后判；
+  · FSTRING_* token 只取静态文本，`{expr}` 换成占位符（变量表名转 WARN）；
+  · docstring（模块/类/函数文档字符串）用 `ast` 定位后放行（v6 三类口径：文档不算真实 SQL）；
+  · SQL 判定用 `DELETE ... FROM <表>` 正则，`\\s+` 天然跨行（跨行 DELETE/FROM 也抓）。
+
+三类语义口径：
+  · 放行：注释、docstring、词边界外（daily_kline_ext）、非 SQL 文案（无 DELETE+FROM）；
+  · 抓：字符串 / f-string 内的 SQL 表本体引用（DELETE + FROM + daily_kline/symbol_registry）；
+  · WARN（需人工确认，不静默放行）：f-string 表名是变量（`{t}`），静态判不了。
 
 扫描范围：scripts/ 与 migrations/（生产代码本体）。tests/ 不扫：其中的 DELETE 是对
 临时库/副本的破坏性演练（恢复演练、只读负例），非生产数据删除，不适用禁删红线。
@@ -16,20 +23,23 @@
 用法：
   python3 scripts/lint_no_delete.py              # 扫仓库 scripts/+migrations/
   python3 scripts/lint_no_delete.py --root <repo>
-退出码：0 无违规；1 有违规（无依据的 DELETE）；2 环境不足。
+退出码：0 无违规无 WARN；1 有违规或有 WARN（需人工确认）；2 环境不足。
 """
 import argparse
+import ast
+import io
 import json
 import os
 import re
 import sys
+import tokenize
 
 TABLES = ("daily_kline", "symbol_registry")
-RE_DELETE = re.compile(r"\bDELETE\b", re.IGNORECASE)
-RE_FROM = re.compile(r"\bFROM\b", re.IGNORECASE)
-RE_TABLE = re.compile(r"\b(daily_kline|symbol_registry)\b")
-# 跨行表名形态：daily_ 行尾 + kline 行首（或 symbol_ / registry）
-RE_TABLE_MULTI = re.compile(r"(daily_|symbol_)\s*\n\s*(kline|registry)\b")
+# f-string 里 {expr} 表名占位符（静态判不了，转 WARN）
+_VAR = "__VAR__"
+RE_DELETE_TABLE = re.compile(
+    r"\bDELETE\s+FROM\s+[\"'`]?\s*(daily_kline|symbol_registry|%s)\b" % _VAR,
+    re.IGNORECASE)
 
 SCAN_SUBDIRS = ("scripts", "migrations")
 
@@ -38,58 +48,125 @@ def repo_root():
     return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
-def _strip_inline_comment(line):
-    """剥离行尾 # 注释（不处理字符串内 #，验收样本足够）。"""
-    idx = line.find("#")
-    return line[:idx] if idx >= 0 else line
+def _decode_plain(literal):
+    """解码普通字符串字面量（非 f-string）；bytes 统一转 str。"""
+    try:
+        val = ast.literal_eval(literal)
+        if isinstance(val, bytes):
+            return val.decode("utf-8", errors="replace")
+        return val
+    except Exception:
+        return literal
 
 
-def scan_file(text, rel):
-    """返回该文件命中 (table, lineno, snippet) 列表——真实 SQL 表本体引用的 DELETE。"""
-    hits = []
-    lines = text.splitlines()
-    in_block = False   # /* */ 块注释
-    in_doc = False     # 三引号 docstring
-    for i, raw in enumerate(lines, 1):
-        s = raw.strip()
-        if in_block:
-            if "*/" in s:
-                in_block = False
-            continue
-        if s.startswith("/*"):
-            in_block = "*/" not in s
-            continue
-        if in_doc:
-            if '"""' in s or "'''" in s:
-                in_doc = False
-            continue
-        if s.startswith('"""') or s.startswith("'''") or \
-           s.startswith('r"""') or s.startswith("r'''"):
-            if s.count('"""') >= 2 or s.count("'''") >= 2:
-                continue
-            in_doc = True
-            continue
-        if s.startswith("#") or s.startswith("--") or s.startswith("//"):
-            continue
-        code = _strip_inline_comment(raw)
-        if not (RE_DELETE.search(code) and RE_FROM.search(code)):
-            continue
-        m = RE_TABLE.search(code)
-        if m:
-            hits.append((m.group(1), i, raw.strip()[:80]))
+def _docstring_linenos(source):
+    """返回 docstring 的起始行号集合（模块/类/函数的文档字符串）。"""
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return set()
+    out = set()
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Module, ast.ClassDef,
+                             ast.FunctionDef, ast.AsyncFunctionDef)):
+            first = node.body[0] if node.body else None
+            if (isinstance(first, ast.Expr)
+                    and isinstance(first.value, ast.Constant)
+                    and isinstance(first.value.value, str)):
+                out.add(first.lineno)
+    return out
 
-    # 跨行表名（daily_\nkline / symbol_\nregistry）：DELETE + FROM 在附近窗口内
-    for m in RE_TABLE_MULTI.finditer(text):
-        seg = text[max(0, m.start() - 120):m.end() + 120]
-        if RE_DELETE.search(seg) and RE_FROM.search(seg):
-            tbl = m.group(1) + m.group(2)
-            ln = text[:m.start()].count("\n") + 1
-            hits.append((tbl, ln, "[跨行] " + tbl))
-    return hits
+
+def _string_groups(source):
+    """tokenize 出「字符串字面量」文本组，返回 [(text, start_lineno)]。
+
+    普通字符串（含三引号）解码；f-string 只拼静态文本，{expr} 换成 _VAR。
+    相邻普通字符串常量会拼接成一组。"""
+    tokens = list(tokenize.generate_tokens(io.StringIO(source).readline))
+    groups = []
+    i, n = 0, len(tokens)
+    blank = (tokenize.NL, tokenize.NEWLINE, tokenize.INDENT,
+             tokenize.DEDENT, tokenize.COMMENT)
+
+    while i < n:
+        t = tokens[i]
+
+        if t.type == tokenize.STRING:
+            parts = []
+            start_ln = t.start[0]
+            j = i
+            while j < n and tokens[j].type == tokenize.STRING:
+                parts.append(_decode_plain(tokens[j].string))
+                j += 1
+                k = j
+                while k < n and tokens[k].type in blank:
+                    k += 1
+                j = k
+            i = j
+            groups.append(("".join(parts), start_ln))
+
+        elif t.type == tokenize.FSTRING_START:
+            start_ln = t.start[0]
+            buf = []
+            j = i + 1
+            while j < n:
+                tj = tokens[j]
+                if tj.type == tokenize.FSTRING_END:
+                    j += 1
+                    break
+                if tj.type == tokenize.FSTRING_MIDDLE:
+                    buf.append(tj.string)
+                elif tj.type == tokenize.OP and tj.string == "{":
+                    # {expr}：整段替换为占位符（含嵌套 {}）
+                    buf.append(_VAR)
+                    depth = 1
+                    j += 1
+                    while j < n and depth > 0:
+                        if tokens[j].type == tokenize.OP:
+                            if tokens[j].string == "{":
+                                depth += 1
+                            elif tokens[j].string == "}":
+                                depth -= 1
+                        j += 1
+                    continue
+                j += 1
+            i = j
+            groups.append(("".join(buf), start_ln))
+
+        else:
+            i += 1
+    return groups
+
+
+def scan_file(source, rel):
+    """返回 (violations, warns)。violations=[(table,lineno,snippet)]，warns=[(lineno,msg)]。"""
+    doc_ln = _docstring_linenos(source)
+    violations, warns = [], []
+    for text, ln in _string_groups(source):
+        if ln in doc_ln:
+            continue
+        for m in RE_DELETE_TABLE.finditer(text):
+            tbl = m.group(1)
+            if tbl == _VAR:
+                warns.append((ln, "f-string 表名为变量，需人工确认"))
+            else:
+                violations.append((tbl, ln, text.strip()[:80]))
+    return violations, warns
+
+
+def scan_sql(source, rel):
+    """SQL 文件纯文本扫描（tokenize 不适用于非 Python 文件）。"""
+    violations = []
+    for m in RE_DELETE_TABLE.finditer(source):
+        tbl = m.group(1)
+        if tbl == _VAR:
+            continue
+        ln = source.count("\n", 0, m.start()) + 1
+        violations.append((tbl, ln, source.strip()[:80]))
+    return violations, []
 
 
 def load_basis(root):
-    """读取 delete-basis.json；返回 (list, err)。缺文件/坏结构一律视为环境不足。"""
     path = os.path.join(root, "delete-basis.json")
     if not os.path.isfile(path):
         return None, "缺少 delete-basis.json（禁删依据文件）"
@@ -103,7 +180,7 @@ def load_basis(root):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="禁删红线 lint（P0-3）")
+    ap = argparse.ArgumentParser(description="禁删红线 lint（P0-3，tokenize 词法版）")
     ap.add_argument("--root", default=None, help="仓库根；缺省取脚本上级目录")
     args = ap.parse_args()
 
@@ -127,7 +204,7 @@ def main():
             continue
         allow[(p, t)] = b.get("basis") or ""
 
-    violations = []
+    violations, warns = [], []
     for sub in SCAN_SUBDIRS:
         d = os.path.join(root, sub)
         if not os.path.isdir(d):
@@ -140,17 +217,25 @@ def main():
                 full = os.path.join(dirpath, fn)
                 rel = os.path.relpath(full, root).replace(os.sep, "/")
                 with open(full, encoding="utf-8", errors="replace") as f:
-                    text = f.read()
-                for tbl, ln, snippet in scan_file(text, rel):
+                    source = f.read()
+                if fn.endswith(".py"):
+                    vs, ws = scan_file(source, rel)
+                else:  # .sql
+                    vs, ws = scan_sql(source, rel)
+                for tbl, ln, snippet in vs:
                     if (rel, tbl) in allow:
                         continue
-                    violations.append("%s:%d  DELETE FROM %s  %s"
-                                      % (rel, ln, tbl, snippet))
+                    violations.append("%s:%d  DELETE FROM %s  %s" % (rel, ln, tbl, snippet))
+                for ln, msg in ws:
+                    warns.append("%s:%d  ⚠ %s" % (rel, ln, msg))
 
-    print("禁删红线扫描 %s | 无依据 DELETE %d 条" % (root, len(violations)))
+    print("禁删红线扫描 %s | 无依据 DELETE %d 条 | WARN %d 条"
+          % (root, len(violations), len(warns)))
     for v in violations:
         print("  ✗ " + v)
-    return 1 if violations else 0
+    for w in warns:
+        print("  " + w)
+    return 1 if (violations or warns) else 0
 
 
 if __name__ == "__main__":
