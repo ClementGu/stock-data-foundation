@@ -1,0 +1,146 @@
+▸ base=main
+open-code-review v1.14.3 (f6379f71) linux/amd64
+built at: 2026-11-24T08:10:10Z
+https://github.com/alibaba/open-code-review
+▸ 判定脚本来自 origin/main
+▸ provider=deepseek model=deepseek-reasoner（key 由环境变量注入）
+▸ mode=review --from origin/main
+[ocr] 7 file(s) changed, reviewing 7 in /home/runner/work/stock-data-foundation/stock-data-foundation
+[ocr] estimated cost: ~7 file(s), est. 175K input + 37K output ≈ 212K total tokens (rough; agent tool-use inflates this — actual reported after run)
+[ocr] token budget: 5.0M (dispatch stops once exceeded)
+[ocr] Skipping plan phase for group "migrations/0008_symbol_alias_seed.sql,tests/migrate-test.py,tests/symbol-lifecycle-test.py" (3 file(s), max 31 lines, total 69 lines)
+[ocr]   ▶ code_search search_text=symbol_alias file_patterns=[migrations/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=migrations/0006_symbol_lifecycle.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=0007 file_patterns=[*.py *.sh *.json *.md]
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ file_find query_name=migrate.py
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=scripts/migrate.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/symbol-lifecycle-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/build_registry.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/lint_no_delete.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/migrate-test.py start_line=1 end_line=120
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read start_line=150 end_line=240 file_path=tests/migrate-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=300114|302132 use_perl_regexp=true
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ code_search search_text=INSERT INTO symbol_alias|symbol_alias( use_perl_regexp=true file_patterns=[scripts/ *.py]
+[ocr]   ✘ code_search failed: git grep failed: exit status 128: fatal: -e option, 'INSERT INTO symbol_alias|symbol_alias(': missing closing parenthesis; fix the regular expression (e.g. use \( for a literal opening parenthesis), or set use_perl_regexp=false to search for the entire text literally
+[ocr]   ▶ code_search search_text=effective_from
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ code_search file_patterns=[tests/] search_text=symbol_alias
+[ocr]   ✔ code_search (4ms)
+[ocr] Plan completed for group "delete-basis.json,scripts/lint_no_delete.py,tests/lint-no-delete-test.py,tests/run_core.sh"
+[ocr]   ▶ file_read file_path=scripts/lint_no_delete.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search file_patterns=[docs/] search_text=alias
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=scripts/build_registry.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search file_patterns=[scripts/ migrations/] use_perl_regexp=true
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=""" file_patterns=[scripts/*.py]
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=DELETE file_patterns=[migrations/ scripts/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text==\s*[frb]*"""|\(\s*"""|,\s*""" use_perl_regexp=true file_patterns=[scripts/ migrations/]
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search file_patterns=[tests/run_core.sh] search_text=PYTHON_BIN
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ code_search search_text=换码
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ code_search search_text=P0-4
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ file_find query_name=.sql
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=migrations/0007_symbol_status_audit.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=build_registry file_patterns=[tests/ scripts/]
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ file_find query_name=symbol_alias
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_find query_name=build_registry
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search search_text=DELETE file_patterns=[scripts/ migrations/]
+[ocr]   ✔ code_search (6ms)
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=CREATE TABLE IF NOT EXISTS symbol_alias
+[ocr]   ✔ code_search (6ms)
+[ocr]   ▶ code_search search_text=symbol_alias file_patterns=[migrations/]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=migrations/0006_symbol_lifecycle.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=migrate.py
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=scripts/lint_no_delete.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/migrate.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/build_registry.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/symbol-lifecycle-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=effective_from
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ code_search search_text=300114|302132 use_perl_regexp=true
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ code_search search_text=symbol_alias file_patterns=[tests/ scripts/]
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ file_read end_line=70 file_path=scripts/lint_no_delete.py start_line=1
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/build_registry.py start_line=290 end_line=345
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/migrate-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/lint_no_delete.py start_line=70 end_line=158
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=lint_no_delete
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ file_find query_name=quality-gate
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=scripts/quality-gate.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search use_perl_regexp=true
+[ocr]   ✔ code_search (6ms)
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=symbol_registry file_patterns=[tests/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=migrations
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read end_line=200 file_path=scripts/selfcheck.py start_line=140
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] Results written to ocr-report.json
+▸ 豁免名单取自 origin/main（PR 改不动它）
+────────────────────────────────────────────────────────
+status=complete  files_reviewed=7  comments=9
+severity: high=1, low=3, medium=5
+tokens=1594934  elapsed=3m38s
+
+✗ 存在 1 条 fail 级别发现（阈值 critical,high），门禁拦截：
+   [high/bug] scripts/lint_no_delete.py:66  `in_doc` 状态机会被「收尾三引号」误开启。若多行字符串是在行中打开的（如 `SQL = """` 或 `cur.execute("""`），开引号行不以三引号开头，因此 `in_doc` 不会置 True；但它的收尾行（`"""` 或 `""".strip()`）以三引号开头且只有 1 个，于是这里把 `in_doc = True`，随后整个文件剩余
+verdict=blocked
+coverage=7
+blocked=1
+────────────────────────────────────────────────────────
+门禁结论：exit 1
