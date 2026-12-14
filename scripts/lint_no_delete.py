@@ -167,22 +167,21 @@ def scan_sql(source, rel):
     return violations, []
 
 
-def load_basis(root):
+def load_basis(root, basis_file=None):
     """读基线分支的 delete-basis.json 并严格校验每条（P0-3 C/D）。
 
     治理约束（防同 PR 自证豁免）：
       · 默认从基线分支读 `git show origin/main:delete-basis.json`，取不到即 exit 2；
       · 本 PR 对 delete-basis.json 的改动不生效；
-      · 测试/独立验证可用环境变量 LINT_BASIS_FILE 注入一份依据文件。
+      · basis_file 是显式 CLI 参数，仅供测试/独立验证注入，生产路径不提供该参数。
 
     每条必须：path 存在且仓库内、table ∈ {daily_kline, symbol_registry}、
     basis 非空字符串；未知字段拒绝；缺一即 exit 2，绝不静默放行。
     """
-    env = os.environ.get("LINT_BASIS_FILE")
-    if env:
-        if not os.path.isfile(env):
-            return None, "LINT_BASIS_FILE 指定的依据文件不存在"
-        with open(env, encoding="utf-8") as f:
+    if basis_file:
+        if not os.path.isfile(basis_file):
+            return None, "--basis-file 指定的依据文件不存在"
+        with open(basis_file, encoding="utf-8") as f:
             raw_s = f.read()
     else:
         p = subprocess.run(["git", "show", "origin/main:delete-basis.json"],
@@ -217,6 +216,8 @@ def load_basis(root):
 def main():
     ap = argparse.ArgumentParser(description="禁删红线 lint（P0-3，tokenize 词法版）")
     ap.add_argument("--root", default=None, help="仓库根；缺省取脚本上级目录")
+    ap.add_argument("--basis-file", default=None,
+                    help="仅测试用：注入基线依据文件路径（生产路径不提供，默认读 origin/main）")
     args = ap.parse_args()
 
     root = args.root or repo_root()
@@ -224,7 +225,7 @@ def main():
         print("环境不足：仓库根无效 %s" % root, file=sys.stderr)
         return 2
 
-    basis, err = load_basis(root)
+    basis, err = load_basis(root, args.basis_file)
     if err:
         print("环境不足：" + err, file=sys.stderr)
         return 2

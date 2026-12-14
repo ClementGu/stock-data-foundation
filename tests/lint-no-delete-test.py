@@ -17,8 +17,8 @@
   L12-L16 C：basis 缺字段/空 basis/path 不存在/table 非法/未知字段 → exit 2
   L17 D：工作区 delete-basis.json 加豁免也不生效（只读基线）→ 仍违规
 
-说明：生产环境 basis 读 `git show origin/main:delete-basis.json`；测试用环境变量
-LINT_BASIS_FILE 注入「基线」依据文件，模拟 origin/main 版本，使断言不依赖真实 git 状态。
+说明：生产环境 basis 读 `git show origin/main:delete-basis.json`；测试用显式
+`--basis-file` 参数注入「基线」依据文件，模拟 origin/main 版本，使断言不依赖真实 git 状态。
 退出码：0 全过；1 任一失败。
 """
 import json
@@ -41,13 +41,10 @@ def chk(name, cond, detail=""):
 
 
 def run_lint(root, basis_file=None):
-    env = dict(os.environ)
+    cmd = [sys.executable, LINT, "--root", root]
     if basis_file:
-        env["LINT_BASIS_FILE"] = basis_file
-    else:
-        env.pop("LINT_BASIS_FILE", None)
-    p = subprocess.run([sys.executable, LINT, "--root", root],
-                       capture_output=True, text=True, env=env)
+        cmd += ["--basis-file", basis_file]
+    p = subprocess.run(cmd, capture_output=True, text=True)
     return p.returncode, (p.stdout or "") + (p.stderr or "")
 
 
