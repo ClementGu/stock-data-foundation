@@ -10,13 +10,15 @@
 
 输出（写）：symbol_registry 全量幂等重建 + 删除已不存在的品种行。
 
-分类规则（设计书 §4）：
-  status: last_seen == 最新交易日          → listed
-          last_seen 在最近 20 个交易日内    → suspended（窗口内停牌，仍属在市）
-          日历不足以判窗口                  → 有 bar 的非最新品种记 unknown（不进 universe）并告警
-          零 bar + 是 alias 的 old 端          → renamed（无论有无 meta，保底留 registry）
-          在 meta + 零 bar + 无 alias       → unknown（必须人工裁定，不静默归类）
-          其余                              → delisted
+分类规则（#49 设计稿 v6 §2.2-②）：
+  status: alias old 端                       → renamed（无论有无 bar/meta，历史归 new）
+          last_seen == 最新交易日            → listed
+          last_seen 在最近 20 个交易日内      → listed（窗口内停牌 1~19 天，不判 suspended）
+          meta 在市 + 超窗口停更（≥20 交易日）→ suspended（stale_ge_20d，告警补数据）
+          日历不足以判窗口                    → 有 bar 的非最新品种记 unknown（不进 universe）并告警
+          零 bar 且是 alias new 端            → 继承 old 端 bar 归属后按上述规则判定
+          在 meta + 零 bar + 无 alias         → unknown（必须人工裁定，不静默归类）
+          其余（无 meta 且超窗口停更）        → delisted
   kind:   有 TuShare 板块登记（main/gem/star/bse）→ stock
           否则按代码段：sh 000/999→index，5→fund，11→cb，12/13→bond，6→stock
                         sz 399→index，15/16/18→fund，12→cb，10/11→bond，00/30/302→stock
@@ -117,37 +119,52 @@ def build_rows(conn):
             "有 bar 的非最新品种一律记 unknown，不进 universe（补日历后复核）" % SUSPEND_WINDOW)
 
     bars = load_bars(conn)
-    aliases = {(r[0], r[1]) for r in conn.execute(
-        "SELECT old_market, old_code FROM symbol_alias")}
+    alias_map = {(r[0], r[1]): (r[2], r[3]) for r in conn.execute(
+        "SELECT old_market, old_code, new_market, new_code FROM symbol_alias")}
+    alias_old = set(alias_map)
     metas = {r[0] + "." + r[1]: r for r in conn.execute(
         "SELECT market, code, name, board FROM meta_symbol")}
+
+    # alias new 端继承 old 端 bar 归属（v6 §2.2-②）：换码目标（如 302132）物理零 bar，
+    # 但历史归 old 端（300114），继承其首末日期用于状态判定，避免走「零 bar unknown」。
+    inherited = {}
+    for (old_m, old_c), (new_m, new_c) in alias_map.items():
+        old_key = old_m + "." + old_c
+        if old_key in bars:
+            inherited[new_m + "." + new_c] = bars[old_key]
 
     now = now_rfc3339()
     out, unknown = [], []
     unresolved = 0
+    stale = []
     # 品种集合 = meta ∪ daily_kline ∪ alias 的 old 端：
     # 换码后的旧代码（如 300114）一旦 bar 被删、又不在 meta，仍必须留一行 renamed，
     # 否则重建会把旧代码清掉，symbol_alias 变成「有源无头」。
-    keys = set(bars) | set(metas) | {m + "." + c for (m, c) in aliases}
+    keys = set(bars) | set(metas) | {m + "." + c for m, c in alias_old}
     for key in sorted(keys):
         market, code = key.split(".", 1)
         meta = metas.get(key)
-        bar = bars.get(key)
+        phys_bar = bars.get(key)
+        bar = phys_bar or inherited.get(key)   # new 端继承 old 端
         first_seen, last_seen = (bar[2], bar[3]) if bar else (None, None)
 
-        if bar and last_seen == latest:
+        if (market, code) in alias_old:
+            # old 端一律 renamed（无论有无 bar/meta），历史归 new，供 canon 折叠。
+            status = "renamed"
+        elif bar and last_seen == latest:
             status = "listed"
         elif bar and cut and last_seen >= cut:
+            # 窗口内（含停牌 1~19 天）一律 listed：一天没 bar 分不清停牌还是采集缺口，
+            # 判 suspended 会把缺口洗成停牌、误杀可交易票。
+            status = "listed"
+        elif bar and cut and last_seen < cut and meta:
+            # 超窗口停更（≥20 交易日）且 meta 在市 → suspended（stale_ge_20d，告警补数据）。
             status = "suspended"
+            stale.append((market, code, last_seen))
         elif bar and cut is None:
             # 日历不足无法判窗口：一律记 unknown（待补日历复核），绝不进 universe。
-            # 若记 suspended，会让 2019 年就断流的退市股作为「在市停牌」永久污染候选池。
             status = "unknown"
             unresolved += 1
-        elif not bar and (market, code) in aliases:
-            # 旧代码已被新代码取代且无独立 bar：无论有无 meta 都记 renamed，
-            # 保底留在 registry（见 keys 构造），供 v_symbol_canon 作中间跳。
-            status = "renamed"
         elif meta and not bar:
             status = "unknown"
         else:
@@ -157,11 +174,10 @@ def build_rows(conn):
         if kind == "unknown" or status == "unknown":
             unknown.append((market, code, status, kind))
 
-        # provenance 必须如实反映本行由哪些源支撑：alias-only 的 renamed 行没有行情，
-        # 既不是 tushare 也不是 tdx，只能来自 alias 登记。
-        provenance = ("tushare+tdx" if (meta and bar)
+        # provenance 按「物理来源」如实反映：继承 bar 的 new 端物理零 bar，不虚报 tdx。
+        provenance = ("tushare+tdx" if (meta and phys_bar)
                       else "tushare" if meta
-                      else "tdx" if bar
+                      else "tdx" if phys_bar
                       else "alias")
         out.append((
             market, code,
@@ -170,6 +186,9 @@ def build_rows(conn):
             status, kind, first_seen, last_seen, provenance, now,
         ))
 
+    if stale:
+        warnings.append("%d 个在市品种超窗口停更，记 suspended 待补数据：%s"
+                        % (len(stale), stale[:10]))
     if unresolved:
         warnings.append("%d 个非最新品种因日历不足暂记 unknown，需补日历后复核" % unresolved)
     return out, unknown, warnings

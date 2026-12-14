@@ -3,19 +3,21 @@
 """symbol_registry 回归（#49 设计书 §4/§6）。
 
 覆盖：
-  T1 分类正确：listed/suspended/delisted/unknown × stock/bond/index
-  T2 v_universe_listed 含 listed+suspended 的正股，排除非 stock
+  T1 分类正确：listed/suspended/delisted/unknown × stock/bond/index（窗口内→listed；超窗口+在市→suspended）
+  T2 v_universe_listed 只含 listed 正股（suspended 不进），排除非 stock
   T3 幂等：连跑两次行数不变、字段一致
   T4 清理：上一轮存在但本轮已不存在的品种会被删除（临时表保留集）
   T5 负例：缺 daily_kline → exit 2（环境不足，不静默建空表）
   T6 负例：无 bar 且无 meta 的品种不产生行（不会凭空造品种）
   T7 负例：daily_kline 为空 → exit 1，且绝不清理既有 registry 行
-  T8 v_symbol_canon 多跳 alias 递归归一（a→b→c）；renamed 只作中间跳、不作行输出
+  T8 v_symbol_canon 多跳 alias 递归归一（a→b→c）；renamed 也作行输出（v6）+ head 唯一
   T9 事务性：写库失败整体回滚（不留半套 registry）
   T10 alias 成环 → 阻断重建；视图只保证可查询、行数有界（不承诺归一正确）
   T11 日历不足 → 有 bar 记 unknown（不进 universe）且必须告警；零 bar 仍 unknown
   T12 alias old 端无 meta 无 bar → 仍保留 renamed（防删 bar 后映射丢失）
   T13 dry-run 只读，不写 registry
+  T14 单跳 300114→302132：canon 折叠（旧码→新码）+ head 全局 0 重复
+  T15 保留集锁住（300114/899050 重建后仍在）+ daily_kline 全文零 DELETE
 """
 import os
 import shutil
@@ -98,18 +100,22 @@ chk("T1 首次构建 exit 0", rc == 0, "rc=%d" % rc)
 reg = registry(db1)
 chk("T1 在市正股 listed/stock", reg.get("sh.600000", [None] * 6)[2:4] == ("listed", "stock"), str(reg.get("sh.600000")))
 chk("T1 零 bar 未裁定 unknown", reg.get("sz.302132", [None] * 6)[2:4] == ("unknown", "stock"), str(reg.get("sz.302132")))
-chk("T1 末根很旧 delisted", reg.get("bj.920305", [None] * 6)[2:4] == ("delisted", "stock"), str(reg.get("bj.920305")))
+chk("T1 超窗口停更+在市 → suspended", reg.get("bj.920305", [None] * 6)[2:4] == ("suspended", "stock"), str(reg.get("bj.920305")))
 chk("T1 无 meta 退市股仍登记 tdx", reg.get("sh.600001", [None] * 6)[2:4] == ("delisted", "stock")
     and reg.get("sh.600001")[5] == "tdx", str(reg.get("sh.600001")))
 chk("T1 指数 kinds=index", reg.get("bj.899050", [None] * 6)[3] == "index", str(reg.get("bj.899050")))
 chk("T1 债券 kinds=bond", reg.get("bj.821014", [None] * 6)[3] == "bond", str(reg.get("bj.821014")))
-chk("T1 窗口内无新 bar suspended", reg.get("sh.600002", [None] * 6)[2] == "suspended", str(reg.get("sh.600002")))
+chk("T1 窗口内停牌记 listed（不判 suspended）", reg.get("sh.600002", [None] * 6)[2] == "listed", str(reg.get("sh.600002")))
+chk("T1 超窗口停更+在市 → suspended（300114）", reg.get("sz.300114", [None] * 6)[2] == "suspended", str(reg.get("sz.300114")))
 
 c = sqlite3.connect(db1)
 uni = sorted(c.execute("SELECT market,code,kind FROM v_universe_listed").fetchall())
 c.close()
-chk("T2 universe = listed+suspended 正股，排除指数/债券/退市",
+chk("T2 universe = listed 正股（suspended 不进），排除指数/债券/退市",
     uni == [("sh", "600000", "stock"), ("sh", "600002", "stock")], str(uni))
+uni_codes = {(m, c) for m, c, _ in uni}
+chk("T2 suspended 不进 universe（300114/920305）",
+    ("sz", "300114") not in uni_codes and ("bj", "920305") not in uni_codes, str(uni))
 
 n1 = len(reg)
 rc, _ = run_build(db1)
@@ -168,10 +174,21 @@ canon = dict(((m, k), (cm, ck)) for m, k, cm, ck in c.execute(
     "SELECT market,code,canon_market,canon_code FROM v_symbol_canon"))
 c.close()
 chk("T8 两跳归一 300114→600000", canon.get(("sz", "300114")) == ("sh", "600000"), str(canon.get(("sz", "300114"))))
-chk("T8 零 bar+有 alias → renamed 且不进 canon",
-    ("sz", "302132") not in canon and registry(db1)["sz.302132"][2] == "renamed",
-    str(registry(db1)["sz.302132"]))
+chk("T8 中间跳 renamed 且进 canon（v6 删 status<>renamed）",
+    ("sz", "302132") in canon and canon.get(("sz", "302132")) == ("sh", "600000")
+    and registry(db1)["sz.302132"][2] == "renamed",
+    str(canon.get(("sz", "302132"))))
 chk("T8 无 alias 品种 canon=自身", canon.get(("sh", "600000")) == ("sh", "600000"), str(canon.get(("sh", "600000"))))
+
+c = sqlite3.connect(db1)
+dup8 = c.execute("SELECT canon_market, canon_code FROM v_symbol_canon_head"
+                 " GROUP BY canon_market, canon_code HAVING COUNT(*) > 1").fetchall()
+head8 = {(m, k) for m, k in c.execute("SELECT market, code FROM v_symbol_canon_head")}
+c.close()
+chk("T8 head 按 canon_code 唯一（0 重复）", dup8 == [], str(dup8))
+chk("T8 head 折叠链只留末端（300114/302132 不重复出现）",
+    ("sz", "300114") not in head8 and ("sz", "302132") not in head8
+    and ("sh", "600000") in head8, str(sorted(head8)))
 
 # ── T9：写库失败整体回滚 ──
 d9, db9 = new_db()
@@ -266,7 +283,59 @@ rc, out = run_build(db13, "--dry-run")
 chk("T13 dry-run 返回 0 且提示未写库", rc == 0 and "[dry-run] 未写库" in out, "rc=%d" % rc)
 chk("T13 dry-run 不改变 registry", len(registry(db13)) == n13, "n=%d" % len(registry(db13)))
 
-for d in (d1, d5, d7, d9, d10, d11, d12, d13):
+# ── T14：单跳 300114→302132（真实映射），canon 折叠 + head 唯一（openclaw 裁定）──
+d14, db14 = new_db()
+seed(db14)
+c = sqlite3.connect(db14)
+c.execute("INSERT INTO symbol_alias(old_market,old_code,new_market,new_code,"
+          "effective_from,reason,source,created_at) VALUES(?,?,?,?,?,?,?,?)",
+          ("sz", "300114", "sz", "302132", "2025-02-17", "code_change", "exchange",
+           "2026-12-12T10:00:00+08:00"))
+c.commit()
+c.close()
+rc, out = run_build(db14)
+chk("T14 单跳重建 exit 0", rc == 0, "rc=%d" % rc)
+r14 = registry(db14)
+chk("T14 old 端 300114 → renamed", r14.get("sz.300114", [None] * 6)[2] == "renamed", str(r14.get("sz.300114")))
+chk("T14 new 端 302132 继承 old 端 bar → suspended",
+    r14.get("sz.302132", [None] * 6)[2] == "suspended"
+    and r14.get("sz.302132", [None] * 6)[4] == "2025-02-14", str(r14.get("sz.302132")))
+c = sqlite3.connect(db14)
+q_old = c.execute("SELECT canon_market, canon_code FROM v_symbol_canon"
+                  " WHERE market='sz' AND code='300114'").fetchall()
+q_new = c.execute("SELECT canon_market, canon_code FROM v_symbol_canon"
+                  " WHERE market='sz' AND code='302132'").fetchall()
+dup14 = c.execute("SELECT canon_market, canon_code FROM v_symbol_canon_head"
+                  " GROUP BY canon_market, canon_code HAVING COUNT(*) > 1").fetchall()
+c.close()
+chk("T14 查 300114 → 1 行 canon=302132", q_old == [("sz", "302132")], str(q_old))
+chk("T14 查 302132 → 1 行 canon=302132", q_new == [("sz", "302132")], str(q_new))
+chk("T14 head 全局 0 重复", dup14 == [], str(dup14))
+
+# ── T15：保留集锁住（300114/899050 重建后仍在）+ daily_kline 零 DELETE ──
+d15, db15 = new_db()
+seed(db15)
+c = sqlite3.connect(db15)
+c.execute("INSERT INTO symbol_alias(old_market,old_code,new_market,new_code,"
+          "effective_from,reason,source,created_at) VALUES(?,?,?,?,?,?,?,?)",
+          ("sz", "300114", "sz", "302132", "2025-02-17", "code_change", "exchange",
+           "2026-12-12T10:00:00+08:00"))
+c.commit()
+kline_before = c.execute("SELECT COUNT(*) FROM daily_kline").fetchone()[0]
+c.close()
+rc, _ = run_build(db15)
+c = sqlite3.connect(db15)
+kline_after = c.execute("SELECT COUNT(*) FROM daily_kline").fetchone()[0]
+c.close()
+r15 = registry(db15)
+chk("T15 重建后 300114 仍在 registry（renamed，锁保留集）",
+    r15.get("sz.300114", [None] * 6)[2] == "renamed", str(r15.get("sz.300114")))
+chk("T15 重建后 899050 仍在 registry（347 差集指数代表）",
+    "bj.899050" in r15, str(sorted(r15.keys())))
+chk("T15 daily_kline 全文零 DELETE（build 前后行数不变）",
+    kline_before == kline_after, "%d->%d" % (kline_before, kline_after))
+
+for d in (d1, d5, d7, d9, d10, d11, d12, d13, d14, d15):
     shutil.rmtree(d, ignore_errors=True)
 
 print("\nRESULT:", "ALL PASS" if ok else "HAS FAIL")
