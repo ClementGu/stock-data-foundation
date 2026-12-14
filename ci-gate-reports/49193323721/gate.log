@@ -1,0 +1,38 @@
+▸ base=main
+open-code-review v1.14.3 (f6379f71) linux/amd64
+built at: 2026-11-24T08:10:10Z
+https://github.com/alibaba/open-code-review
+▸ 判定脚本来自 origin/main
+▸ provider=deepseek model=deepseek-reasoner（key 由环境变量注入）
+▸ mode=review --from origin/main
+[ocr] 1 file(s) changed, reviewing 1 in /home/runner/work/stock-data-foundation/stock-data-foundation
+[ocr] estimated cost: ~1 file(s), est. 17K input + 5K output ≈ 22K total tokens (rough; agent tool-use inflates this — actual reported after run)
+[ocr] token budget: 5.0M (dispatch stops once exceeded)
+[ocr] Skipping plan phase for group "delete-basis.json" (1 file(s), max 7 lines, total 7 lines)
+[ocr]   ▶ code_search search_text="basis"
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_find query_name=.json
+[ocr]   ✔ file_find (1ms)
+[ocr]   ▶ file_read file_path=ocr-waivers.json
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=delete-basis
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=ocr-waivers
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ code_search search_text=glob\(.*\.json|waivers\.json|basis\.json use_perl_regexp=true
+[ocr]   ✔ code_search (4ms)
+[ocr] Round 1/2 added no new findings for group "delete-basis.json"; stopping early
+[ocr] Results written to ocr-report.json
+▸ 豁免名单取自 origin/main（PR 改不动它）
+────────────────────────────────────────────────────────
+status=complete  files_reviewed=1  comments=0
+tokens=16318  elapsed=6s
+
+✓ 通过：1 个文件审过，critical,high 级别 0 条。
+  注意口径：这只说明「ocr 没报严重问题」，不等于代码合格——
+  官方承认其大 PR 召回低于通用 agent，是拿召回换精度。
+verdict=pass
+coverage=1
+blocked=0
+────────────────────────────────────────────────────────
+门禁结论：exit 0
