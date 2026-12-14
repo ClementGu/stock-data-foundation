@@ -10,3 +10,4 @@
 ## 记录
 
     2026-12-03T04:43:00+08:00 | infra | change | 建仓库骨架、门禁与自检（PR-M0-1） | openclaw
+    2026-12-14T19:31:37+08:00 | migrations | change | 0006 生命周期层 + 0007 symbol_status_audit + 0008 alias 种子 + P0-3 禁删红线（v1.2.0） | 豆包
