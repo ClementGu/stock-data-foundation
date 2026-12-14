@@ -1,0 +1,63 @@
+▸ base=main
+open-code-review v1.14.3 (f6379f71) linux/amd64
+built at: 2026-11-24T08:10:10Z
+https://github.com/alibaba/open-code-review
+▸ 判定脚本来自 origin/main
+▸ provider=deepseek model=deepseek-reasoner（key 由环境变量注入）
+▸ mode=review --from origin/main
+[ocr] 2 file(s) changed, reviewing 2 in /home/runner/work/stock-data-foundation/stock-data-foundation
+[ocr] estimated cost: ~2 file(s), est. 48K input + 11K output ≈ 58K total tokens (rough; agent tool-use inflates this — actual reported after run)
+[ocr] token budget: 5.0M (dispatch stops once exceeded)
+[ocr] Skipping LLM grouping for 2 file(s), 54 changed line(s) — reviewing as one group
+[ocr] Skipping plan phase for group "migrations/0007_symbol_status_audit.sql,tests/migrate-test.py" (2 file(s), max 33 lines, total 54 lines)
+[ocr]   ▶ file_read file_path=migrations/0006_symbol_lifecycle.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=migrate.py
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=scripts/migrate.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/migrate-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=symbol_status_audit
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ code_search search_text=stale_ge_20d|authoritative_halt use_perl_regexp=true
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ code_search search_text=suspended file_patterns=[scripts/]
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read file_path=scripts/build_registry.py start_line=120 end_line=210
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (4ms)
+[ocr] No tool calls parsed for migrations/0007_symbol_status_audit.sql,tests/migrate-test.py, retrying...
+[ocr]   ▶ file_read file_path=tests/migrate-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=migrations/0006_symbol_lifecycle.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/migrate.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=migrations/
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search search_text=symbol_status_audit
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ code_search search_text=status_audit|状态审计|停牌 use_perl_regexp=true
+[ocr]   ✔ code_search (6ms)
+[ocr]   ▶ code_search search_text=authoritative_halt|stale_ge_20d use_perl_regexp=true
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ code_search search_text=0006_symbol_lifecycle|0005_sync_applied use_perl_regexp=true
+[ocr]   ✔ code_search (5ms)
+[ocr] Round 2/2 added no new findings for group "migrations/0007_symbol_status_audit.sql,tests/migrate-test.py"; stopping early
+[ocr] Results written to ocr-report.json
+▸ 豁免名单取自 origin/main（PR 改不动它）
+────────────────────────────────────────────────────────
+status=complete  files_reviewed=2  comments=2
+severity: low=1, medium=1
+tokens=292778  elapsed=1m18s
+
+✓ 通过：2 个文件审过，critical,high 级别 0 条。
+  注意口径：这只说明「ocr 没报严重问题」，不等于代码合格——
+  官方承认其大 PR 召回低于通用 agent，是拿召回换精度。
+verdict=pass
+coverage=2
+blocked=0
+────────────────────────────────────────────────────────
+门禁结论：exit 0
