@@ -1,0 +1,7 @@
+[
+  {
+    "path": "scripts/build_registry.py",
+    "table": "symbol_registry",
+    "basis": "保留集机制清理「已消失品种」的 registry 行（#49 v6 §2.2 幂等重建）；只删 registry、绝不删 daily_kline bar；tests/symbol-lifecycle-test.py T4/T15 验证"
+  }
+]
