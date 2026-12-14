@@ -2,16 +2,18 @@
 # -*- coding: utf-8 -*-
 """migrate.py 回归：历史跟 DB 走 + 重放安全 + 漂移/损坏 fail-closed + 派生表约束。
 
-覆盖（M1-4 前置，含 0002_derived / 0005_sync_applied）：
-  1 新库 → 应用 0001/0002/0004/0005（共 4 个）：daily_kline 表 + v_daily_kline 视图 +
-    factor/factor_version/adj_price/trade_calendar/meta_symbol/sync_applied 全建出，
-    _schema_history=[1,2,4,5]
+覆盖（M1-4 前置，含 0002_derived / 0005_sync_applied / 0006_symbol_lifecycle / 0007_symbol_status_audit）：
+  1 新库 → 应用 0001/0002/0004/0005/0006/0007（共 6 个）：daily_kline 表 + v_daily_kline 视图 +
+    factor/factor_version/adj_price/trade_calendar/meta_symbol/sync_applied +
+    symbol_registry/symbol_alias/symbol_tag/source_coverage/symbol_status_audit 全建出，
+    _schema_history=[1,2,4,5,6,7]
   2 meta_symbol：board CHECK(main/gem/star/bse) 生效（非法值拒）+ is_st 默认 0（§4 R-3b/M4）
   3 trade_calendar：is_trading_day IN(0,1) 与 exchange IN(sh/sz/bj) CHECK 生效
   4 sync_applied：同 manifest_sha 重复 INSERT OR REPLACE → 仍 1 行（§3.4 幂等）
-  5 同库重跑 → 应用 0 个、_schema_history 仍 [1,2,4,5]、exit=0（用例 2-4 仅写数据不改 schema）
+  5 同库重跑 → 应用 0 个、_schema_history 仍 [1,2,4,5,6,7]、exit=0（用例 2-4 仅写数据不改 schema）
   6 迁移外改库（加表）→ 再跑 exit≠0（漂移检测）
   7 篡改 _schema_history 最大 seq 记录 → 再跑 exit≠0（损坏检测）
+  7.5 symbol_status_audit reason CHECK 两源（authoritative_halt/stale_ge_20d）生效
 不硬编码主机路径；临时库走 tempfile。退出码：0 全过；1 任一失败。
 """
 import os
@@ -74,14 +76,14 @@ def main():
         print("结果：环境不足")
         return 2
 
-    EXPECT = [1, 2, 4, 5, 6]
+    EXPECT = [1, 2, 4, 5, 6, 7]
     DERIVED = ["factor", "factor_version", "adj_price", "trade_calendar", "meta_symbol"]
 
-    print("== 1 新库应用 0001/0002/0004/0005/0006（共 5 个）==")
+    print("== 1 新库应用 0001/0002/0004/0005/0006/0007（共 6 个）==")
     db = new_tmp_db()
     rc, out = run_migrate(db)
     check(rc == 0, "首次 migrate exit=0（rc=%d）" % rc)
-    check("应用 5 个" in out, "本轮应用 5 个迁移（输出：%s）" % out.strip().splitlines()[-1])
+    check("应用 6 个" in out, "本轮应用 6 个迁移（输出：%s）" % out.strip().splitlines()[-1])
     kinds, seqs = db_objects(db)
     check(kinds.get("daily_kline") == "table", "daily_kline 表已建")
     check(kinds.get("v_daily_kline") == "view", "v_daily_kline 视图已建（0004）")
@@ -92,7 +94,22 @@ def main():
     check(kinds.get("idx_sync_applied_date") == "index", "sync_applied date 断点索引已建（0005）")
     check(kinds.get("symbol_registry") == "table", "symbol_registry 表已建（0006）")
     check(kinds.get("v_universe_listed") == "view", "v_universe_listed 视图已建（0006）")
+    check(kinds.get("symbol_status_audit") == "table", "symbol_status_audit 表已建（0007）")
+    check(kinds.get("idx_status_audit_as_of") == "index", "symbol_status_audit 快照索引已建（0007）")
     check(seqs == EXPECT, "本库已记录 seq=%s（实得 %s）" % (EXPECT, seqs))
+
+    print("== 1.5 symbol_status_audit reason CHECK（0007 两源）==")
+    c = sqlite3.connect(db)
+    try:
+        c.execute("INSERT INTO symbol_status_audit(market,code,status,kind,reason,since,last_checked,as_of) "
+                  "VALUES('sz','000001','suspended','stock','stale_ge_20d','2026-11-01','2026-12-10','2026-12-10')")
+        c.commit()
+        check(True, "合法 reason=stale_ge_20d 入表")
+        expect_integrity(c, "INSERT INTO symbol_status_audit(market,code,status,kind,reason,as_of) "
+                         "VALUES('sz','000002','suspended','stock','bad_reason','2026-12-10')", (),
+                         "非法 reason=bad_reason 被 CHECK 拒")
+    finally:
+        c.close()
 
     print("== 2 meta_symbol board CHECK + is_st 默认（§4 R-3b/M4）==")
     c = sqlite3.connect(db)
