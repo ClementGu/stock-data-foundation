@@ -69,6 +69,9 @@ if [ "$rc" = "0" ]; then
   # backfill_tdx 回归：两位前缀白名单运行时取自 meta_symbol（指数 899050/899601
   # 被拒、正股通过）、meta 空表 exit 2、is_stock 空串/短码不抛（#47）。
   "$PYTHON_BIN" tests/backfill-test.py || { echo "FAILED: tests/backfill-test.py"; exit 1; }
+  # #49 品种协调层：symbol_registry 的 status/kind 分类、universe 视图、幂等重建、
+  # 已消失品种清理、缺表 exit 2 负例（设计书 §4/§6）。
+  "$PYTHON_BIN" tests/symbol-lifecycle-test.py || { echo "FAILED: tests/symbol-lifecycle-test.py"; exit 1; }
   "$PYTHON_BIN" tests/negative-test.py || { echo "FAILED: tests/negative-test.py"; exit 1; }  # M7 负例 T17-T20
 fi
 
