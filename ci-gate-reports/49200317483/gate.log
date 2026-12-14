@@ -1,0 +1,161 @@
+▸ base=main
+open-code-review v1.14.3 (f6379f71) linux/amd64
+built at: 2026-11-24T08:10:10Z
+https://github.com/alibaba/open-code-review
+▸ 判定脚本来自 origin/main
+▸ provider=deepseek model=deepseek-reasoner（key 由环境变量注入）
+▸ mode=review --from origin/main
+[ocr] 8 file(s) changed, reviewing 8 in /home/runner/work/stock-data-foundation/stock-data-foundation
+[ocr] estimated cost: ~8 file(s), est. 241K input + 42K output ≈ 284K total tokens (rough; agent tool-use inflates this — actual reported after run)
+[ocr] token budget: 5.0M (dispatch stops once exceeded)
+[ocr] Skipping plan phase for group "CODEOWNERS" (1 file(s), max 2 lines, total 2 lines)
+[ocr]   ▶ file_read file_path=CODEOWNERS
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=delete-basis.json
+[ocr]   ✔ file_find (1ms)
+[ocr]   ▶ code_search search_text=delete-basis
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_find query_name=delete-basis
+[ocr]   ✔ file_find (1ms)
+[ocr]   ▶ code_search search_text=CODEOWNERS
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=codeowner
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read file_path=scripts/selfcheck.py start_line=1 end_line=80
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/lint_no_delete.py start_line=240 end_line=300
+[ocr]   ✔ file_read (1ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] No tool calls parsed for CODEOWNERS, retrying...
+[ocr]   ▶ file_read file_path=CODEOWNERS
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=delete-basis.json
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search search_text=delete-basis
+[ocr]   ✔ code_search (4ms)
+[ocr] Round 2/2 added no new findings for group "CODEOWNERS"; stopping early
+[ocr] Plan completed for group "migrations/0008_symbol_alias_seed.sql,scripts/build_registry.py,tests/migrate-test.py,tests/symbol-lifecycle-test.py"
+[ocr]   ▶ file_read file_path=scripts/build_registry.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=migrations/0006
+[ocr]   ✔ file_find (1ms)
+[ocr]   ▶ file_read file_path=migrations/0006_symbol_lifecycle.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/symbol-lifecycle-test.py start_line=1 end_line=120
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/migrate-test.py start_line=1 end_line=80
+[ocr]   ✔ file_read (1ms)
+[ocr]   ▶ code_search search_text=[1, 2, 4, 5, 6, 7] file_patterns=[tests/migrate-test.py]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ code_search search_text=6 个 file_patterns=[tests/migrate-test.py]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=tests/migrate-test.py start_line=80 end_line=223
+[ocr]   ✔ file_read (1ms)
+[ocr]   ▶ file_read end_line=375 file_path=tests/symbol-lifecycle-test.py start_line=120
+[ocr]   ✔ file_read (2ms)
+[ocr] Plan completed for group "scripts/lint_no_delete.py,tests/lint-no-delete-test.py,tests/run_core.sh"
+[ocr]   ▶ file_read file_path=scripts/lint_no_delete.py start_line=1 end_line=358
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/lint-no-delete-test.py start_line=1 end_line=211
+[ocr]   ✔ file_read (1ms)
+[ocr]   ▶ file_find query_name=migrations/
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=scripts/migrate.py
+[ocr]   ✔ file_read (1ms)
+[ocr]   ▶ file_read file_path=tests/run_core.sh start_line=1 end_line=90
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search use_perl_regexp=true
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=run_core.sh file_patterns=[.github/ *.yml *.yaml *.sh]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=fetch-depth
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=302132
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=300114
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=delete-basis.json
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ code_search search_text=DELETE\s+FROM file_patterns=[scripts/ migrations/] use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_find query_name=delete-basis
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=scripts/build_registry.py start_line=300 end_line=345
+[ocr]   ✔ file_read (1ms)
+[ocr]   ▶ file_read file_path=delete-basis.json
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read_diff path_array=[tests/run_core.sh CODEOWNERS]
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ code_search search_text=alias file_patterns=[docs/ *.md]
+[ocr]   ✔ code_search (3ms)
+[ocr] No tool calls parsed for scripts/lint_no_delete.py,tests/lint-no-delete-test.py,tests/run_core.sh, retrying...
+[ocr]   ▶ file_read file_path=migrations/.schema_history
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=migrations/0007_symbol_status_audit.sql
+[ocr]   ✔ file_read (1ms)
+[ocr]   ▶ file_read file_path=scripts/build_registry.py side=old start_line=105 end_line=200
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=symbol_registry file_patterns=[scripts/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=delete-basis
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=DELETE FROM file_patterns=[scripts/ migrations/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_find query_name=delete-basis
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=scripts/build_registry.py start_line=295 end_line=345
+[ocr]   ✔ file_read (1ms)
+[ocr] Round 2 failed for group "scripts/lint_no_delete.py,tests/lint-no-delete-test.py,tests/run_core.sh": LLM completion error: POST "https://api.deepseek.com/chat/completions": 402 Payment Required {"message":"Insufficient Balance (request_id: 922fd272-1705-40b1-bb19-70615f907b83)","type":"insufficient_balance_error","param":null,"code":"insufficient_balance_error"} (keeping earlier findings)
+[ocr]   ▶ code_search search_text=应用 6 个|应用 7 个|\[1, 2, 4, 5, 6, 7\] use_perl_regexp=true
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=_schema_history file_patterns=[tests/ scripts/]
+[ocr]   ✔ code_search (3ms)
+[ocr] Subtask error for group "Symbol alias migration, registry, and lifecycle tests": LLM completion error: POST "https://api.deepseek.com/chat/completions": 402 Payment Required {"message":"Insufficient Balance (request_id: 986f48fa-c7e9-425e-8e88-f8a990fffa6c)","type":"insufficient_balance_error","param":null,"code":"insufficient_balance_error"}
+[ocr] Results written to ocr-report.json
+{
+  "status": "failed",
+  "llm": {
+    "provider": "deepseek",
+    "model": "deepseek-reasoner"
+  },
+  "summary": {
+    "files_reviewed": 8,
+    "comments": 0,
+    "total_tokens": 959013,
+    "input_tokens": 881677,
+    "output_tokens": 77336,
+    "cache_read_tokens": 783744,
+    "elapsed": "3m0s"
+  },
+  "tool_calls": {
+    "total": 49,
+    "by_tool": {
+      "code_comment": 2,
+      "code_search": 19,
+      "file_find": 7,
+      "file_read": 20,
+      "file_read_diff": 1
+    },
+    "failure": 0,
+    "failure_by_tool": {},
+    "failure_details": []
+  },
+  "comments": null,
+  "session_id": "9f83bf92-1261-4b10-a250-2468c4fca26f"
+}
+[ocr] Session: 9f83bf92-1261-4b10-a250-2468c4fca26f (retry with: --resume 9f83bf92-1261-4b10-a250-2468c4fca26f)
+Error: review incomplete: 4 of 8 selected item(s) failed
+▸ 豁免名单取自 origin/main（PR 改不动它）
+────────────────────────────────────────────────────────
+status=partial  files_reviewed=8  comments=5
+severity: low=3, medium=2
+tokens=959013  elapsed=3m0s
+✗ ocr 运行失败（status=partial, rc=1）—— 判定为「没审成」，不放过
+verdict=error
+coverage=8
+blocked=unknown
+────────────────────────────────────────────────────────
+门禁结论：exit 2
