@@ -17,6 +17,13 @@
   · 抓：字符串 / f-string 内的 SQL 表本体引用（DELETE + FROM + daily_kline/symbol_registry）；
   · WARN（需人工确认，不静默放行）：f-string 表名是变量（`{t}`），静态判不了。
 
+`.sql` 文件命中判据（纯文本扫描，见 _strip_sql_comments / scan_sql）：
+  · 命中：DELETE + FROM + [可选 schema. 前缀] + [可选 " / ` / [ 表名引号] +
+    daily_kline|symbol_registry（词边界，故 daily_kline_ext 不命中）；跨行 DELETE/FROM 也命中；
+  · 放行：`--` 行注释、`/* */` 块注释；`'...'`/`"..."`/`...` 字符串字面量（其内部
+    既不识别注释、也不参与 DELETE 匹配——纯文案非 SQL 载体）；唯独紧跟 FROM 的引号
+    按「引号表名」处理（如 `"daily_kline"`），参与命中。
+
 扫描范围：scripts/ 与 migrations/（生产代码本体）。tests/ 不扫：其中的 DELETE 是对
 临时库/副本的破坏性演练（恢复演练、只读负例），非生产数据删除，不适用禁删红线。
 
@@ -38,8 +45,13 @@ import tokenize
 TABLES = ("daily_kline", "symbol_registry")
 # f-string 里 {expr} 表名占位符（静态判不了，转 WARN）
 _VAR = "__VAR__"
+# DELETE FROM 之后：可选 schema 前缀（裸标识符 + 点，允许空格）、可选表名引号
+# （" / ` / [），再跟 daily_kline|symbol_registry（词边界，daily_kline_ext 不命中）
 RE_DELETE_TABLE = re.compile(
-    r"\bDELETE\s+FROM\s+[\"'`]?\s*(daily_kline|symbol_registry|%s)\b" % _VAR,
+    r"\bDELETE\s+FROM\s+"
+    r"(?:[A-Za-z_][\w]*\s*\.\s*)?"
+    r"[\"'`\[]?\s*"
+    r"(daily_kline|symbol_registry|%s)\b" % _VAR,
     re.IGNORECASE)
 
 SCAN_SUBDIRS = ("scripts", "migrations")
@@ -159,11 +171,45 @@ def scan_file(source, rel):
     return violations, warns
 
 
+def _is_table_quote(source, i):
+    """判断 source[i] 的引号是否是表名引用（前面最近的非空白单词是 FROM）。"""
+    j = i
+    while j > 0 and source[j - 1] in " \t\r\n":
+        j -= 1
+    k = j
+    while k > 0 and (source[k - 1].isalnum() or source[k - 1] == "_"):
+        k -= 1
+    return source[k:j].upper() == "FROM"
+
+
+def _skip_literal(source, i, q):
+    """从 i（引号处）跳过字符串/标识符字面量，返回闭合后的下标。q 为引号字符。"""
+    j = i + 1
+    n = len(source)
+    while j < n:
+        if source[j] == q:
+            if q != "`" and j + 1 < n and source[j + 1] == q:
+                j += 2  # 转义的双引号（'' / ""）
+                continue
+            return j + 1
+        j += 1
+    return n
+
+
 def _strip_sql_comments(source):
-    """剥离 SQL 注释（-- 行注释 / /* */ 块注释），注释位置换成空白以保留行号。"""
+    """剥离 SQL 注释并屏蔽字符串字面量（openclaw 10:28 要求一次到位）。
+
+    口径：
+      · `--` 行注释、`/* */` 块注释 → 换成空白（保留换行，行号不变）；
+      · `'...'` / `"..."` / `` `...` `` 字面量 → 换成空白：字面量内部不识别
+        `--` / `/*`，也不参与 DELETE 匹配（纯文案非 SQL 载体）；
+      · 但紧跟 `FROM` 之后的引号视为「引号表名」，原样保留（含引号），
+        供 RE_DELETE_TABLE 的引号前缀匹配（如 `"daily_kline"`）。
+    """
     out = []
     i, n = 0, len(source)
     while i < n:
+        c = source[i]
         if source.startswith("--", i):
             j = source.find("\n", i)
             j = n if j == -1 else j
@@ -172,10 +218,18 @@ def _strip_sql_comments(source):
         elif source.startswith("/*", i):
             j = source.find("*/", i + 2)
             j = n if j == -1 else j + 2
-            out.append("".join("\n" if c == "\n" else " " for c in source[i:j]))
+            out.append("".join("\n" if ch == "\n" else " " for ch in source[i:j]))
+            i = j
+        elif c in ("'", '"', "`"):
+            if _is_table_quote(source, i):
+                j = _skip_literal(source, i, c)
+                out.append(source[i:j])  # 保留引号表名
+            else:
+                j = _skip_literal(source, i, c)
+                out.append("".join("\n" if ch == "\n" else " " for ch in source[i:j]))
             i = j
         else:
-            out.append(source[i])
+            out.append(c)
             i += 1
     return "".join(out)
 

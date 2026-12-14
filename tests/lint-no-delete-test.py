@@ -163,6 +163,48 @@ chk("MED-4 无 origin/main 基线 → exit 2", rc4 == 2,
     "rc=%d %s" % (rc4, out4.strip()[:140]))
 shutil.rmtree(gd, ignore_errors=True)
 
+# ── MED 矩阵：openclaw 10:28 要求的 10 条 .sql 负例（逐条 rc + 命中行号）──
+def sql_case(name, sql, expect_rc, hit_lines=(), basis=None):
+    d2 = tempfile.mkdtemp(prefix="lintm-")
+    os.makedirs(os.path.join(d2, "migrations"))
+    with open(os.path.join(d2, "migrations", "c.sql"), "w", encoding="utf-8") as f:
+        f.write(sql)
+    bf = os.path.join(d2, "basis.json")
+    with open(bf, "w", encoding="utf-8") as f:
+        json.dump(basis or [], f, ensure_ascii=False)
+    rc5, out5 = run_lint(d2, bf)
+    cond = rc5 == expect_rc
+    detail = "rc=%d(期望%d)" % (rc5, expect_rc)
+    for ln in hit_lines:
+        if ("c.sql:%d " % ln) not in out5:
+            cond = False
+            detail += " 缺c.sql:%d" % ln
+    chk(name, cond, detail + " | " + out5.strip().replace("\n", " ")[:160])
+    shutil.rmtree(d2, ignore_errors=True)
+
+
+sql_case("M1 'a/*b' 后真 DELETE → rc=1 行2",
+         "INSERT INTO t VALUES ('a/*b');\nDELETE FROM daily_kline WHERE 1=0;\n", 1, (2,))
+sql_case("M2 \"a--b\" 后真 DELETE → rc=1 行2",
+         "SELECT \"a--b\";\nDELETE FROM daily_kline WHERE 1=0;\n", 1, (2,))
+sql_case("M3 schema 前缀 main.daily_kline → rc=1 行1",
+         "DELETE FROM main.daily_kline WHERE 1=0;\n", 1, (1,))
+sql_case("M4 引号表名 \"daily_kline\" → rc=1 行1",
+         "DELETE FROM \"daily_kline\" WHERE 1=0;\n", 1, (1,))
+sql_case("M5 -- 行注释 DELETE → rc=0",
+         "-- DELETE FROM daily_kline\nSELECT 1;\n", 0)
+sql_case("M6 /* */ 块注释 DELETE → rc=0",
+         "/* DELETE FROM daily_kline */\nSELECT 1;\n", 0)
+sql_case("M7 字符串里 'DELETE FROM daily_kline' → rc=0",
+         "SELECT 'DELETE FROM daily_kline';\n", 0)
+sql_case("M8 跨行 DELETE\\nFROM daily_kline → rc=1 行1",
+         "DELETE\nFROM daily_kline WHERE 1=0;\n", 1, (1,))
+sql_case("M9 词边界外 daily_kline_ext → rc=0",
+         "DELETE FROM daily_kline_ext WHERE 1=0;\n", 0)
+sql_case("M10 正常 symbol_registry 有 basis → rc=0",
+         "DELETE FROM symbol_registry WHERE code='x';\n", 0, (),
+         [{"path": "migrations/c.sql", "table": "symbol_registry", "basis": "矩阵正常清理"}])
+
 shutil.rmtree(d, ignore_errors=True)
 
 print("\nRESULT:", "ALL PASS" if ok else "HAS FAIL")
