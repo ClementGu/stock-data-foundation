@@ -2,6 +2,28 @@
 
 本项目所有值得记录的变更都在此文件。遵循语义化版本（MAJOR.MINOR.PATCH）。
 
+## [1.2.0] - 2026-12-14
+
+品种生命周期协调层落地：registry / universe / canon 归一口径、审计表、alias 映射与禁删红线，收口 #49 P0 四条。
+
+### Added
+
+- 品种生命周期协调层：`0006_symbol_lifecycle.sql` 新建 `symbol_registry` / `symbol_alias` / `symbol_tag` / `source_coverage`，归一视图 `v_symbol_canon`（递归 CTE 折叠多跳 alias）、唯一 universe 出口 `v_universe_listed`；`scripts/build_registry.py` 幂等重建 registry（#50）。
+- `0007_symbol_status_audit.sql`：`symbol_status_audit` 独立审计表，记录 registry 重建与状态变更（P0-1 #52）。
+- `0008_symbol_alias_seed.sql`：权威 alias 种子 `sz.300114 → sz.302132`（`reason=code_change`、`source=manual`、`effective_from=2025-02-17`，`INSERT OR IGNORE` 幂等）（P0-4 #53）。
+- 禁删红线：`scripts/lint_no_delete.py`（tokenize 词法版）+ `delete-basis.json` 禁删依据基线（#54）；对 `daily_kline` / `symbol_registry` 无依据 DELETE 拦截退出 1，依据读 origin/main 基线并严格校验（P0-3 #53）。
+
+### Changed
+
+- `backfill_tdx.is_stock` 前缀白名单改为运行时取数（不再硬编码），`seed_meta` 双源写入拆独立事务（#51）。
+
+### Verified
+
+- alias 归一实测：`sz.300114` 3421 根 → renamed；`sz.302132` 0 根（映射后按继承旧 bar 判 suspended，不进 universe）。
+- 差集 A（有行情、无登记）≈347 只，只标 status/kind、不物理清行，经 universe 出口剔除。
+- universe 只出 `listed` 正股（`suspended` / `renamed` 不进）。
+- 禁删 lint：M1–M18 矩阵 + schema/引号组合全过，真实仓库自扫 RC=0；run_core 全链 ALL PASS。
+
 ## [1.1.0] - 2026-12-10
 
 真实数据填入前置：`trade_calendar` / `meta_symbol` 采集通道上线，并补掉派生日历的三个高危口径问题。
