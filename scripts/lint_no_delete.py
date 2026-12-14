@@ -200,11 +200,17 @@ def _is_table_quote(source, i):
 
 
 def _skip_literal(source, i, q):
-    """从 i（引号处）跳过字符串/标识符字面量，返回闭合后的下标。q 为引号字符。"""
+    """从 i（引号处）跳过字符串/标识符字面量，返回闭合后的下标。q 为引号字符。
+
+    未闭合时 fail-closed：只屏蔽到行尾（不吞到文件尾），其后行的真 DELETE 仍能被扫到。
+    """
     j = i + 1
     n = len(source)
     while j < n:
-        if source[j] == q:
+        ch = source[j]
+        if ch == "\n":
+            return j  # 未闭合字符串：行尾截止，继续扫描后续行
+        if ch == q:
             if q != "`" and j + 1 < n and source[j + 1] == q:
                 j += 2  # 转义的双引号（'' / ""）
                 continue

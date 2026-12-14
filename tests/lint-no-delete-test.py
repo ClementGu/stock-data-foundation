@@ -211,6 +211,9 @@ sql_case("M12 schema+反引号 main.`daily_kline` → rc=1 行1",
          "DELETE FROM main.`daily_kline` WHERE 1=0;\n", 1, (1,))
 sql_case("M13 schema+方括号 main.[daily_kline] → rc=1 行1",
          "DELETE FROM main.[daily_kline] WHERE 1=0;\n", 1, (1,))
+# 派单缺陷2：未闭合字符串按 fail-closed 处理（不吞文件尾），其后真 DELETE 必抓
+sql_case("M14 未闭合字符串后真 DELETE → rc=1 行2",
+         "INSERT INTO t VALUES ('oops\nDELETE FROM daily_kline WHERE 1=0;\n", 1, (2,))
 
 shutil.rmtree(d, ignore_errors=True)
 
