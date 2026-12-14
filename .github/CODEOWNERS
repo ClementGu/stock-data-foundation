@@ -1,0 +1,3 @@
+# 禁删红线治理依据：delete-basis.json 的任何变更都须经统筹（owner）审批，
+# 防开发者在 PR 里自加一行豁免自己（P0-3 治理洞 D）。
+delete-basis.json @SillyGirl-bot

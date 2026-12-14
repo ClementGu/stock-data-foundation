@@ -19,6 +19,7 @@
   T13 dry-run 只读，不写 registry
   T14 单跳 300114→302132：canon 折叠（旧码→新码）+ head 全局 0 重复
   T15 保留集锁住（300114/899050 重建后仍在）+ daily_kline 全文零 DELETE
+  T16 alias new 端目标无 bar/meta → 仍留一行 unknown（0008 防断链，E）
 """
 import os
 import shutil
@@ -341,7 +342,32 @@ chk("T15 重建后 899050 仍在 registry（347 差集指数代表）",
 chk("T15 daily_kline 全文零 DELETE（build 前后行数不变）",
     kline_before == kline_after, "%d->%d" % (kline_before, kline_after))
 
-for d in (d1, d5, d7, d9, d10, d11, d12, d13, d14, d15):
+# ── T16：alias new 端目标无 bar/meta → 仍留一行 unknown（E：0008 防断链）──
+d16, db16 = new_db()
+c = sqlite3.connect(db16)
+c.execute("INSERT INTO daily_kline(market,code,date,open,high,low,close,volume,"
+          "amount_cents,src,provider,as_of,ingested_at)"
+          " VALUES('sh','600000','2026-12-10',10,10,10,10,1000,100000,"
+          "'tdx','tdx','2026-12-10','2026-12-10T22:00:00+08:00')")
+for i in range(20):
+    c.execute("INSERT INTO trade_calendar(date,is_trading_day,exchange)"
+              " VALUES(?,1,'sh')", ("2026-11-%02d" % (10 + i),))
+c.execute("INSERT OR IGNORE INTO symbol_alias(old_market,old_code,new_market,new_code,"
+          "effective_from,reason,source,created_at) VALUES(?,?,?,?,?,?,?,?)",
+          ("sz", "300114", "sz", "302132", "2025-02-17", "code_change", "test",
+           "2026-12-14T10:00:00+08:00"))
+c.commit()
+c.close()
+rc, out = run_build(db16)
+r16 = registry(db16)
+chk("T16 alias 目标无 bar/meta → build rc=0", rc == 0,
+    "rc=%d %s" % (rc, out[-120:].replace("\n", " ")))
+chk("T16 302132 行存在且 unknown（fail-closed，不进 universe）",
+    r16.get("sz.302132", [None] * 6)[2] == "unknown", str(r16.get("sz.302132")))
+chk("T16 300114 old 端仍 renamed",
+    r16.get("sz.300114", [None] * 6)[2] == "renamed", str(r16.get("sz.300114")))
+
+for d in (d1, d5, d7, d9, d10, d11, d12, d13, d14, d15, d16):
     shutil.rmtree(d, ignore_errors=True)
 
 print("\nRESULT:", "ALL PASS" if ok else "HAS FAIL")

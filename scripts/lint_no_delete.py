@@ -31,6 +31,7 @@ import io
 import json
 import os
 import re
+import subprocess
 import sys
 import tokenize
 
@@ -167,15 +168,49 @@ def scan_sql(source, rel):
 
 
 def load_basis(root):
-    path = os.path.join(root, "delete-basis.json")
-    if not os.path.isfile(path):
-        return None, "缺少 delete-basis.json（禁删依据文件）"
+    """读基线分支的 delete-basis.json 并严格校验每条（P0-3 C/D）。
+
+    治理约束（防同 PR 自证豁免）：
+      · 默认从基线分支读 `git show origin/main:delete-basis.json`，取不到即 exit 2；
+      · 本 PR 对 delete-basis.json 的改动不生效；
+      · 测试/独立验证可用环境变量 LINT_BASIS_FILE 注入一份依据文件。
+
+    每条必须：path 存在且仓库内、table ∈ {daily_kline, symbol_registry}、
+    basis 非空字符串；未知字段拒绝；缺一即 exit 2，绝不静默放行。
+    """
+    env = os.environ.get("LINT_BASIS_FILE")
+    if env:
+        if not os.path.isfile(env):
+            return None, "LINT_BASIS_FILE 指定的依据文件不存在"
+        with open(env, encoding="utf-8") as f:
+            raw_s = f.read()
+    else:
+        p = subprocess.run(["git", "show", "origin/main:delete-basis.json"],
+                           cwd=root, capture_output=True, text=True)
+        if p.returncode != 0:
+            return None, "无法读取基线 delete-basis.json（git show origin/main 失败）"
+        raw_s = p.stdout
     try:
-        raw = json.load(open(path, encoding="utf-8"))
+        raw = json.loads(raw_s)
     except Exception as e:
         return None, "delete-basis.json 解析失败：" + str(e)
     if not isinstance(raw, list):
         return None, "delete-basis.json 顶层应为 list"
+    for b in raw:
+        if not isinstance(b, dict):
+            return None, "delete-basis.json 条目应为 object"
+        unknown = set(b.keys()) - {"path", "table", "basis"}
+        if unknown:
+            return None, "delete-basis.json 含未知字段：" + ",".join(sorted(unknown))
+        path = (b.get("path") or "").strip().lstrip("./")
+        table = (b.get("table") or "").strip()
+        basis = b.get("basis")
+        if not path or ".." in path or not os.path.isfile(os.path.join(root, path)):
+            return None, "delete-basis.json path 不存在或不在仓库内：" + repr(path)
+        if table not in TABLES:
+            return None, "delete-basis.json table 非法：" + repr(table)
+        if not isinstance(basis, str) or not basis.strip():
+            return None, "delete-basis.json basis 必须为非空字符串：" + repr(path)
     return raw, None
 
 

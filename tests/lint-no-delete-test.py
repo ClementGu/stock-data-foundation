@@ -8,12 +8,17 @@
   L3 注释/docstring 的 DELETE 文案 → 放行
   L4 词边界外（daily_kline_ext）→ 放行
   L5 非 SQL 文案（日志）→ 放行
-  L6 有依据的 DELETE FROM symbol_registry（delete-basis.json）→ 放行
+  L6 有依据的 DELETE FROM symbol_registry（基线 basis）→ 放行
   L7 非目标表 DELETE（factor）→ 放行
-  L8 闭合 \"\"\") 之后的 DELETE（openclaw 缺陷 1 复现）→ 违规
-  L9 跨行 DELETE/FROM（openclaw 缺陷 2 复现）→ 违规
+  L8 闭合 \"\"\") 之后的 DELETE（openclaw 缺陷 1）→ 违规
+  L9 跨行 DELETE/FROM（openclaw 缺陷 2）→ 违规
   L10 f-string 变量表名（openclaw 缺陷 3）→ WARN
-  L11 真实仓库跑 → exit 0
+  L11 真实仓库（基线 basis 覆盖 build_registry）→ exit 0
+  L12-L16 C：basis 缺字段/空 basis/path 不存在/table 非法/未知字段 → exit 2
+  L17 D：工作区 delete-basis.json 加豁免也不生效（只读基线）→ 仍违规
+
+说明：生产环境 basis 读 `git show origin/main:delete-basis.json`；测试用环境变量
+LINT_BASIS_FILE 注入「基线」依据文件，模拟 origin/main 版本，使断言不依赖真实 git 状态。
 退出码：0 全过；1 任一失败。
 """
 import json
@@ -35,9 +40,14 @@ def chk(name, cond, detail=""):
     print(("PASS " if cond else "FAIL ") + name + ((" | " + detail) if detail else ""))
 
 
-def run_lint(root):
+def run_lint(root, basis_file=None):
+    env = dict(os.environ)
+    if basis_file:
+        env["LINT_BASIS_FILE"] = basis_file
+    else:
+        env.pop("LINT_BASIS_FILE", None)
     p = subprocess.run([sys.executable, LINT, "--root", root],
-                       capture_output=True, text=True)
+                       capture_output=True, text=True, env=env)
     return p.returncode, (p.stdout or "") + (p.stderr or "")
 
 
@@ -52,7 +62,15 @@ def w(rel, text):
         f.write(text)
 
 
+# 工作区 delete-basis.json 故意写「PR 自证豁免 evil.py」——lint 必须不读它（D）。
 w("delete-basis.json", json.dumps([
+    {"path": "scripts/clean.py", "table": "symbol_registry", "basis": "测试依据"},
+    {"path": "scripts/evil.py", "table": "daily_kline", "basis": "PR 自加的豁免，不该生效"},
+], ensure_ascii=False))
+
+# 基线 basis（模拟 origin/main 版本）：只认 clean.py 的 symbol_registry。
+baseline = os.path.join(d, "baseline.json")
+w("baseline.json", json.dumps([
     {"path": "scripts/clean.py", "table": "symbol_registry", "basis": "测试依据"},
 ], ensure_ascii=False))
 
@@ -66,7 +84,6 @@ def f():
     log('daily_kline 已更新')  # 非 SQL 文案
 ''')
 w("scripts/other.py", '''conn.execute("DELETE FROM factor WHERE market=?")\n''')
-# openclaw 缺陷 1：闭合 \"\"\") 之后的真实 DELETE，不得被状态机吞掉
 w("scripts/close_quote.py", '''def k(conn):
     conn.execute("""
         SELECT 1
@@ -74,20 +91,18 @@ w("scripts/close_quote.py", '''def k(conn):
 def later(conn):
     conn.execute("DELETE FROM daily_kline WHERE 1=0")
 ''')
-# openclaw 缺陷 2：DELETE 与 FROM 跨行，仍要抓
 w("scripts/multiline.py", '''conn.execute("""
     DELETE
     FROM daily_kline
     WHERE date < '2000-01-01'
 """)
 ''')
-# openclaw 缺陷 3：f-string 表名为变量，报 WARN 不静默放行
 w("scripts/fstring_var.py", '''conn.execute(f"DELETE FROM {t} WHERE code='x'")\n''')
 w("migrations/ok.sql", '''-- 无 DELETE 的迁移
 CREATE TABLE IF NOT EXISTS x(a TEXT);
 ''')
 
-rc, out = run_lint(d)
+rc, out = run_lint(d, baseline)
 chk("无依据/跨行/闭合引号后 DELETE 被抓（exit 1）", rc == 1, "rc=%d" % rc)
 for f, tbl in (("evil.py", "daily_kline"), ("evil2.py", "symbol_registry"),
                ("close_quote.py", "daily_kline"), ("multiline.py", "daily_kline")):
@@ -98,15 +113,35 @@ chk("L10 f-string 变量表名报 WARN", "f-string 表名为变量" in out and "
 chk("违规条数恰 4", out.count("✗") == 4, "n=%d" % out.count("✗"))
 chk("WARN 条数恰 1", out.count("⚠") == 1, "n=%d" % out.count("⚠"))
 chk("L6 有依据 clean.py 放行", "scripts/clean.py" not in out, out.replace("\n", " | ")[:240])
-chk("L3/L4/L5 comments.py 放行（注释/docstring/词边界/文案）",
-    "scripts/comments.py" not in out, out.replace("\n", " | ")[:240])
-chk("L7 other.py 放行（DELETE FROM factor 非目标表）",
-    "scripts/other.py" not in out, out.replace("\n", " | ")[:240])
+chk("L3/L4/L5 comments.py 放行", "scripts/comments.py" not in out, out.replace("\n", " | ")[:240])
+chk("L7 other.py 放行", "scripts/other.py" not in out, out.replace("\n", " | ")[:240])
 chk("migrations/ok.sql 放行", "ok.sql" not in out, out.replace("\n", " | ")[:240])
+chk("L17 D：工作区 delete-basis.json 的 evil 豁免不生效（仍违规）",
+    "scripts/evil.py" in out and "daily_kline" in out, out.replace("\n", " | ")[:240])
 
-# ── 真实仓库 ──
-rc2, out2 = run_lint(REPO)
-chk("L11 真实仓库禁删红线全过（exit 0）", rc2 == 0, "rc=%d %s" % (rc2, out2.replace("\n", " | ")[:240]))
+# ── C：basis 非法条目 → exit 2（不放行）──
+def bad_basis(payload, name):
+    p = os.path.join(d, name + ".json")
+    with open(p, "w", encoding="utf-8") as f:
+        f.write(payload)
+    rc2, out2 = run_lint(d, p)
+    chk("L12-L16 C %s → exit 2" % name, rc2 == 2, "rc=%d" % rc2)
+    return rc2, out2
+
+bad_basis(json.dumps([{"path": "scripts/clean.py", "table": "symbol_registry"}]), "缺basis字段")
+bad_basis(json.dumps([{"path": "scripts/clean.py", "table": "symbol_registry", "basis": "  "}]), "basis空串")
+bad_basis(json.dumps([{"path": "scripts/不存在.py", "table": "symbol_registry", "basis": "x"}]), "path不存在")
+bad_basis(json.dumps([{"path": "scripts/clean.py", "table": "factor", "basis": "x"}]), "table非法")
+bad_basis(json.dumps([{"path": "scripts/clean.py", "table": "symbol_registry", "basis": "x", "extra": 1}]), "未知字段")
+
+# ── 真实仓库：注入真实合法依据（build_registry symbol_registry）→ exit 0 ──
+repo_basis = os.path.join(d, "repo_basis.json")
+w("repo_basis.json", json.dumps([
+    {"path": "scripts/build_registry.py", "table": "symbol_registry", "basis": "保留集清理"},
+], ensure_ascii=False))
+rc3, out3 = run_lint(REPO, repo_basis)
+chk("L11 真实仓库（基线 basis 覆盖 build_registry）→ exit 0", rc3 == 0,
+    "rc=%d %s" % (rc3, out3.replace("\n", " | ")[:240]))
 
 shutil.rmtree(d, ignore_errors=True)
 

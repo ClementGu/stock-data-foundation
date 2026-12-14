@@ -122,6 +122,7 @@ def build_rows(conn):
     alias_map = {(r[0], r[1]): (r[2], r[3]) for r in conn.execute(
         "SELECT old_market, old_code, new_market, new_code FROM symbol_alias")}
     alias_old = set(alias_map)
+    alias_new = {(m, c) for m, c in alias_map.values()}
     metas = {r[0] + "." + r[1]: r for r in conn.execute(
         "SELECT market, code, name, board FROM meta_symbol")}
 
@@ -137,10 +138,14 @@ def build_rows(conn):
     out, unknown = [], []
     unresolved = 0
     stale = []
-    # 品种集合 = meta ∪ daily_kline ∪ alias 的 old 端：
+    # 品种集合 = meta ∪ daily_kline ∪ alias 的 old 端 ∪ alias 的 new 端：
     # 换码后的旧代码（如 300114）一旦 bar 被删、又不在 meta，仍必须留一行 renamed，
-    # 否则重建会把旧代码清掉，symbol_alias 变成「有源无头」。
-    keys = set(bars) | set(metas) | {m + "." + c for m, c in alias_old}
+    # 否则重建会把旧代码清掉，symbol_alias 变成「有源无头」；
+    # 新代码（如 302132）物理零 bar 且可能不在 meta，也必须留一行（unknown），
+    # 否则 alias 链末端「不在库」，check_alias_chains 会误判断链、build 挂掉。
+    keys = (set(bars) | set(metas)
+            | {m + "." + c for m, c in alias_old}
+            | {m + "." + c for m, c in alias_new})
     for key in sorted(keys):
         market, code = key.split(".", 1)
         meta = metas.get(key)
@@ -151,6 +156,10 @@ def build_rows(conn):
         if (market, code) in alias_old:
             # old 端一律 renamed（无论有无 bar/meta），历史归 new，供 canon 折叠。
             status = "renamed"
+        elif (market, code) in alias_new and not bar:
+            # alias new 端物理零 bar 且无继承（old 端也零 bar）→ unknown：
+            # 不静默归 delisted，也不进 universe，等回填后复核。
+            status = "unknown"
         elif bar and last_seen == latest:
             status = "listed"
         elif bar and cut and last_seen >= cut:
