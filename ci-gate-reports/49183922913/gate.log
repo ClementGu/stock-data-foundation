@@ -1,0 +1,115 @@
+▸ base=main
+open-code-review v1.14.3 (f6379f71) linux/amd64
+built at: 2026-11-24T08:10:10Z
+https://github.com/alibaba/open-code-review
+▸ 判定脚本来自 origin/main
+▸ provider=deepseek model=deepseek-reasoner（key 由环境变量注入）
+▸ mode=review --from origin/main
+[ocr] 5 file(s) changed, reviewing 5 in /home/runner/work/stock-data-foundation/stock-data-foundation
+[ocr] estimated cost: ~5 file(s), est. 194K input + 26K output ≈ 220K total tokens (rough; agent tool-use inflates this — actual reported after run)
+[ocr] token budget: 5.0M (dispatch stops once exceeded)
+[ocr] Plan completed for group "migrations/0006_symbol_lifecycle.sql,scripts/build_registry.py,tests/migrate-test.py,tests/run_core.sh,tests/symbol-lifecycle-test.py"
+[ocr]   ▶ file_read file_path=scripts/build_registry.py start_line=95 end_line=200
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search file_patterns=[scripts/load.py] use_perl_regexp=true search_text=def now_rfc3339|class MarketLock
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=scripts/load.py start_line=30 end_line=130
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=应用 file_patterns=[scripts/migrate.py]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=scripts/migrate.py start_line=1 end_line=160
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=migrations/
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=tests/migrate-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=migrations|build_registry|symbol_registry file_patterns=[scripts/selfcheck.py] use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read start_line=196 end_line=300 file_path=scripts/build_registry.py
+[ocr]   ✔ file_read (1ms)
+[ocr]   ▶ file_read end_line=250 file_path=scripts/selfcheck.py start_line=120
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ file_read file_path=scripts/load.py start_line=1 end_line=80
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/migrate-test.py
+[ocr]   ✔ file_read (1ms)
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (1ms)
+[ocr]   ▶ file_read file_path=scripts/migrate.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=contracts
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search search_text=symbol_registry
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read file_path=contracts/market/schema.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=check_contract
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search search_text=check_contract file_patterns=[scripts/ tests/]
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read file_path=scripts/selfcheck.py start_line=150 end_line=260
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=SELECT \*|re.compile file_patterns=[scripts/] use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=def check_hardcoded_paths file_patterns=[scripts/selfcheck.py]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read end_line=150 file_path=scripts/selfcheck.py start_line=100
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=SELECT \* file_patterns=[tests/exit-code-test.py] use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=tests/exit-code-test.py start_line=55 end_line=100
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=0005_sync_applied
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read file_path=migrations/0002_derived.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=trade_calendar file_patterns=[scripts/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read end_line=430 file_path=scripts/seed_meta.py start_line=380
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/build_registry.py start_line=120 end_line=240
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=v_symbol_canon
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read start_line=240 end_line=360 file_path=scripts/build_registry.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read start_line=180 end_line=260 file_path=tests/symbol-lifecycle-test.py
+[ocr]   ✔ file_read (4ms)
+[ocr]   ▶ code_search search_text=exit-codes
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read file_path=scripts/selfcheck.py start_line=1 end_line=60
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=mode=ro file_patterns=[scripts/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search file_patterns=[scripts/backfill_tdx.py scripts/apply.py] search_text=MarketLock
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_find query_name=migrations/
+[ocr]   ✔ file_find (3ms)
+[ocr]   ▶ file_read end_line=180 file_path=tests/symbol-lifecycle-test.py start_line=44
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=sqlite_version
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ file_read file_path=tests/negative-test.py
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] Review filter removed 1 comment(s) for group "migrations/0006_symbol_lifecycle.sql,scripts/build_registry.py,tests/migrate-test.py,tests/run_core.sh,tests/symbol-lifecycle-test.py"
+[ocr] Results written to ocr-report.json
+▸ 豁免名单取自 origin/main（PR 改不动它）
+────────────────────────────────────────────────────────
+status=complete  files_reviewed=5  comments=4
+severity: low=3, medium=1
+tokens=2085008  elapsed=7m31s
+
+✓ 通过：5 个文件审过，critical,high 级别 0 条。
+  注意口径：这只说明「ocr 没报严重问题」，不等于代码合格——
+  官方承认其大 PR 召回低于通用 agent，是拿召回换精度。
+verdict=pass
+coverage=5
+blocked=0
+────────────────────────────────────────────────────────
+门禁结论：exit 0
