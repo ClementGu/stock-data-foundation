@@ -1,0 +1,207 @@
+▸ base=main
+open-code-review v1.14.3 (f6379f71) linux/amd64
+built at: 2026-11-24T08:10:10Z
+https://github.com/alibaba/open-code-review
+▸ 判定脚本来自 origin/main
+▸ provider=deepseek model=deepseek-reasoner（key 由环境变量注入）
+▸ mode=review --from origin/main
+[ocr] 8 file(s) changed, reviewing 8 in /home/runner/work/stock-data-foundation/stock-data-foundation
+[ocr] estimated cost: ~8 file(s), est. 222K input + 42K output ≈ 264K total tokens (rough; agent tool-use inflates this — actual reported after run)
+[ocr] token budget: 5.0M (dispatch stops once exceeded)
+[ocr] Skipping plan phase for group ".github/CODEOWNERS" (1 file(s), max 3 lines, total 3 lines)
+[ocr]   ▶ file_find query_name=delete-basis.json
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_find query_name=CODEOWNERS
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search search_text=delete-basis
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=CODEOWNERS
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read file_path=scripts/selfcheck.py start_line=1 end_line=90
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=docs/wbs.md start_line=55 end_line=120
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=CODEOWNERS
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=.github/CODEOWNERS
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] No tool calls parsed for .github/CODEOWNERS, retrying...
+[ocr]   ▶ file_find query_name=CODEOWNERS
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_find query_name=delete-basis.json
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_find query_name=CODEOWNERS side=old
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=delete-basis.json
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=CODEOWNERS
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ code_search search_text=ClementGu
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read file_path=CODEOWNERS
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/selfcheck.py start_line=1 end_line=120
+[ocr]   ✔ file_read (2ms)
+[ocr] Round 2/2 added no new findings for group ".github/CODEOWNERS"; stopping early
+[ocr] Plan completed for group "scripts/lint_no_delete.py,tests/lint-no-delete-test.py,tests/run_core.sh"
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=migrations/0008_symbol_alias_seed.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=DELETE FROM file_patterns=[migrations/ scripts/]
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=FSTRING_START|FSTRING_MIDDLE|FSTRING_END file_patterns=[*.py] use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=requires-python|python_requires|3\.1[0-9] use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=delete-basis file_patterns=[*]
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search file_patterns=[.github/ scripts/] search_text=lint_no_delete|lint-no-delete
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read file_path=scripts/build_registry.py start_line=290 end_line=345
+[ocr]   ✔ file_read (2ms)
+[ocr] Plan completed for group "migrations/0008_symbol_alias_seed.sql,scripts/build_registry.py,tests/migrate-test.py,tests/symbol-lifecycle-test.py"
+[ocr]   ▶ code_search file_patterns=[scripts/ migrations/] search_text=ATTACH|main\. use_perl_regexp=true
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search file_patterns=[.github/workflows/] search_text=branches:
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ code_search file_patterns=[migrations/] search_text=CREATE TABLE symbol_alias
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=scripts/build_registry.py start_line=80 end_line=230
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read start_line=230 end_line=369 file_path=scripts/build_registry.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search file_patterns=[migrations/] search_text=symbol_alias
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=migrations/0006_symbol_lifecycle.sql start_line=1 end_line=110
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/symbol-lifecycle-test.py start_line=1 end_line=140
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=def classify_kind file_patterns=[scripts/build_registry.py]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=scripts/migrate.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/symbol-lifecycle-test.py start_line=140 end_line=375
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=300114
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ code_search search_text=302132
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_find query_name=delete-basis
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_find query_name=run_core
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=delete-basis.json
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/lint_no_delete.py start_line=40 end_line=140
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=1, 2, 4, 5, 6, 7
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ code_search search_text=UNKNOWN_ALLOW
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read file_path=scripts/build_registry.py start_line=1 end_line=80
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=effective_from
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ file_read file_path=migrations/0006_symbol_lifecycle.sql start_line=104 end_line=120
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/migrate-test.py start_line=40 end_line=220
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=225 file_path=scripts/lint_no_delete.py start_line=140
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=run_core|python-version file_patterns=[.github/workflows/code-review.yml docs/USAGE.md]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search file_patterns=[.github/workflows/] search_text=python-version|run_core|selfcheck use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_find query_name=.github/workflows/
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search file_patterns=[scripts/ *.sh *.yml] search_text=run_core
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] No tool calls parsed for scripts/lint_no_delete.py,tests/lint-no-delete-test.py,tests/run_core.sh, retrying...
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ file_read file_path=scripts/build_registry.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=migrations/0006
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=migrations/0006_symbol_lifecycle.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/symbol-lifecycle-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/migrate-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=302132
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=DELETE FROM
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ code_search search_text=daily_kline file_patterns=[scripts/ migrations/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=scripts/migrate.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=delete-basis
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read_diff
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ file_read file_path=delete-basis.json
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/lint_no_delete.py start_line=100 end_line=200
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/lint_no_delete.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/lint_no_delete.py start_line=200 end_line=279
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/lint-no-delete-test.py start_line=1 end_line=60
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=300114
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ code_search search_text=中航成飞
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read_diff path_array=[tests/run_core.sh .github/CODEOWNERS]
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ file_find query_name=delete-basis
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search search_text=symbol_alias file_patterns=[tests/ scripts/]
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=lint_no_delete|lint-no-delete
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ file_find query_name=.github/workflows
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search search_text=lint_no_delete|lint-no-delete|delete-basis use_perl_regexp=true
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ file_read file_path=.github/workflows/code-review.yml
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=run_core
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ file_read end_line=100 file_path=tests/run_core.sh start_line=1
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=migrations/
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ file_read end_line=345 file_path=scripts/build_registry.py start_line=305
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/lint-no-delete-test.py start_line=60 end_line=147
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search file_patterns=[docs/ artifacts/] use_perl_regexp=true search_text=禁删|delete-basis|P0-3
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] Results written to ocr-report.json
+▸ 豁免名单取自 origin/main（PR 改不动它）
+────────────────────────────────────────────────────────
+status=complete  files_reviewed=8  comments=15
+severity: high=2, low=7, medium=6
+tokens=1979406  elapsed=5m12s
+
+✗ 存在 2 条 fail 级别发现（阈值 critical,high），门禁拦截：
+   [high/bug] .github/CODEOWNERS:1  This new file silently disables the existing ownership policy. The repo already has a root `CODEOWNERS` (`* @ClementGu` + the contracts/migrations/scripts/tests rules in its header
+   [high/security] .github/CODEOWNERS:3  The rule does not protect itself, so the stated goal ("prevent a developer from exempting themselves in the PR") is still bypassable: a PR can simply edit/delete this very line (or
+verdict=blocked
+coverage=8
+blocked=2
+────────────────────────────────────────────────────────
+门禁结论：exit 1
