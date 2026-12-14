@@ -9,3 +9,5 @@
 # 账号确定后，把上面注释对应行替换为具体 @账号 规则。
 
 * @ClementGu
+delete-basis.json @ClementGu
+CODEOWNERS @ClementGu

@@ -74,7 +74,7 @@ if [ "$rc" = "0" ]; then
   "$PYTHON_BIN" tests/symbol-lifecycle-test.py || { echo "FAILED: tests/symbol-lifecycle-test.py"; exit 1; }
   # P0-3 禁删红线：daily_kline / symbol_registry 的 DELETE 必须有 delete-basis.json 依据
   # （#49 v6 §2.3）；三类语义口径：注释/docstring/词边界/文案放行，SQL 表本体引用抓。
-  python3 tests/lint-no-delete-test.py || { echo "FAILED: tests/lint-no-delete-test.py"; exit 1; }
+  "$PYTHON_BIN" tests/lint-no-delete-test.py || { echo "FAILED: tests/lint-no-delete-test.py"; exit 1; }
   "$PYTHON_BIN" tests/negative-test.py || { echo "FAILED: tests/negative-test.py"; exit 1; }  # M7 负例 T17-T20
 fi
 

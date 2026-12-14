@@ -43,6 +43,10 @@ RE_DELETE_TABLE = re.compile(
     re.IGNORECASE)
 
 SCAN_SUBDIRS = ("scripts", "migrations")
+# FSTRING_* 是 Python 3.12+ 才有的 tokenize 常量；3.11 及以下取不到就退回普通 STRING 分支
+_FSTRING_START = getattr(tokenize, "FSTRING_START", None)
+_FSTRING_MIDDLE = getattr(tokenize, "FSTRING_MIDDLE", None)
+_FSTRING_END = getattr(tokenize, "FSTRING_END", None)
 
 
 def repo_root():
@@ -106,16 +110,16 @@ def _string_groups(source):
             i = j
             groups.append(("".join(parts), start_ln))
 
-        elif t.type == tokenize.FSTRING_START:
+        elif _FSTRING_START is not None and t.type == _FSTRING_START:
             start_ln = t.start[0]
             buf = []
             j = i + 1
             while j < n:
                 tj = tokens[j]
-                if tj.type == tokenize.FSTRING_END:
+                if _FSTRING_END is not None and tj.type == _FSTRING_END:
                     j += 1
                     break
-                if tj.type == tokenize.FSTRING_MIDDLE:
+                if _FSTRING_MIDDLE is not None and tj.type == _FSTRING_MIDDLE:
                     buf.append(tj.string)
                 elif tj.type == tokenize.OP and tj.string == "{":
                     # {expr}：整段替换为占位符（含嵌套 {}）
@@ -155,15 +159,37 @@ def scan_file(source, rel):
     return violations, warns
 
 
+def _strip_sql_comments(source):
+    """剥离 SQL 注释（-- 行注释 / /* */ 块注释），注释位置换成空白以保留行号。"""
+    out = []
+    i, n = 0, len(source)
+    while i < n:
+        if source.startswith("--", i):
+            j = source.find("\n", i)
+            j = n if j == -1 else j
+            out.append(" " * (j - i))
+            i = j
+        elif source.startswith("/*", i):
+            j = source.find("*/", i + 2)
+            j = n if j == -1 else j + 2
+            out.append("".join("\n" if c == "\n" else " " for c in source[i:j]))
+            i = j
+        else:
+            out.append(source[i])
+            i += 1
+    return "".join(out)
+
+
 def scan_sql(source, rel):
-    """SQL 文件纯文本扫描（tokenize 不适用于非 Python 文件）。"""
+    """SQL 文件纯文本扫描：先剥离 -- 行注释与 /* */ 块注释，再匹配 DELETE（tokenize 不适用 SQL）。"""
+    text = _strip_sql_comments(source)
     violations = []
-    for m in RE_DELETE_TABLE.finditer(source):
+    for m in RE_DELETE_TABLE.finditer(text):
         tbl = m.group(1)
         if tbl == _VAR:
             continue
-        ln = source.count("\n", 0, m.start()) + 1
-        violations.append((tbl, ln, source.strip()[:80]))
+        ln = text.count("\n", 0, m.start()) + 1
+        violations.append((tbl, ln, text.strip()[:80]))
     return violations, []
 
 

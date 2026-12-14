@@ -98,6 +98,14 @@ w("scripts/fstring_var.py", '''conn.execute(f"DELETE FROM {t} WHERE code='x'")\n
 w("migrations/ok.sql", '''-- 无 DELETE 的迁移
 CREATE TABLE IF NOT EXISTS x(a TEXT);
 ''')
+# MED-3：SQL 注释里的 DELETE 不误报（-- 行注释 + /* */ 块注释）
+w("migrations/comment.sql", '''-- 历史迁移曾 DELETE FROM daily_kline（仅注释说明）
+/* 旧逻辑：DELETE FROM daily_kline WHERE date < cutoff */
+CREATE TABLE IF NOT EXISTS y(a TEXT);
+''')
+# MED-5：.sql 真 DELETE 无依据 → 违规
+w("migrations/real_delete.sql", '''DELETE FROM daily_kline WHERE 1=0;
+''')
 
 rc, out = run_lint(d, baseline)
 chk("无依据/跨行/闭合引号后 DELETE 被抓（exit 1）", rc == 1, "rc=%d" % rc)
@@ -107,12 +115,16 @@ for f, tbl in (("evil.py", "daily_kline"), ("evil2.py", "symbol_registry"),
         ("scripts/%s" % f) in out and tbl in out, out.replace("\n", " | ")[:240])
 chk("L10 f-string 变量表名报 WARN", "f-string 表名为变量" in out and "fstring_var.py" in out,
     out.replace("\n", " | ")[:240])
-chk("违规条数恰 4", out.count("✗") == 4, "n=%d" % out.count("✗"))
+chk("违规条数恰 5", out.count("✗") == 5, "n=%d" % out.count("✗"))
 chk("WARN 条数恰 1", out.count("⚠") == 1, "n=%d" % out.count("⚠"))
 chk("L6 有依据 clean.py 放行", "scripts/clean.py" not in out, out.replace("\n", " | ")[:240])
 chk("L3/L4/L5 comments.py 放行", "scripts/comments.py" not in out, out.replace("\n", " | ")[:240])
 chk("L7 other.py 放行", "scripts/other.py" not in out, out.replace("\n", " | ")[:240])
 chk("migrations/ok.sql 放行", "ok.sql" not in out, out.replace("\n", " | ")[:240])
+chk("MED-3 migrations/comment.sql 注释 DELETE 放行", "comment.sql" not in out,
+    out.replace("\n", " | ")[:240])
+chk("MED-5 migrations/real_delete.sql 真 DELETE 违规",
+    "real_delete.sql" in out and "daily_kline" in out, out.replace("\n", " | ")[:240])
 chk("L17 D：工作区 delete-basis.json 的 evil 豁免不生效（仍违规）",
     "scripts/evil.py" in out and "daily_kline" in out, out.replace("\n", " | ")[:240])
 
@@ -139,6 +151,17 @@ w("repo_basis.json", json.dumps([
 rc3, out3 = run_lint(REPO, repo_basis)
 chk("L11 真实仓库（基线 basis 覆盖 build_registry）→ exit 0", rc3 == 0,
     "rc=%d %s" % (rc3, out3.replace("\n", " | ")[:240]))
+
+# ── MED-4：生产路径无 origin/main 基线 → exit 2（git show 取不到，不伪造）──
+gd = tempfile.mkdtemp(prefix="lintgit-")
+os.makedirs(os.path.join(gd, "scripts"))
+with open(os.path.join(gd, "scripts", "x.py"), "w", encoding="utf-8") as f:
+    f.write('conn.execute("DELETE FROM daily_kline WHERE 1=0")\n')
+subprocess.run(["git", "init", "-q", gd], check=True)
+rc4, out4 = run_lint(gd)  # 不传 --basis-file → 走 git show origin/main → 失败
+chk("MED-4 无 origin/main 基线 → exit 2", rc4 == 2,
+    "rc=%d %s" % (rc4, out4.strip()[:140]))
+shutil.rmtree(gd, ignore_errors=True)
 
 shutil.rmtree(d, ignore_errors=True)
 
