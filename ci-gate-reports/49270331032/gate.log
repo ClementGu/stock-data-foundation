@@ -1,0 +1,178 @@
+▸ base=main
+open-code-review v1.14.3 (f6379f71) linux/amd64
+built at: 2026-11-24T08:10:10Z
+https://github.com/alibaba/open-code-review
+▸ 判定脚本来自 origin/main
+▸ provider=deepseek model=deepseek-reasoner（key 由环境变量注入）
+▸ mode=review --from origin/main
+[ocr] 8 file(s) changed, reviewing 8 in /home/runner/work/stock-data-foundation/stock-data-foundation
+[ocr] estimated cost: ~8 file(s), est. 251K input + 42K output ≈ 293K total tokens (rough; agent tool-use inflates this — actual reported after run)
+[ocr] token budget: 5.0M (dispatch stops once exceeded)
+[ocr] Plan completed for group "migrations/0008_symbol_alias_seed.sql,scripts/build_registry.py,tests/migrate-test.py,tests/symbol-lifecycle-test.py"
+[ocr]   ▶ code_search file_patterns=[migrations/*.sql] search_text=CREATE TABLE symbol_alias
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read start_line=80 end_line=260 file_path=scripts/build_registry.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search file_patterns=[migrations/] search_text=symbol_alias
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=migrations/0006_symbol_lifecycle.sql
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=migrations/0007_symbol_status_audit.sql
+[ocr]   ✔ file_read (1ms)
+[ocr] Plan completed for group "CODEOWNERS,scripts/lint_no_delete.py,tests/lint-no-delete-test.py,tests/run_core.sh"
+[ocr]   ▶ file_read file_path=scripts/lint_no_delete.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_find query_name=migrate.py
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=scripts/migrate.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search file_patterns=[tests/] search_text=_schema_history
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_find query_name=delete-basis.json
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read end_line=120 file_path=tests/run_core.sh start_line=1
+[ocr]   ✔ file_read (1ms)
+[ocr]   ▶ file_read file_path=CODEOWNERS
+[ocr]   ✔ file_read (1ms)
+[ocr]   ▶ file_read_diff
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ code_search search_text=应用 6 个|应用 7 个|symbol_alias|300114 use_perl_regexp=true file_patterns=[tests/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read_diff
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ file_read file_path=delete-basis.json
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search use_perl_regexp=true file_patterns=[scripts/ migrations/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=python-version|3\.14|PYTHON_BIN use_perl_regexp=true file_patterns=[.github/ *.yml *.yaml]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=tests/symbol-lifecycle-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=lint_no_delete
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ code_search search_text=lint-no-delete|lint_no_delete file_patterns=[scripts/selfcheck.py .github/ scripts/python]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ code_search file_patterns=[scripts/selfcheck.py .github/] search_text=delete
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read end_line=120 file_path=scripts/lint_no_delete.py start_line=90
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search file_patterns=[migrations/] search_text=INSERT
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search file_patterns=[tests/] search_text=migrate.py
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_find query_name=migrations/
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=tests/migrate-test.py start_line=1 end_line=230
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/lint_no_delete.py start_line=195 end_line=330
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search file_patterns=[.github/] search_text=run_core.sh|lint|selfcheck use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_find query_name=.github/
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search file_patterns=[scripts/selfcheck.py] search_text=quality-gate|python3 scripts|tests/run_core use_perl_regexp=true
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read end_line=80 file_path=scripts/build_registry.py start_line=1
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=369 file_path=scripts/build_registry.py start_line=260
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/selfcheck.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=run_core.sh
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ code_search search_text=0007_symbol_status_audit|0006_symbol_lifecycle file_patterns=[*.py *.sh *.json *.md]
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ code_search search_text=0008 file_patterns=[*.py *.sh *.json]
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search file_patterns=[tests/] search_text=build_registry
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search file_patterns=[tests/ scripts/] search_text=symbol_registry
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read end_line=345 file_path=scripts/build_registry.py start_line=315
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=应用 \d+ 个|已记录 seq|待应用 seq use_perl_regexp=true file_patterns=[tests/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search file_patterns=[scripts/] search_text=symbol_alias
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search file_patterns=[*.md *.json] search_text=symbol_alias
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read end_line=402 file_path=scripts/lint_no_delete.py start_line=330
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search case_sensitive=false file_patterns=[migrations/] search_text=insert
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search file_patterns=[tests/] search_text=302132|301234
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=302132|301234 use_perl_regexp=true file_patterns=[tests/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search file_patterns=[scripts/ tests/ migrations/ docs/] search_text=302132
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read start_line=150 end_line=185 file_path=tests/lint-no-delete-test.py
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=90 file_path=scripts/lint_no_delete.py start_line=40
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search file_patterns=[scripts/lint_no_delete.py] search_text=DELETE FROM
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ file_read file_path=migrations/.schema_history
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search use_perl_regexp=true file_patterns=[*.md *.txt *.json *.yml *.yaml]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_find query_name=quality-gate
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search file_patterns=[.github/ scripts/] search_text=selfcheck.py|run_core use_perl_regexp=true
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search file_patterns=[scripts/] search_text=migrations
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read file_path=scripts/quality-gate.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/selfcheck.py start_line=140 end_line=180
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=v_symbol_canon
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ code_search search_text=300114
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ file_read file_path=tests/pack-test.py start_line=55 end_line=150
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search file_patterns=[tests/ scripts/] search_text=v_universe_listed|symbol_tag|v_symbol_canon use_perl_regexp=true
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ code_search search_text=DELETE side=new
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ file_find query_name=delete-basis.json
+[ocr]   ✔ file_find (1ms)
+[ocr]   ▶ file_read_diff
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ file_read file_path=delete-basis.json
+[ocr]   ✔ file_read (5ms)
+[ocr]   ▶ file_read end_line=350 file_path=scripts/build_registry.py start_line=300
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search file_patterns=[tests/] search_text=sqlite_master|symbol_alias use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=tests/backup-test.py start_line=112 end_line=135
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/personal-test.py start_line=45 end_line=70
+[ocr]   ✔ file_read (1ms)
+[ocr]   ▶ file_read file_path=tests/run_core.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=CODEOWNERS
+[ocr]   ✔ file_read (1ms)
+[ocr]   ▶ file_read file_path=tests/lint-no-delete-test.py start_line=100 end_line=170
+[ocr]   ✔ file_read (2ms)
+[ocr] Round 1/2 added no new findings for group "migrations/0008_symbol_alias_seed.sql,scripts/build_registry.py,tests/migrate-test.py,tests/symbol-lifecycle-test.py"; stopping early
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] Results written to ocr-report.json
+▸ 豁免名单取自 origin/main（PR 改不动它）
+────────────────────────────────────────────────────────
+status=complete  files_reviewed=8  comments=9
+severity: low=5, medium=4
+tokens=2255638  elapsed=4m39s
+
+✓ 通过：8 个文件审过，critical,high 级别 0 条。
+  注意口径：这只说明「ocr 没报严重问题」，不等于代码合格——
+  官方承认其大 PR 召回低于通用 agent，是拿召回换精度。
+verdict=pass
+coverage=8
+blocked=0
+────────────────────────────────────────────────────────
+门禁结论：exit 0
