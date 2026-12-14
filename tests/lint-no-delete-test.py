@@ -221,6 +221,9 @@ sql_case("M16 反引号schema+反引号表名 `main`.`daily_kline` → rc=1 行1
          "DELETE FROM `main`.`daily_kline` WHERE 1=0;\n", 1, (1,))
 sql_case("M17 方括号schema+方括号表名 [main].[daily_kline] → rc=1 行1",
          "DELETE FROM [main].[daily_kline] WHERE 1=0;\n", 1, (1,))
+# openclaw 追加：未闭合块注释只屏蔽到行尾，其后真 DELETE 必抓
+sql_case("M18 未闭合块注释后真 DELETE → rc=1 行2",
+         "/* 未闭合块注释\nDELETE FROM daily_kline WHERE 1=0;\n", 1, (2,))
 
 shutil.rmtree(d, ignore_errors=True)
 

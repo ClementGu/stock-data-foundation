@@ -243,7 +243,8 @@ def _strip_sql_comments(source):
     """剥离 SQL 注释并屏蔽字符串字面量（openclaw 10:28 要求一次到位）。
 
     口径：
-      · `--` 行注释、`/* */` 块注释 → 换成空白（保留换行，行号不变）；
+      · `--` 行注释、`/* */` 块注释 → 换成空白（保留换行，行号不变）；未闭合的
+        注释/字符串只屏蔽到行尾，不吞文件尾（其后行的真 DELETE 必被抓到，fail-closed）；
       · `'...'` / `"..."` / `` `...` `` 字面量 → 换成空白：字面量内部不识别
         `--` / `/*`，也不参与 DELETE 匹配（纯文案非 SQL 载体）；
       · 但紧跟 `FROM` 之后的引号视为「引号表名」，原样保留（含引号），
@@ -259,8 +260,13 @@ def _strip_sql_comments(source):
             out.append(" " * (j - i))
             i = j
         elif source.startswith("/*", i):
-            j = source.find("*/", i + 2)
-            j = n if j == -1 else j + 2
+            end = source.find("*/", i + 2)
+            if end == -1:
+                # 未闭合块注释：只屏蔽到行尾，其后行的真 DELETE 仍可被抓到（fail-closed）
+                j = source.find("\n", i + 2)
+                j = n if j == -1 else j
+            else:
+                j = end + 2
             out.append("".join("\n" if ch == "\n" else " " for ch in source[i:j]))
             i = j
         elif c in ("'", '"', "`"):
