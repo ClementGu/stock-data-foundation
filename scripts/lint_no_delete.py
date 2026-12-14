@@ -20,7 +20,9 @@
 `.sql` 文件命中判据（纯文本扫描，见 _strip_sql_comments / scan_sql）：
   · 命中：DELETE + FROM + [可选 schema. 前缀] + [可选 " / ` / [ 表名引号] +
     daily_kline|symbol_registry（词边界，故 daily_kline_ext 不命中）；跨行 DELETE/FROM 也命中；
-    schema 前缀与引号表名可组合：main."daily_kline"、main.`daily_kline`、main.[daily_kline] 均命中；
+    schema 前缀与引号表名可组合，schema 本身也可带引号：
+    main."daily_kline"、main.`daily_kline`、main.[daily_kline]、
+    "main"."daily_kline"、`main`.`daily_kline`、[main].[daily_kline] 均命中；
   · 放行：`--` 行注释、`/* */` 块注释；`'...'`/`"..."`/`...` 字符串字面量（其内部
     既不识别注释、也不参与 DELETE 匹配——纯文案非 SQL 载体）；唯独紧跟 FROM 或
     schema. 之后的引号按「引号表名」处理（如 "daily_kline"），参与命中。
@@ -46,11 +48,13 @@ import tokenize
 TABLES = ("daily_kline", "symbol_registry")
 # f-string 里 {expr} 表名占位符（静态判不了，转 WARN）
 _VAR = "__VAR__"
-# DELETE FROM 之后：可选 schema 前缀（裸标识符 + 点，允许空格）、可选表名引号
+# schema 前缀标识符：裸标识符或带引号（"main" / `main` / [main]）
+_SCHEMA_IDENT = r'(?:[A-Za-z_][\w]*|"[^"]*"|`[^`]*`|\[[^\]]*\])'
+# DELETE FROM 之后：可选 schema 前缀（裸/带引号标识符 + 点，允许空格）、可选表名引号
 # （" / ` / [），再跟 daily_kline|symbol_registry（词边界，daily_kline_ext 不命中）
 RE_DELETE_TABLE = re.compile(
     r"\bDELETE\s+FROM\s+"
-    r"(?:[A-Za-z_][\w]*\s*\.\s*)?"
+    r"(?:" + _SCHEMA_IDENT + r"\s*\.\s*)?"
     r"[\"'`\[]?\s*"
     r"(daily_kline|symbol_registry|%s)\b" % _VAR,
     re.IGNORECASE)
@@ -172,12 +176,31 @@ def scan_file(source, rel):
     return violations, warns
 
 
+def _skip_schema_ident(source, j):
+    """从位置 j 往前跳过一个 schema 标识符（裸标识符或带引号 "main"/`main`/[main]），
+    返回标识符起始位置。"""
+    if j > 0 and source[j - 1] in ('"', '`', ']'):
+        close = source[j - 1]
+        open_c = {'"': '"', '`': '`', ']': '['}[close]
+        j -= 1
+        while j > 0 and source[j - 1] != open_c:
+            j -= 1
+        if j > 0:
+            j -= 1  # 跳过开引号
+        return j
+    k = j
+    while k > 0 and (source[k - 1].isalnum() or source[k - 1] == "_"):
+        k -= 1
+    return k
+
+
 def _is_table_quote(source, i):
     """判断 source[i] 的引号是否是表名引用。
 
-    支持两种形态：DELETE FROM "daily_kline"（引号紧跟 FROM）、
-    DELETE FROM main."daily_kline"（schema. 后接引号表名）。
-    回溯规则：跳过空白 → 若前一字符是 '.' 则再跳过 schema 标识符与空白 →
+    支持：DELETE FROM "daily_kline"（引号紧跟 FROM）、
+          DELETE FROM main."daily_kline"（裸 schema. 后接引号表名）、
+          DELETE FROM "main"."daily_kline"（带引号 schema. 后接引号表名）。
+    回溯规则：跳过空白 → 若前一字符是 '.' 则再跳过 schema 标识符（裸/带引号）与空白 →
     最近一个单词须是 FROM。
     """
     j = i
@@ -187,10 +210,7 @@ def _is_table_quote(source, i):
         j -= 1  # 跳过点
         while j > 0 and source[j - 1] in " \t\r\n":
             j -= 1
-        k = j
-        while k > 0 and (source[k - 1].isalnum() or source[k - 1] == "_"):
-            k -= 1
-        j = k
+        j = _skip_schema_ident(source, j)
     while j > 0 and source[j - 1] in " \t\r\n":
         j -= 1
     k = j
