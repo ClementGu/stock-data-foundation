@@ -3,7 +3,8 @@
 """symbol_registry 回归（#49 设计书 §4/§6）。
 
 覆盖：
-  T1 分类正确：listed/suspended/delisted/unknown × stock/bond/index（窗口内→listed；超窗口+在市→suspended）
+  T1 分类正确：listed/suspended/delisted/unknown × stock/bond/index（窗口内→listed；超窗口+在市→suspended；
+     0008 已写 300114→302132：alias old→renamed、alias new 继承 bar→suspended）
   T2 v_universe_listed 只含 listed 正股（suspended 不进），排除非 stock
   T3 幂等：连跑两次行数不变、字段一致
   T4 清理：上一轮存在但本轮已不存在的品种会被删除（临时表保留集）
@@ -18,6 +19,7 @@
   T13 dry-run 只读，不写 registry
   T14 单跳 300114→302132：canon 折叠（旧码→新码）+ head 全局 0 重复
   T15 保留集锁住（300114/899050 重建后仍在）+ daily_kline 全文零 DELETE
+  T16 alias new 端目标无 bar/meta → 仍留一行 unknown（0008 防断链，E）
 """
 import os
 import shutil
@@ -54,6 +56,7 @@ def seed(db):
     mk("sh", "600000", "浦发银行", "main")
     mk("sz", "302132", "中航成飞", "gem")
     mk("sz", "300114", "中航电测", "gem")
+    mk("sz", "301234", "零bar测试", "gem")
     mk("bj", "920305", "北交退市", "bse")
 
     def bar(m, code, d, px=10.0):
@@ -99,14 +102,17 @@ rc, out = run_build(db1)
 chk("T1 首次构建 exit 0", rc == 0, "rc=%d" % rc)
 reg = registry(db1)
 chk("T1 在市正股 listed/stock", reg.get("sh.600000", [None] * 6)[2:4] == ("listed", "stock"), str(reg.get("sh.600000")))
-chk("T1 零 bar 未裁定 unknown", reg.get("sz.302132", [None] * 6)[2:4] == ("unknown", "stock"), str(reg.get("sz.302132")))
+chk("T1 alias new 端继承 old 端 bar → suspended（302132）",
+    reg.get("sz.302132", [None] * 6)[2:4] == ("suspended", "stock")
+    and reg.get("sz.302132", [None] * 6)[4] == "2025-02-14", str(reg.get("sz.302132")))
+chk("T1 零 bar 未裁定 unknown（301234）", reg.get("sz.301234", [None] * 6)[2:4] == ("unknown", "stock"), str(reg.get("sz.301234")))
 chk("T1 超窗口停更+在市 → suspended", reg.get("bj.920305", [None] * 6)[2:4] == ("suspended", "stock"), str(reg.get("bj.920305")))
 chk("T1 无 meta 退市股仍登记 tdx", reg.get("sh.600001", [None] * 6)[2:4] == ("delisted", "stock")
     and reg.get("sh.600001")[5] == "tdx", str(reg.get("sh.600001")))
 chk("T1 指数 kinds=index", reg.get("bj.899050", [None] * 6)[3] == "index", str(reg.get("bj.899050")))
 chk("T1 债券 kinds=bond", reg.get("bj.821014", [None] * 6)[3] == "bond", str(reg.get("bj.821014")))
 chk("T1 窗口内停牌记 listed（不判 suspended）", reg.get("sh.600002", [None] * 6)[2] == "listed", str(reg.get("sh.600002")))
-chk("T1 超窗口停更+在市 → suspended（300114）", reg.get("sz.300114", [None] * 6)[2] == "suspended", str(reg.get("sz.300114")))
+chk("T1 alias old 端 → renamed（300114）", reg.get("sz.300114", [None] * 6)[2] == "renamed", str(reg.get("sz.300114")))
 
 c = sqlite3.connect(db1)
 uni = sorted(c.execute("SELECT market,code,kind FROM v_universe_listed").fetchall())
@@ -114,8 +120,9 @@ c.close()
 chk("T2 universe = listed 正股（suspended 不进），排除指数/债券/退市",
     uni == [("sh", "600000", "stock"), ("sh", "600002", "stock")], str(uni))
 uni_codes = {(m, c) for m, c, _ in uni}
-chk("T2 suspended 不进 universe（300114/920305）",
-    ("sz", "300114") not in uni_codes and ("bj", "920305") not in uni_codes, str(uni))
+chk("T2 renamed/suspended 不进 universe（300114/302132/920305）",
+    ("sz", "300114") not in uni_codes and ("sz", "302132") not in uni_codes
+    and ("bj", "920305") not in uni_codes, str(uni))
 
 n1 = len(reg)
 rc, _ = run_build(db1)
@@ -162,7 +169,7 @@ chk("T7 空库不清空既有 registry", "sh.600000" in registry(db7), str(len(r
 # ── T8：多跳 alias 递归归一 a→b→c ──
 c = sqlite3.connect(db1)
 for om, oc, nm, nc in (("sz", "300114", "sz", "302132"), ("sz", "302132", "sh", "600000")):
-    c.execute("INSERT INTO symbol_alias(old_market,old_code,new_market,new_code,"
+    c.execute("INSERT OR IGNORE INTO symbol_alias(old_market,old_code,new_market,new_code,"
               "effective_from,reason,source,created_at) VALUES(?,?,?,?,?,?,?,?)",
               (om, oc, nm, nc, "2025-02-17", "code_change", "exchange",
                "2026-12-12T10:00:00+08:00"))
@@ -213,7 +220,7 @@ c = sqlite3.connect(db10)
 for om, oc, nm, nc in (("sz", "300114", "sz", "302132"),
                        ("sz", "302132", "sh", "600000"),
                        ("sh", "600000", "sz", "300114")):
-    c.execute("INSERT INTO symbol_alias(old_market,old_code,new_market,new_code,"
+    c.execute("INSERT OR IGNORE INTO symbol_alias(old_market,old_code,new_market,new_code,"
               "effective_from,reason,source,created_at) VALUES(?,?,?,?,?,?,?,?)",
               (om, oc, nm, nc, "2025-02-17", "other", "test", "2026-12-12T10:00:00+08:00"))
 c.commit()
@@ -261,7 +268,7 @@ chk("T11 告警必须出现", "停牌窗口无法判定" in out, out[-120:].repl
 d12, db12 = new_db()
 seed(db12)
 c = sqlite3.connect(db12)
-c.execute("INSERT INTO symbol_alias(old_market,old_code,new_market,new_code,"
+c.execute("INSERT OR IGNORE INTO symbol_alias(old_market,old_code,new_market,new_code,"
           "effective_from,reason,source,created_at) VALUES(?,?,?,?,?,?,?,?)",
           ("sz", "300999", "sh", "600000", "2025-02-17", "code_change", "test",
            "2026-12-14T10:00:00+08:00"))
@@ -287,7 +294,7 @@ chk("T13 dry-run 不改变 registry", len(registry(db13)) == n13, "n=%d" % len(r
 d14, db14 = new_db()
 seed(db14)
 c = sqlite3.connect(db14)
-c.execute("INSERT INTO symbol_alias(old_market,old_code,new_market,new_code,"
+c.execute("INSERT OR IGNORE INTO symbol_alias(old_market,old_code,new_market,new_code,"
           "effective_from,reason,source,created_at) VALUES(?,?,?,?,?,?,?,?)",
           ("sz", "300114", "sz", "302132", "2025-02-17", "code_change", "exchange",
            "2026-12-12T10:00:00+08:00"))
@@ -316,7 +323,7 @@ chk("T14 head 全局 0 重复", dup14 == [], str(dup14))
 d15, db15 = new_db()
 seed(db15)
 c = sqlite3.connect(db15)
-c.execute("INSERT INTO symbol_alias(old_market,old_code,new_market,new_code,"
+c.execute("INSERT OR IGNORE INTO symbol_alias(old_market,old_code,new_market,new_code,"
           "effective_from,reason,source,created_at) VALUES(?,?,?,?,?,?,?,?)",
           ("sz", "300114", "sz", "302132", "2025-02-17", "code_change", "exchange",
            "2026-12-12T10:00:00+08:00"))
@@ -335,7 +342,32 @@ chk("T15 重建后 899050 仍在 registry（347 差集指数代表）",
 chk("T15 daily_kline 全文零 DELETE（build 前后行数不变）",
     kline_before == kline_after, "%d->%d" % (kline_before, kline_after))
 
-for d in (d1, d5, d7, d9, d10, d11, d12, d13, d14, d15):
+# ── T16：alias new 端目标无 bar/meta → 仍留一行 unknown（E：0008 防断链）──
+d16, db16 = new_db()
+c = sqlite3.connect(db16)
+c.execute("INSERT INTO daily_kline(market,code,date,open,high,low,close,volume,"
+          "amount_cents,src,provider,as_of,ingested_at)"
+          " VALUES('sh','600000','2026-12-10',10,10,10,10,1000,100000,"
+          "'tdx','tdx','2026-12-10','2026-12-10T22:00:00+08:00')")
+for i in range(20):
+    c.execute("INSERT INTO trade_calendar(date,is_trading_day,exchange)"
+              " VALUES(?,1,'sh')", ("2026-11-%02d" % (10 + i),))
+c.execute("INSERT OR IGNORE INTO symbol_alias(old_market,old_code,new_market,new_code,"
+          "effective_from,reason,source,created_at) VALUES(?,?,?,?,?,?,?,?)",
+          ("sz", "300114", "sz", "302132", "2025-02-17", "code_change", "test",
+           "2026-12-14T10:00:00+08:00"))
+c.commit()
+c.close()
+rc, out = run_build(db16)
+r16 = registry(db16)
+chk("T16 alias 目标无 bar/meta → build rc=0", rc == 0,
+    "rc=%d %s" % (rc, out[-120:].replace("\n", " ")))
+chk("T16 302132 行存在且 unknown（fail-closed，不进 universe）",
+    r16.get("sz.302132", [None] * 6)[2] == "unknown", str(r16.get("sz.302132")))
+chk("T16 300114 old 端仍 renamed",
+    r16.get("sz.300114", [None] * 6)[2] == "renamed", str(r16.get("sz.300114")))
+
+for d in (d1, d5, d7, d9, d10, d11, d12, d13, d14, d15, d16):
     shutil.rmtree(d, ignore_errors=True)
 
 print("\nRESULT:", "ALL PASS" if ok else "HAS FAIL")

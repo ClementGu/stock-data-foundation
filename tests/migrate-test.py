@@ -2,15 +2,16 @@
 # -*- coding: utf-8 -*-
 """migrate.py 回归：历史跟 DB 走 + 重放安全 + 漂移/损坏 fail-closed + 派生表约束。
 
-覆盖（M1-4 前置，含 0002_derived / 0005_sync_applied / 0006_symbol_lifecycle / 0007_symbol_status_audit）：
-  1 新库 → 应用 0001/0002/0004/0005/0006/0007（共 6 个）：daily_kline 表 + v_daily_kline 视图 +
+覆盖（M1-4 前置，含 0002_derived / 0005_sync_applied / 0006_symbol_lifecycle /
+      0007_symbol_status_audit / 0008_symbol_alias_seed）：
+  1 新库 → 应用 0001/0002/0004/0005/0006/0007/0008（共 7 个）：daily_kline 表 + v_daily_kline 视图 +
     factor/factor_version/adj_price/trade_calendar/meta_symbol/sync_applied +
     symbol_registry/symbol_alias/symbol_tag/source_coverage/symbol_status_audit 全建出，
-    _schema_history=[1,2,4,5,6,7]
+    symbol_alias 落 300114→302132 种子（0008），_schema_history=[1,2,4,5,6,7,8]
   2 meta_symbol：board CHECK(main/gem/star/bse) 生效（非法值拒）+ is_st 默认 0（§4 R-3b/M4）
   3 trade_calendar：is_trading_day IN(0,1) 与 exchange IN(sh/sz/bj) CHECK 生效
   4 sync_applied：同 manifest_sha 重复 INSERT OR REPLACE → 仍 1 行（§3.4 幂等）
-  5 同库重跑 → 应用 0 个、_schema_history 仍 [1,2,4,5,6,7]、exit=0（用例 2-4 仅写数据不改 schema）
+  5 同库重跑 → 应用 0 个、_schema_history 仍 [1,2,4,5,6,7,8]、exit=0（用例 2-4 仅写数据不改 schema）
   6 迁移外改库（加表）→ 再跑 exit≠0（漂移检测）
   7 篡改 _schema_history 最大 seq 记录 → 再跑 exit≠0（损坏检测）
   7.5 symbol_status_audit reason CHECK 两源（authoritative_halt/stale_ge_20d）生效
@@ -76,14 +77,14 @@ def main():
         print("结果：环境不足")
         return 2
 
-    EXPECT = [1, 2, 4, 5, 6, 7]
+    EXPECT = [1, 2, 4, 5, 6, 7, 8]
     DERIVED = ["factor", "factor_version", "adj_price", "trade_calendar", "meta_symbol"]
 
-    print("== 1 新库应用 0001/0002/0004/0005/0006/0007（共 6 个）==")
+    print("== 1 新库应用 0001/0002/0004/0005/0006/0007/0008（共 7 个）==")
     db = new_tmp_db()
     rc, out = run_migrate(db)
     check(rc == 0, "首次 migrate exit=0（rc=%d）" % rc)
-    check("应用 6 个" in out, "本轮应用 6 个迁移（输出：%s）" % out.strip().splitlines()[-1])
+    check("应用 7 个" in out, "本轮应用 7 个迁移（输出：%s）" % out.strip().splitlines()[-1])
     kinds, seqs = db_objects(db)
     check(kinds.get("daily_kline") == "table", "daily_kline 表已建")
     check(kinds.get("v_daily_kline") == "view", "v_daily_kline 视图已建（0004）")
@@ -108,6 +109,18 @@ def main():
         expect_integrity(c, "INSERT INTO symbol_status_audit(market,code,status,kind,reason,as_of) "
                          "VALUES('sz','000002','suspended','stock','bad_reason','2026-12-10')", (),
                          "非法 reason=bad_reason 被 CHECK 拒")
+    finally:
+        c.close()
+
+    print("== 1.6 symbol_alias 种子（0008：300114→302132 code_change）==")
+    c = sqlite3.connect(db)
+    try:
+        row = c.execute("SELECT old_market, old_code, new_market, new_code, reason "
+                        "FROM symbol_alias WHERE old_market='sz' AND old_code='300114'").fetchone()
+        check(row == ("sz", "300114", "sz", "302132", "code_change"),
+              "0008 写入 alias sz.300114→sz.302132 reason=code_change（实得 %s）" % (row,))
+        n_alias = c.execute("SELECT COUNT(*) FROM symbol_alias").fetchone()[0]
+        check(n_alias == 1, "symbol_alias 首次应用后恰 1 行（实得 %d）" % n_alias)
     finally:
         c.close()
 
@@ -162,6 +175,10 @@ def main():
     check(rc2 == 0, "重放 exit=0（rc=%d）" % rc2)
     check("应用 0 个" in out2, "重放本轮应用 0 个迁移")
     check(seqs2 == EXPECT, "重放后 _schema_history 仍 %s（未重复）" % EXPECT)
+    c = sqlite3.connect(db)
+    n_alias2 = c.execute("SELECT COUNT(*) FROM symbol_alias").fetchone()[0]
+    c.close()
+    check(n_alias2 == 1, "重放后 symbol_alias 仍 1 行（0008 幂等不重复，实得 %d）" % n_alias2)
 
     print("== 6 迁移外改库 → 漂移 fail-closed ==")
     c = sqlite3.connect(db)
