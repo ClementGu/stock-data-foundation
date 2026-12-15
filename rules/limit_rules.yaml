@@ -1,0 +1,27 @@
+version: 1
+rules:                 # 每条 = 一个 board × is_st 分段的涨跌停限幅（共六行）
+  - board: main
+    is_st: false
+    limit_pct: 0.10
+    effective_from: "1990-12-19"
+  - board: main
+    is_st: true
+    limit_pct: 0.05
+    effective_from: "1990-12-19"
+    effective_to: "2026-07-05"
+  - board: main
+    is_st: true
+    limit_pct: 0.10
+    effective_from: "2026-07-06"
+  - board: gem          # 创业板 ST 与非 ST 同幅，不分 is_st
+    is_st: null
+    limit_pct: 0.20
+    effective_from: "2020-08-24"
+  - board: star
+    is_st: null
+    limit_pct: 0.20
+    effective_from: "2019-07-22"
+  - board: bse
+    is_st: null
+    limit_pct: 0.30
+    effective_from: "2021-11-15"
